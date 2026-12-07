@@ -3,12 +3,12 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import {
-  ADVANCE_DEF, BLAST_WARNING, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, MT_COUNT, MT_INNER, MT_LANE, MT_OFFSET, REST_STAND, type CharacterId, type SimEvent, type World,
+  ADVANCE_DEF, BLAST_WARNING, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, LANDMARK_LIFE, MT_COUNT, MT_INNER, MT_LANE, MT_OFFSET, REST_STAND, type CharacterId, type SimEvent, type World,
 } from '../sim/index.ts';
 import { createMitochondrion, type Mitochondrion } from './organelle.ts';
 import { createAvatar, type Avatar } from './avatar.ts';
 import { DualBloomPass } from './dualbloom.ts';
-import { Fx, skinColor } from './fx.ts';
+import { Fx, LANDMARK_COLORS, skinColor } from './fx.ts';
 import { createInstancedLayer, type InstancedLayer } from './instanced.ts';
 import {
   createCellMaterial, createEnemyMaterial, createGroundFxMaterial, createSpriteMaterial, createVeinMaterial,
@@ -377,6 +377,10 @@ export class GameRenderer {
     }
     const bl = w.blasts;
     for (let i = 0; i < bl.n; i++) put(5, bl.x[i]!, bl.z[i]!, bl.r[i]! * 1.08, 0, 0, 1 - bl.time[i]! / BLAST_WARNING, 1.0, [1.0, 0.25, 0.15]);
+    for (const m of w.landmarks) {
+      const fade = Math.min(1, (LANDMARK_LIFE - m.life) / 1.5, m.life / 3);
+      put(8, m.x, m.z, 3.4, m.kind, 0, 0, fade, LANDMARK_COLORS[m.kind] ?? LANDMARK_COLORS[0]!);
+    }
     const rest = w.rest;
     if (rest.active) {
       const fade = Math.min(1, rest.life / 2);

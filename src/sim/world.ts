@@ -1,6 +1,6 @@
 import {
   BACKLASH_EVERY, BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_SHOTS, MAX_ZONES, REFORM_CAPACITY, TERRAIN_FIRST_AT, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
-  REST_FIRST_AT,
+  REST_FIRST_AT, LANDMARK_FIRST_AT,
 } from './config.ts';
 import { CAUSE_COUNT, NO_ADVANCE, PERK_IDS, WEAPON_IDS, type AdvanceId, type Card, type CharacterId, type DutyId, type PerkId, type ResolvedAdvance, type Stats, type WeaponId } from './data.ts';
 import { emptyMeta, type MetaLevels } from './meta.ts';
@@ -26,6 +26,7 @@ export type SimEvent =
   | { t: 'pulse'; x: number; z: number; radius: number; tone: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7; skin?: number }
   | { t: 'advance'; x: number; z: number; skin: number }
   | { t: 'summon'; x: number; z: number }
+  | { t: 'landmark'; x: number; z: number; kind: number }
   | { t: 'terrain'; kind: number; x: number; z: number }
   | { t: 'spit'; x: number; z: number }
   | { t: 'backlash'; n: number }
@@ -181,6 +182,14 @@ export interface Timers {
   flow: number;
 }
 
+export interface Landmark {
+  x: number;
+  z: number;
+  /** Index into LANDMARK_KINDS. */
+  kind: number;
+  life: number;
+}
+
 export interface RestPoint {
   active: boolean;
   x: number;
@@ -239,6 +248,8 @@ export interface World {
   backlashAt: number;
   backlashNow: boolean;
   rest: RestPoint;
+  landmarks: Landmark[];
+  nextLandmarkAt: number;
   nextRestAt: number;
   /** Next gut event time, and when a pending gas surge arrives (-1 for none). */
   terrain: { nextAt: number; gasAt: number };
@@ -337,6 +348,8 @@ export function createWorld(seed: number): World {
     backlashAt: BACKLASH_EVERY,
     backlashNow: false,
     rest: { active: false, x: 0, z: 0, life: 0, progress: 0 },
+    landmarks: [],
+    nextLandmarkAt: LANDMARK_FIRST_AT,
     nextRestAt: REST_FIRST_AT,
     terrain: { nextAt: TERRAIN_FIRST_AT, gasAt: -1 },
     choices: [],

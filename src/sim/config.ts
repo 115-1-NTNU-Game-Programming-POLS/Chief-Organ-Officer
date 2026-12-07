@@ -68,7 +68,28 @@ export const SHOT_LIFE = 2.6;
 export const SHOT_RADIUS = 0.32;
 export const SHOT_DAMAGE = 6;
 
-/** Random gut events: the first one, and the gap range between events afterwards. */
+/** Landmarks: glowing organelle sites that pay out once when the walker touches them; at most LANDMARK_MAX at a time. */
+export const LANDMARK_FIRST_AT = 40;
+export const LANDMARK_EVERY = 45;
+export const LANDMARK_LIFE = 100;
+export const LANDMARK_MAX = 2;
+export const LANDMARK_RADIUS = 3;
+/** A new landmark appears between these distances from the walker, never inside the nucleus. */
+export const LANDMARK_NEAR = 30;
+export const LANDMARK_FAR = 70;
+export const LANDMARK_NUCLEUS_CLEAR = 14;
+export const LANDMARK_HEAL = 0.3;
+export const LANDMARK_FALLBACK_HEAL = 0.15;
+export const LANDMARK_RING = 12;
+export const LANDMARK_RING_VALUE = 3;
+
+/** Regions by distance from the centre: the perinuclear zone gives more experience, the cortex band takes less damage. */
+export const REGION_ER_RADIUS = 45;
+export const REGION_CORTEX_WIDTH = 15;
+export const ER_XP_BONUS = 0.15;
+export const CORTEX_GUARD = 0.15;
+
+/** Random terrain events: the first one, and the gap range between events afterwards. */
 export const TERRAIN_FIRST_AT = 75;
 export const TERRAIN_GAP_MIN = 70;
 export const TERRAIN_GAP_MAX = 100;

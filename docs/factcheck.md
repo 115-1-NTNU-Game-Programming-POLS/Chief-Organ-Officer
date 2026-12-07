@@ -85,6 +85,8 @@
 
 地板上的胞器圖樣於 2026-12-07 由查證代理開啟下列頁面核對，只核對「這種構造長這樣、在這個位置」，不核對數量與大小。粗糙內質網是帶核糖體的扁平膜囊，與外層核膜相連，圍在細胞核周圍（Molecular Biology of the Cell 第七版第 12 章：flattened cisternae、continuous with the outer nuclear membrane；OpenStax Biology 2e 4.3 節）。高爾基體是彎曲的扁平膜囊疊層，有凸面與凹面，在動物細胞通常靠近細胞核與中心體（同一章：located close to the nucleus；維基百科 Golgi apparatus；Vigo 大學圖譜）。細胞皮層是細胞膜內側以肌動蛋白絲組成的網（維基百科 Cell cortex：actin-rich network；OpenStax 4.5 節）。粒線體的內膜有嵴，溶酶體是膜包覆的小胞器（OpenStax 4.3 節；維基百科 Lysosome）。有三處是遊戲的簡化而非事實：高爾基體在遊戲裡以機率散布在地面，靠近細胞核的機率較高，但真實的哺乳動物細胞裡它通常集中在核旁，只有酵母、植物與果蠅等才有分散的高爾基體；皮層環帶的寬度被誇大，沒有對應的真實厚度；內質網在真實細胞中也延伸到細胞質各處，遊戲只畫在細胞核周圍。顏色全是任意的。
 
+區域與地標的說明句於 2026-12-07 由查證代理開啟下列頁面核對，五句都成立。粗糙內質網表面有核糖體，合成的蛋白質除了分泌與嵌入細胞膜，也包括送往溶酶體等胞器的（OpenStax Biology 2e 4.4 節；維基百科 Endoplasmic reticulum），所以遊戲文字寫「分泌、嵌入細胞膜或送往溶酶體等胞器」，不用較窄的原句。肌動蛋白皮層位於細胞膜內側，兼具硬度與可塑性，並以張力驅動形狀改變（維基百科 Cell cortex；Chugh 與 Paluch 的綜述 PMC6080608），所以文字寫「提供機械強度，並產生張力來決定與改變細胞形狀」。內質網腔內的 BiP 等伴護蛋白協助新合成蛋白質的摺疊與組裝（維基百科 HSPA5）。高爾基體接收內質網送來的蛋白質，修飾、分類後再運往下一站（OpenStax 4.4 節；維基百科 Golgi apparatus）。溶酶體含有五十多種水解酶，把大分子分解成胺基酸、單醣與脂肪酸等小分子，產物可再利用或供能（維基百科 Lysosome）。須注意的是，核周區經驗 +15%、皮層區受傷 -15%、各個站的獎勵，都是遊戲規則，不是生物學主張；「皮層提供機械強度」與「受傷減少」之間沒有因果對應，這是刻意的比喻。伴護蛋白站「透支 -1」的對應是：伴護蛋白協助摺疊，與遊戲裡「伴護蛋白協助能降低透支」的說法一致。
+
 後續角色的候選是沿肌動蛋白纖維移動的肌凝蛋白：Cold Spring Harbor Perspectives in Biology 2018 年的肌肉收縮綜述（PMC5793755）寫道肌凝蛋白 II 是驅動骨骼肌、心肌與平滑肌收縮的分子馬達，其頭部朝肌動蛋白纖維的倒鉤端走。肌凝蛋白家族很大，其他成員搬運貨物而不參與肌肉收縮，此角色尚未設計。
 
 遊戲把生命值稱為 ATP，是配合角色形象的遊戲用語，不是醫學或生物學主張；真實的 ATP 耗盡與「受傷」不是同一件事。
@@ -143,3 +145,8 @@
 - 吞噬細胞的呼吸爆發：https://pmc.ncbi.nlm.nih.gov/articles/PMC2491708
 - 病毒進入宿主細胞：https://en.wikipedia.org/wiki/Viral_entry 與 https://pmc.ncbi.nlm.nih.gov/articles/PMC5671522
 - 胞器的畫法：https://nerd.wwnorton.com/ebooks/epub/mboc7/EPUB/content/4.3.2-chapter12.xhtml 與 https://openstax.org/books/biology-2e/pages/4-3-eukaryotic-cells 與 https://en.wikipedia.org/wiki/Cell_cortex
+- 內質網的分泌與核糖體：https://openstax.org/books/biology-2e/pages/4-4-the-endomembrane-system-and-proteins 與 https://en.wikipedia.org/wiki/Endoplasmic_reticulum
+- 肌動蛋白皮層：https://pmc.ncbi.nlm.nih.gov/articles/PMC6080608
+- BiP 伴護蛋白：https://en.wikipedia.org/wiki/HSPA5
+- 高爾基體：https://en.wikipedia.org/wiki/Golgi_apparatus
+- 溶酶體：https://en.wikipedia.org/wiki/Lysosome

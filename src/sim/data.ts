@@ -67,6 +67,10 @@ export const ADAPT = {
 } as const;
 
 /** Skills the captain casts by himself on a cooldown, drawn from the same upgrade cards as weapons. */
+/** Landmark kinds: Golgi packing station (experience ring), lysosome (heals), ER chaperone station (reduces debt). */
+export const LANDMARK_KINDS = ['golgi', 'lysosome', 'chaperone'] as const;
+export type LandmarkKind = (typeof LANDMARK_KINDS)[number];
+
 export const DUTY_IDS = ['summon', 'plug', 'present', 'fever', 'cough', 'adrenaline'] as const;
 export type DutyId = (typeof DUTY_IDS)[number];
 export const MAX_DUTIES = 3;

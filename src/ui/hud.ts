@@ -1,5 +1,5 @@
-import { BACKLASH_EVERY, BACKLASH_WARNING, backlashCount, MAX_DEBT, OVERTIME_AT, REST_RADIUS, REST_STAND, xpNeeded, type World } from '../sim/index.ts';
-import { ADVANCE_TEXT, BOSS_LINES, buildSummary, describeCard, DUTY_NAMES, formatTime, ICONS, WEAPON_NAMES } from './text.ts';
+import { BACKLASH_EVERY, BACKLASH_WARNING, backlashCount, MAX_DEBT, OVERTIME_AT, REGION, regionAt, REST_RADIUS, REST_STAND, xpNeeded, type World } from '../sim/index.ts';
+import { ADVANCE_TEXT, BOSS_LINES, buildSummary, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, LANDMARKS, REGION_TEXT, WEAPON_NAMES } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
 const BOSS_PHASES = ['囊泡轟炸', '潛伏病毒護衛', '病毒大軍'];
@@ -35,6 +35,13 @@ export class Hud {
   private readonly restHint = el('restHint');
   private readonly restArrow = el('restArrow');
   private readonly restText = el('restText');
+  private readonly lmHint = el('lmHint');
+  private readonly lmArrow = el('lmArrow');
+  private readonly lmText = el('lmText');
+  private readonly regionBox = el('region');
+  private regionShown = -1;
+  private readonly regionSeen = new Set<number>();
+  private landmarkSeen = false;
   private readonly status = el('status');
   private readonly bossBox = el('boss');
   private readonly bossName = el('bossName');
@@ -93,14 +100,46 @@ export class Hud {
     this.line.hidden = true;
     this.lineUntil = 0;
     this.phaseShown = -1;
+    this.regionShown = -1;
+    this.regionSeen.clear();
+    this.landmarkSeen = false;
+  }
+
+  private updateRegion(w: World): void {
+    const reg = regionAt(w.player.x, w.player.z);
+    if (reg === this.regionShown) return;
+    this.regionShown = reg;
+    const text = reg === REGION.cytoplasm ? null : REGION_TEXT[reg as keyof typeof REGION_TEXT];
+    this.regionBox.hidden = text === null;
+    if (text === null) return;
+    this.regionBox.textContent = text.label;
+    // The run starts in the perinuclear zone; the line is for entering it later, not for the opening seconds.
+    if (w.time > 2 && !this.regionSeen.has(reg) && this.say(w, text.line, 8, true)) this.regionSeen.add(reg);
+  }
+
+  private updateLandmarkHint(w: World): void {
+    let best = -1, bestD = Infinity;
+    for (let i = 0; i < w.landmarks.length; i++) {
+      const m = w.landmarks[i]!;
+      const d = Math.hypot(m.x - w.player.x, m.z - w.player.z);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    this.lmHint.hidden = best < 0;
+    if (best < 0) return;
+    const m = w.landmarks[best]!;
+    const info = LANDMARKS[m.kind]!;
+    this.lmArrow.style.transform = `rotate(${Math.atan2(m.z - w.player.z, m.x - w.player.x)}rad)`;
+    this.lmText.textContent = `${info.name} ${Math.round(bestD)} 公尺　${info.gain}　剩 ${Math.ceil(m.life)} 秒`;
+    if (!this.landmarkSeen && this.say(w, FIRST_LANDMARK_LINE, 7, true)) this.landmarkSeen = true;
   }
 
   /** Shows a line of dialogue for a while; the clock is game time, so pausing holds it. */
-  say(w: World, text: string, seconds = 6, soft = false): void {
-    if (soft && !this.line.hidden && w.time < this.lineUntil) return;
+  say(w: World, text: string, seconds = 6, soft = false): boolean {
+    if (soft && !this.line.hidden && w.time < this.lineUntil) return false;
     this.line.textContent = text;
     this.line.hidden = false;
     this.lineUntil = w.time + seconds;
+    return true;
   }
 
   update(w: World): void {
@@ -170,6 +209,9 @@ export class Hud {
         ? `在粒線體旁休息中 ${r.progress.toFixed(1)} / ${REST_STAND} 秒，完成後透支 -1`
         : `粒線體 ${Math.round(d)} 公尺　剩 ${Math.ceil(r.life)} 秒　站到旁邊 ${REST_STAND} 秒可透支 -1`;
     }
+
+    this.updateRegion(w);
+    this.updateLandmarkHint(w);
 
     const t = w.timers;
     const items: Array<[boolean, string, number]> = [

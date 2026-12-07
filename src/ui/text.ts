@@ -1,4 +1,4 @@
-import { ADRENALINE_TRIGGER, BACKLASH_EVERY, CHARACTER_DEFS, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
+import { ADRENALINE_TRIGGER, BACKLASH_EVERY, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -113,6 +113,27 @@ export const BOSS_LINES = {
   guards: '潛伏病毒趕來護衛：它們會躲過偵測，要先被標記，才會受到大部分武器的傷害。',
   down: '巨型病毒被清除了。',
 } as const;
+
+/** Landmark kinds in the order of `LANDMARK_KINDS`: name, what it gives, and the line shown when the walker takes it. */
+export const LANDMARKS = [
+  { name: '高爾基體包裝站', gain: '一圈經驗結晶', line: '高爾基體包裝站：高爾基體接收內質網送來的蛋白質，修飾與分類後再以囊泡送往目的地。你得到一圈經驗結晶。' },
+  { name: '溶酶體回收站', gain: `回復 ${Math.round(LANDMARK_HEAL * 100)}% ATP`, line: `溶酶體回收站：溶酶體含有水解酶，把大分子分解成可以再利用的小分子。你回復了 ${Math.round(LANDMARK_HEAL * 100)}% ATP。` },
+  { name: '內質網伴護站', gain: '透支 -1', line: '內質網伴護站：內質網腔內的伴護蛋白（例如 BiP）協助新合成的蛋白質摺疊。你的透支減少 1（沒有透支時改為回復 15% ATP）。' },
+] as const;
+
+/** Region labels and the line shown the first time the walker enters one; the effects are game rules, the sentences about structures are checked in factcheck.md. */
+export const REGION_TEXT = {
+  [REGION.perinuclear]: {
+    label: `核周區　經驗 +${Math.round(ER_XP_BONUS * 100)}%`,
+    line: `進入核周區：粗糙內質網表面附著核糖體，合成要分泌、嵌入細胞膜或送往溶酶體等胞器的蛋白質。這裡拾取的經驗值 +${Math.round(ER_XP_BONUS * 100)}%。`,
+  },
+  [REGION.cortex]: {
+    label: `皮層區　受到的傷害 -${Math.round(CORTEX_GUARD * 100)}%`,
+    line: `進入皮層區：肌動蛋白皮層位於細胞膜內側，提供機械強度，並產生張力來決定與改變細胞形狀。這裡受到的傷害 -${Math.round(CORTEX_GUARD * 100)}%。`,
+  },
+} as const;
+
+export const FIRST_LANDMARK_LINE = '地圖上出現了發亮的胞器站，走過去就能領取獎勵，箭頭指向最近的一座。';
 
 export const DUTY_NAMES = Object.fromEntries(Object.entries(DUTIES).map(([id, d]) => [id, d.title])) as Record<DutyId, string>;
 

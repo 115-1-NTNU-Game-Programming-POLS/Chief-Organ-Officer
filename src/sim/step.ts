@@ -7,6 +7,7 @@ import { updateBacklash, updateRest, updateTimers } from './debt.ts';
 import { compactEnemies, moveEnemies, updateReforms, updateSpawner } from './enemies.ts';
 import { updateAdaptation, updateGems } from './progression.ts';
 import { updateShots } from './shots.ts';
+import { updateLandmarks } from './landmarks.ts';
 import { updateTerrain } from './terrain.ts';
 import { rebuildGrid } from './spatial.ts';
 import { updateDuties, updateProjectiles, updateWeapons, updateZones } from './weapons.ts';
@@ -45,6 +46,7 @@ export function stepWorld(w: World, input: Input): void {
   updateBacklash(w);
   updateRest(w, DT);
   updateTerrain(w);
+  updateLandmarks(w);
   updateBoss(w, DT);
   updateBlasts(w, DT);
   updateSpawner(w, DT);

@@ -176,6 +176,9 @@ export class Sound {
           else if (e.kind === 2) { this.tone('sine', 120, 70, 0.7, 0.14); this.burst('lowpass', 500, 120, 0.6, 0.1); }
           else for (let i = 0; i < 3; i++) this.tone('square', 160, 120, 0.15, 0.06, i * 0.18);
           break;
+        case 'landmark':
+          for (const [i, f] of [587, 740, 880].entries()) this.tone('sine', f, f, 0.22, 0.09, i * 0.07);
+          break;
         case 'spit':
           if (this.ready_('spit', 90)) this.burst('bandpass', 1500, 500, 0.12, 0.07);
           break;

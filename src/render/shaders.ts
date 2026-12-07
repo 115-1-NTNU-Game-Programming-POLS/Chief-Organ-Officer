@@ -278,6 +278,28 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           vec2 f = fract(pc) - 0.5 - (hash22(id) - 0.5) * 0.5;
           float dots = smoothstep(0.26, 0.06, length(f)) * step(0.4, hash21(id));
           v = (dots * 1.0 + 0.06) * inside * (1.0 - r * 0.55) * (1.0 - prog) * step(r, 1.0);
+        } else if (kind > 7.5) {                // landmark: a beacon ring whose glyph tells the three organelle stations apart (vA.x is the kind)
+          float ringL = smoothstep(0.06, 0.0, abs(r - 0.92));
+          float dashes = step(0.5, fract((ang + uTime * 0.5) * 1.9)) * ringL;
+          float sweep = smoothstep(0.05, 0.0, abs(r - (0.3 + 0.6 * fract(uTime * 0.6)))) * 0.45;
+          float halo = smoothstep(0.9, 0.0, r) * (0.16 + 0.08 * sin(uTime * 3.0));
+          float glyph = 0.0;
+          if (vA.x < 0.5) {                     // Golgi: three nested curved cisternae
+            vec2 q = vLocal - vec2(0.0, -0.3);
+            float rr = length(q);
+            float arc = smoothstep(0.15, 0.5, q.y / max(rr, 0.01));
+            for (int k = 0; k < 3; k++) glyph = max(glyph, smoothstep(0.05, 0.0, abs(rr - (0.34 + 0.13 * float(k)))) * arc);
+          } else if (vA.x < 1.5) {              // lysosome: a cluster of small round vesicles
+            for (int k = 0; k < 5; k++) {
+              float a2 = float(k) * 1.2566 + uTime * 0.4;
+              vec2 c = k == 0 ? vec2(0.0) : vec2(cos(a2), sin(a2)) * 0.32;
+              glyph = max(glyph, smoothstep(0.11, 0.05, length(vLocal - c)));
+            }
+          } else {                              // ER chaperone: an open ring that holds a small folded dot
+            float opening = smoothstep(0.4, 0.7, abs(ang));
+            glyph = max(smoothstep(0.06, 0.0, abs(r - 0.42)) * opening, smoothstep(0.13, 0.06, length(vLocal)));
+          }
+          v = (ringL * 0.55 + dashes * 0.55 + sweep + halo + glyph * 1.1) * step(r, 1.0);
         } else if (kind > 6.5) {                // oxidative stress zone (internal id bile): a faint hatched circle while it warns, then a bubbling yellow-green pool
           float armed = vA.y;
           float rimB = smoothstep(0.07, 0.0, abs(r - 0.95));

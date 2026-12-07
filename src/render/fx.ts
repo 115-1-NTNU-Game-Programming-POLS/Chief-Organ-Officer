@@ -19,6 +19,8 @@ const PULSE_COLORS: readonly Rgb[] = [
 const SKIN_COLORS: readonly Rgb[] = [
   [1, 1, 1], [0.3, 1.0, 0.6], [1.0, 0.8, 0.3], [1.0, 0.35, 0.8], [0.4, 0.75, 1.0], [0.7, 0.5, 1.0], [1.0, 0.3, 0.3], [0.7, 1.0, 0.3], [1.0, 1.0, 1.0],
 ];
+/** Landmark colours in the order of LANDMARK_KINDS: Golgi, lysosome, ER chaperone. */
+export const LANDMARK_COLORS: readonly Rgb[] = [[1.0, 0.4, 0.8], [1.0, 0.8, 0.3], [0.4, 0.75, 1.0]];
 export const skinColor = (skin: number, fallback: Rgb): Rgb => (skin > 0 ? SKIN_COLORS[skin] ?? fallback : fallback);
 
 export const ENEMY_COLORS: readonly Rgb[] = [
@@ -159,6 +161,13 @@ export class Fx {
           this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: e.tone === 0 ? 0.6 : 0.9, follow: true, color: c });
           this.flashLight(e.x, e.z, c, 14, 0.35);
           this.shake = Math.max(this.shake, (e.tone === 0 ? 0.1 : e.tone === 1 ? 0.4 : 0) * rf);
+          break;
+        }
+        case 'landmark': {
+          const c = LANDMARK_COLORS[e.kind] ?? LANDMARK_COLORS[0]!;
+          this.emit(e.x, 1.0, e.z, 50, 9, 1.0, 0.4, c, 1.2, -1);
+          this.addTransient({ kind: 0, x: e.x, z: e.z, radius: 9, dir: 0, half: 0, t: 0, dur: 0.9, follow: true, color: c });
+          this.flashLight(e.x, e.z, c, 16, 0.5);
           break;
         }
         case 'advance': {
