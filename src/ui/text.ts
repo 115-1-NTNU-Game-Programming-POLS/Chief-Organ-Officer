@@ -83,6 +83,13 @@ const DUTIES: Record<DutyId, { title: string; body: string }> = {
   present: { title: '抗原呈現', body: '樹突細胞把病原體的特徵展示給其他免疫細胞。定時標記附近所有敵人。' },
 };
 
+/** Lines for the leftover-medicine boss, adapted from the predecessor's chapter design. */
+export const BOSS_LINES = {
+  intro: '阿剩：「上次你室友吃三天就好了，剩的還很新喔！」',
+  guards: '阿剩：「怎麼打不掉？」（病毒要先被補體或抗體標記，才會受傷）',
+  down: '阿剩改行，當了藥品回收站站長：「醫生開的抗生素是針對細菌感染的，照指示吃完是對的；我只是賣錯了地方。」',
+} as const;
+
 export const DUTY_NAMES: Record<DutyId, string> = { summon: DUTIES.summon.title, plug: DUTIES.plug.title, present: DUTIES.present.title };
 
 const PERKS: Record<PerkId, { title: string; body: string }> = {

@@ -1,5 +1,5 @@
 import { BACKLASH_WARNING, backlashSize, MAX_DEBT, OVERTIME_AT, REST_RADIUS, REST_STAND, xpNeeded, type World } from '../sim/index.ts';
-import { describeCard, DUTY_NAMES, formatTime, ICONS, WEAPON_NAMES } from './text.ts';
+import { BOSS_LINES, describeCard, DUTY_NAMES, formatTime, ICONS, WEAPON_NAMES } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
 const BOSS_PHASES = ['地毯式清潔', '病毒保鑣', '抗藥大軍'];
@@ -41,6 +41,9 @@ export class Hud {
   private readonly bossPhase = el('bossPhase');
   private readonly bossFill = el('bossFill');
   private readonly tint = el('tint');
+  private readonly line = el('line');
+  private lineUntil = 0;
+  private phaseShown = -1;
   private chipKey = '';
   private statusKey = '';
   private debtShown = -1;
@@ -63,7 +66,22 @@ export class Hud {
     requestAnimationFrame(() => requestAnimationFrame(() => this.vignette.classList.remove('hit')));
   }
 
+  /** Clears what a finished run left on screen. */
+  reset(): void {
+    this.line.hidden = true;
+    this.lineUntil = 0;
+    this.phaseShown = -1;
+  }
+
+  /** Shows a line of dialogue for a while; the clock is game time, so pausing holds it. */
+  say(w: World, text: string, seconds = 6): void {
+    this.line.textContent = text;
+    this.line.hidden = false;
+    this.lineUntil = w.time + seconds;
+  }
+
   update(w: World): void {
+    if (!this.line.hidden && w.time >= this.lineUntil) this.line.hidden = true;
     const hp = Math.max(0, w.player.hp);
     this.hpFill.style.width = `${(hp / w.stats.maxHp) * 100}%`;
     this.hpText.textContent = `${Math.ceil(hp)} / ${w.stats.maxHp}`;
@@ -93,7 +111,12 @@ export class Hud {
   private updateBoss(w: World): void {
     const b = w.boss;
     this.bossBox.hidden = !b.active;
-    if (!b.active) return;
+    if (!b.active) { this.phaseShown = -1; return; }
+    if (b.phase !== this.phaseShown) {
+      this.phaseShown = b.phase;
+      if (b.phase === 0 && b.variant === 0) this.say(w, BOSS_LINES.intro);
+      else if (b.phase === 1 && b.variant === 0) this.say(w, BOSS_LINES.guards);
+    }
     this.bossName.textContent = `剩藥襄理阿剩${b.variant > 0 ? `　改良 ${b.variant + 1} 號` : ''}`;
     this.bossPhase.textContent = BOSS_PHASES[b.phase] ?? '';
     this.bossFill.style.width = `${Math.max(0, Math.min(100, (b.hp / b.maxHp) * 100))}%`;
