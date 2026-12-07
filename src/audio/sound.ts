@@ -1,0 +1,213 @@
+import type { SimEvent } from '../sim/index.ts';
+
+/** The slice of the Web Audio API this file uses, so tests can stand in for the browser. */
+export interface AudioLike {
+  readonly currentTime: number;
+  readonly sampleRate: number;
+  readonly state: string;
+  readonly destination: unknown;
+  resume(): Promise<void>;
+  suspend(): Promise<void>;
+  createGain(): any;
+  createOscillator(): any;
+  createBiquadFilter(): any;
+  createBuffer(channels: number, length: number, rate: number): any;
+  createBufferSource(): any;
+}
+
+const MAX_VOICES = 28;
+
+/**
+ * Procedural sound: every cue is a few oscillators or a burst of noise shaped with an envelope, and the music is a slow
+ * pad. Nothing is loaded from a file. Browsers only allow audio after a gesture, so the context is created on `unlock`.
+ */
+export class Sound {
+  private ctx: AudioLike | undefined;
+  private master: any;
+  private noise: any;
+  private voices = 0;
+  private lastAt: Record<string, number> = {};
+  private ambientOn = false;
+  private readonly makeContext: () => AudioLike | undefined;
+  private readonly now: () => number;
+  muted: boolean;
+
+  constructor(makeContext: () => AudioLike | undefined, muted = false, now: () => number = () => performance.now()) {
+    this.makeContext = makeContext;
+    this.muted = muted;
+    this.now = now;
+  }
+
+  get ready(): boolean {
+    return this.ctx !== undefined;
+  }
+
+  unlock(): void {
+    if (!this.ctx) {
+      this.ctx = this.makeContext();
+      if (!this.ctx) return;
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.7;
+      this.master.connect(this.ctx.destination);
+      const len = this.ctx.sampleRate;
+      this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = this.noise.getChannelData(0) as Float32Array;
+      let s = 1234567;
+      for (let i = 0; i < len; i++) {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        data[i] = s / 2147483648 - 1;
+      }
+    }
+    void this.ctx.resume();
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(muted ? 0 : 0.7, this.ctx.currentTime, 0.05);
+  }
+
+  setPaused(paused: boolean): void {
+    if (!this.ctx) return;
+    void (paused ? this.ctx.suspend() : this.ctx.resume());
+  }
+
+  /** At most one cue of a kind per `gap` milliseconds, so a crowd of hits does not become a wall of noise. */
+  private ready_(key: string, gap: number): boolean {
+    if (!this.ctx || this.muted || this.voices >= MAX_VOICES) return false;
+    const t = this.now();
+    if (t - (this.lastAt[key] ?? -1e9) < gap) return false;
+    this.lastAt[key] = t;
+    return true;
+  }
+
+  private done(node: { onended: (() => void) | null }): void {
+    this.voices++;
+    node.onended = () => { this.voices--; };
+  }
+
+  private tone(type: OscillatorType, from: number, to: number, dur: number, gain: number, delay = 0): void {
+    const c = this.ctx!;
+    const t0 = c.currentTime + delay;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(from, t0);
+    if (to !== from) o.frequency.exponentialRampToValueAtTime(Math.max(1, to), t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain, t0 + Math.min(0.01, dur / 4));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(this.master);
+    o.start(t0);
+    o.stop(t0 + dur + 0.02);
+    this.done(o);
+  }
+
+  private burst(kind: BiquadFilterType, freq: number, endFreq: number, dur: number, gain: number): void {
+    const c = this.ctx!;
+    const t0 = c.currentTime;
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = this.noise;
+    f.type = kind;
+    f.frequency.setValueAtTime(freq, t0);
+    f.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t0 + dur);
+    g.gain.setValueAtTime(gain, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(f).connect(g).connect(this.master);
+    src.start(t0, Math.random() * 0.5);
+    src.stop(t0 + dur + 0.02);
+    this.done(src);
+  }
+
+  /** A slow pad that stays under everything else. */
+  startAmbient(): void {
+    if (!this.ctx || this.ambientOn) return;
+    this.ambientOn = true;
+    const c = this.ctx;
+    const g = c.createGain(), f = c.createBiquadFilter(), lfo = c.createOscillator(), lfoGain = c.createGain();
+    g.gain.value = 0.05;
+    f.type = 'lowpass';
+    f.frequency.value = 520;
+    lfo.frequency.value = 0.07;
+    lfoGain.gain.value = 220;
+    lfo.connect(lfoGain).connect(f.frequency);
+    lfo.start();
+    for (const [freq, detune] of [[55, 0], [82.4, 6], [110, -5], [164.8, 4]] as const) {
+      const o = c.createOscillator();
+      o.type = 'triangle';
+      o.frequency.value = freq;
+      o.detune.value = detune;
+      o.connect(f);
+      o.start();
+    }
+    f.connect(g).connect(this.master);
+  }
+
+  cue(id: 'card' | 'start' | 'over'): void {
+    if (!this.ready_(`cue-${id}`, 120)) return;
+    if (id === 'card') { this.tone('sine', 660, 880, 0.14, 0.07); this.tone('sine', 990, 990, 0.18, 0.04, 0.05); }
+    else if (id === 'start') { this.tone('triangle', 220, 440, 0.4, 0.12); this.tone('sine', 660, 660, 0.5, 0.06, 0.12); }
+    else { this.tone('sawtooth', 220, 55, 1.2, 0.14); this.burst('lowpass', 800, 80, 1.0, 0.12); }
+  }
+
+  handle(events: readonly SimEvent[]): void {
+    if (!this.ctx || this.muted) return;
+    for (const e of events) {
+      switch (e.t) {
+        case 'hit':
+          if (this.ready_('hit', 55)) this.burst('highpass', e.immune ? 800 : 3200, 1500, 0.035, e.immune ? 0.025 : 0.05);
+          break;
+        case 'kill':
+          if (this.ready_('kill', 38)) this.tone('triangle', 300 + Math.random() * 160, 120, 0.09, 0.07);
+          break;
+        case 'pickup':
+          if (this.ready_('pickup', 45)) this.tone('sine', 880 + Math.random() * 120, 1500, 0.06, 0.035);
+          break;
+        case 'hurt':
+          if (this.ready_('hurt', 120)) { this.tone('sine', 130, 50, 0.28, 0.28); this.burst('lowpass', 500, 120, 0.2, 0.18); }
+          break;
+        case 'swing':
+          if (this.ready_('swing', 80)) this.burst('bandpass', 700, 1800, 0.14, 0.1);
+          break;
+        case 'beam':
+          if (this.ready_('beam', 80)) this.tone('sine', 520, 1000, 0.16, 0.06);
+          break;
+        case 'ring':
+          if (this.ready_('ring', 100)) { this.tone('sine', 150, 55, 0.45, 0.16); this.burst('lowpass', 900, 150, 0.35, 0.08); }
+          break;
+        case 'netThrow':
+          if (this.ready_('net', 100)) this.burst('highpass', 1800, 4000, 0.12, 0.06);
+          break;
+        case 'shot':
+          if (this.ready_('shot', 60)) this.tone('sine', 780, 1150, 0.07, 0.04);
+          break;
+        case 'levelup':
+          if (this.ready_('levelup', 200)) for (const [i, f] of [523, 659, 784, 1047].entries()) this.tone('sine', f, f, 0.2, 0.09, i * 0.07);
+          break;
+        case 'pulse':
+          if (!this.ready_('pulse', 150)) break;
+          if (e.tone === 0) { this.tone('sawtooth', 90, 40, 0.35, 0.1); this.burst('lowpass', 1200, 200, 0.3, 0.07); }
+          else if (e.tone === 1) { this.tone('sine', 420, 90, 0.6, 0.16); this.burst('highpass', 2500, 600, 0.4, 0.06); }
+          else for (const [i, f] of [1175, 1568].entries()) this.tone('sine', f, f * 1.02, 0.35, 0.05, i * 0.06);
+          break;
+        case 'summon':
+          if (this.ready_('summon', 200)) for (const [i, f] of [660, 880, 990].entries()) this.tone('triangle', f, f * 1.5, 0.18, 0.05, i * 0.05);
+          break;
+        case 'boss':
+          this.tone('sawtooth', 55, 40, 1.6, 0.22);
+          this.tone('sawtooth', 58, 43, 1.6, 0.16);
+          break;
+        case 'bossDown':
+          for (const [i, f] of [392, 523, 659, 784, 1047].entries()) this.tone('triangle', f, f, 0.5, 0.1, i * 0.1);
+          break;
+        case 'blast':
+          if (this.ready_('blast', 80)) { this.tone('sine', 95, 30, 0.45, 0.32); this.burst('lowpass', 600, 80, 0.4, 0.2); }
+          break;
+        case 'backlash':
+          for (let i = 0; i < 3; i++) this.tone('square', 330, 330, 0.12, 0.07, i * 0.2);
+          break;
+        case 'reform':
+          if (this.ready_('reform', 120)) this.tone('sine', 300, 520, 0.12, 0.035);
+          break;
+      }
+    }
+  }
+}

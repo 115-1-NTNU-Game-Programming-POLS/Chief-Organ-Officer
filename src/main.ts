@@ -2,6 +2,7 @@ import './ui/style.css';
 import { GameRenderer } from './render/renderer.ts';
 import { chooseCard, createGame, crystalsFor, DT, rerollChoices, stepWorld, type World } from './sim/index.ts';
 import { spawnEnemy } from './sim/enemies.ts';
+import { Sound, type AudioLike } from './audio/sound.ts';
 import { Hud } from './ui/hud.ts';
 import { MetaStore } from './ui/meta.ts';
 import { DUTY_NAMES, formatTime, WEAPON_NAMES } from './ui/text.ts';
@@ -34,6 +35,21 @@ reduceBox.addEventListener('change', () => {
   renderer.setReduceFlash(reduceBox.checked);
 });
 
+const muteBox = $<HTMLInputElement>('mute');
+muteBox.checked = store.get('coo.mute') === '1';
+const sound = new Sound(() => {
+  const Context = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  return Context ? (new Context() as unknown as AudioLike) : undefined;
+}, muteBox.checked);
+function setMuted(muted: boolean): void {
+  muteBox.checked = muted;
+  store.set('coo.mute', muted ? '1' : '0');
+  sound.setMuted(muted);
+}
+muteBox.addEventListener('change', () => setMuted(muteBox.checked));
+// Browsers only start audio after a gesture; Chrome counts a touch on its release.
+for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => sound.unlock(), true);
+
 function newSeed(): number {
   const fixed = params.get('seed');
   if (fixed !== null && Number.isFinite(Number(fixed))) return Number(fixed) >>> 0;
@@ -65,6 +81,9 @@ function begin(): void {
   show('pause', false);
   hud.hideCards();
   hud.show(true);
+  sound.unlock();
+  sound.startAmbient();
+  sound.cue('start');
   if (debug) exposeDebug();
 }
 
@@ -72,12 +91,14 @@ function pause(): void {
   if (phase !== 'playing' || hud.cardsOpen) return;
   phase = 'paused';
   show('pause', true);
+  sound.setPaused(true);
 }
 
 function resume(): void {
   if (phase !== 'paused') return;
   phase = 'playing';
   show('pause', false);
+  sound.setPaused(false);
 }
 
 function finish(): void {
@@ -99,6 +120,7 @@ function finish(): void {
   $('oCrystals').textContent = `獲得 ${earned} 經驗結晶（累計 ${meta.crystals}）`;
   refreshBest();
   hud.show(false);
+  sound.cue('over');
   show('over', true);
   $('again').focus();
 }
@@ -145,6 +167,8 @@ addEventListener('keydown', (ev) => {
   } else if (k === 'escape') {
     if (phase === 'playing') pause();
     else if (phase === 'paused') resume();
+  } else if (k === 'm' && (phase === 'playing' || phase === 'paused')) {
+    setMuted(!sound.muted);
   } else if (phase === 'playing' && hud.cardsOpen && k === 'r') {
     rerollCards();
   } else if (phase === 'playing' && hud.cardsOpen && (k === '1' || k === '2' || k === '3' || k === '4')) {
@@ -174,7 +198,7 @@ function exposeDebug(): void {
       spawnEnemy(world, type, world.player.x + Math.cos(a) * (9 + (i % 7)), world.player.z + Math.sin(a) * (7 + (i % 5)));
     }
   };
-  (window as unknown as { __coo: unknown }).__coo = { world, renderer, hud, spawn, pick: pickCard, setPhase: (p: Phase) => { phase = p; } };
+  (window as unknown as { __coo: unknown }).__coo = { world, renderer, hud, sound, spawn, pick: pickCard, setPhase: (p: Phase) => { phase = p; } };
 }
 if (debug) exposeDebug();
 
@@ -200,13 +224,17 @@ function frame(now: number): void {
         if (world.events.length > 0) {
           for (const e of world.events) if (e.t === 'hurt' && !reduceBox.checked) hud.flashHurt();
           renderer.handleEvents(world.events);
+          sound.handle(world.events);
           world.events.length = 0;
         }
       }
       if (steps === 5) acc = 0;
     }
     alpha = world.status === 'running' ? acc / DT : 1;
-    if (world.status === 'choosing' && !hud.cardsOpen) hud.showCards(world, pickCard, rerollCards);
+    if (world.status === 'choosing' && !hud.cardsOpen) {
+      hud.showCards(world, pickCard, rerollCards);
+      if (world.choiceKind !== 'opening') sound.cue('card');
+    }
     if (world.status === 'dead') {
       if (deadAt === 0) deadAt = now;
       if (now - deadAt > 1400) { deadAt = 0; finish(); }

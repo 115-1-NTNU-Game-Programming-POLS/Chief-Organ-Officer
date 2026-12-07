@@ -658,3 +658,52 @@ describe('permanent upgrades', () => {
     expect(w.choices.at(-1)).toEqual({ kind: 'decline' });
   });
 });
+
+describe('sound', () => {
+  class FakeNode {
+    gain = { value: 1, setValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} };
+    frequency = { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} };
+    detune = { value: 0 };
+    onended: (() => void) | null = null;
+    buffer: unknown;
+    type = '';
+    connect(next: unknown) { return next; }
+    start() {}
+    stop() { /* a real node would fire onended later */ }
+  }
+  const fakeContext = () => {
+    const made = { nodes: 0, resumed: 0 };
+    const ctx = {
+      currentTime: 0, sampleRate: 100, state: 'running', destination: {},
+      resume: async () => { made.resumed++; },
+      suspend: async () => {},
+      createGain: () => { made.nodes++; return new FakeNode(); },
+      createOscillator: () => { made.nodes++; return new FakeNode(); },
+      createBiquadFilter: () => { made.nodes++; return new FakeNode(); },
+      createBufferSource: () => { made.nodes++; return new FakeNode(); },
+      createBuffer: () => ({ getChannelData: () => new Float32Array(100) }),
+    };
+    return { ctx, made };
+  };
+
+  it('makes nothing before a gesture, nothing while muted, and caps a flood of hits', async () => {
+    const { Sound } = await import('../src/audio/sound.ts');
+    const { ctx, made } = fakeContext();
+    let clock = 0;
+    const s = new Sound(() => ctx as never, false, () => clock);
+    const hits = Array.from({ length: 200 }, () => ({ t: 'hit', x: 0, z: 0, marked: false, immune: false }) as const);
+    s.handle(hits);
+    expect(made.nodes).toBe(0);
+    s.unlock();
+    expect(made.resumed).toBe(1);
+    const before = made.nodes;
+    s.handle(hits);
+    const perFlood = made.nodes - before;
+    expect(perFlood).toBeGreaterThan(0);
+    expect(perFlood).toBeLessThan(10);
+    s.setMuted(true);
+    const muted = made.nodes;
+    s.handle([{ t: 'hurt', x: 0, z: 0 }, { t: 'boss', variant: 0 }]);
+    expect(made.nodes).toBe(muted);
+  });
+});
