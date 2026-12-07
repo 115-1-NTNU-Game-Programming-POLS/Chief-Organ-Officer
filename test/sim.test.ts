@@ -4,13 +4,20 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findViolations } from '../tools/check-boundaries.ts';
 import { runBot } from '../tools/sim/bot.ts';
-import { MAX_ENEMIES } from '../src/sim/config.ts';
+import { ENEMY_SOFT_CAP, MAX_ENEMIES, SPAWN_RING_MAX, SPAWN_RING_MIN } from '../src/sim/config.ts';
 import { damageEnemy } from '../src/sim/combat.ts';
 import { EnemyType, MARK_WEAPONS } from '../src/sim/data.ts';
-import { spawnEnemy } from '../src/sim/enemies.ts';
-import { addXp, drawCards, xpNeeded } from '../src/sim/progression.ts';
+import { spawnEnemy, updateSpawner } from '../src/sim/enemies.ts';
+import { addXp, drawCards, updateAdaptation, xpNeeded } from '../src/sim/progression.ts';
 import { createGrid, queryGrid, rebuildGrid } from '../src/sim/spatial.ts';
-import { chooseCard, createWorld, stepWorld } from '../src/sim/index.ts';
+import { ADAPT } from '../src/sim/data.ts';
+import { chooseCard, createGame, createWorld, stepWorld } from '../src/sim/index.ts';
+
+function started(seed: number) {
+  const w = createGame(seed);
+  chooseCard(w, 0);
+  return w;
+}
 
 describe('determinism', () => {
   it('replays the same seed to the same result', () => {
@@ -69,7 +76,7 @@ describe('combat rules', () => {
 
 describe('progression', () => {
   it('opens a three-card choice on level up and resumes after picking', () => {
-    const w = createWorld(3);
+    const w = started(3);
     addXp(w, xpNeeded(1) + 1, true);
     expect(w.status).toBe('choosing');
     expect(w.choices).toHaveLength(3);
@@ -78,7 +85,7 @@ describe('progression', () => {
   });
 
   it('freezes the world while a choice is pending', () => {
-    const w = createWorld(3);
+    const w = started(3);
     addXp(w, xpNeeded(1) + 1, true);
     const tick = w.tick;
     stepWorld(w, { x: 1, z: 0 });
@@ -95,10 +102,90 @@ describe('progression', () => {
   });
 });
 
+describe('opening choice', () => {
+  it('offers three distinct weapons, at least one of which marks enemies', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const w = createGame(seed);
+      expect(w.status).toBe('choosing');
+      expect(w.choiceKind).toBe('opening');
+      const ids = w.choices.map((c) => (c.kind === 'weapon' ? c.id : 'x'));
+      expect(new Set(ids).size).toBe(3);
+      expect(ids.some((id) => (MARK_WEAPONS as readonly string[]).includes(id))).toBe(true);
+    }
+  });
+
+  it('starts the run with exactly the chosen weapon', () => {
+    const w = createGame(4);
+    const first = w.choices[1]!;
+    chooseCard(w, 1);
+    expect(w.status).toBe('running');
+    expect(w.weapons).toHaveLength(1);
+    expect(first.kind === 'weapon' && w.weapons[0]!.id === first.id).toBe(true);
+  });
+});
+
+describe('counters and adaptation', () => {
+  it('applies the counter multiplier for a matching weapon', () => {
+    const w = createWorld(1);
+    spawnEnemy(w, EnemyType.Salesman, 5, 0);
+    spawnEnemy(w, EnemyType.Salesman, -5, 0);
+    const hp0 = w.enemies.hp[0]!;
+    damageEnemy(w, 0, 1, { src: 'macrophage' });
+    damageEnemy(w, 1, 1, { src: 'nets' });
+    const matched = hp0 - w.enemies.hp[0]!;
+    const plain = hp0 - w.enemies.hp[1]!;
+    expect(matched / plain).toBeCloseTo(1.3, 5);
+  });
+
+  it('leaves a balanced weapon mix with no resistance', () => {
+    const w = createWorld(1);
+    for (const id of Object.keys(w.recent) as Array<keyof typeof w.recent>) w.recent[id] = 100;
+    updateAdaptation(w);
+    for (const v of Object.values(w.adapt)) expect(v).toBe(0);
+  });
+
+  it('builds resistance to a weapon that supplies nearly all damage, capped at maxCut', () => {
+    const w = createWorld(1);
+    w.recent.macrophage = 1000;
+    updateAdaptation(w);
+    expect(w.adapt.macrophage).toBeGreaterThan(ADAPT.maxCut * 0.95);
+    expect(w.adapt.macrophage).toBeLessThanOrEqual(ADAPT.maxCut);
+    expect(w.adapt.nets).toBe(0);
+  });
+
+  it('applies that resistance to the damage dealt', () => {
+    const w = createWorld(1);
+    spawnEnemy(w, EnemyType.Collector, 5, 0);
+    spawnEnemy(w, EnemyType.Collector, -5, 0);
+    w.adapt.nets = 0;
+    w.adapt.antibody = 0.4;
+    const hp0 = w.enemies.hp[0]!;
+    damageEnemy(w, 0, 1, { src: 'antibody' });
+    damageEnemy(w, 1, 1, { src: 'inflammation' });
+    expect((hp0 - w.enemies.hp[0]!) / (hp0 - w.enemies.hp[1]!)).toBeCloseTo(0.6, 5);
+  });
+});
+
 describe('limits', () => {
   it('never exceeds the enemy pool', () => {
     const r = runBot(5, 400);
     expect(r.maxEnemies).toBeLessThanOrEqual(MAX_ENEMIES);
+  });
+});
+
+describe('spawner at the cap', () => {
+  it('keeps feeding the ring by recycling far enemies instead of going quiet', () => {
+    const w = createWorld(2);
+    for (let i = 0; i < ENEMY_SOFT_CAP; i++) spawnEnemy(w, EnemyType.Salesman, 40 + (i % 10) * 0.1, 0);
+    expect(w.enemies.n).toBe(ENEMY_SOFT_CAP);
+    updateSpawner(w, 3);
+    expect(w.enemies.n).toBe(ENEMY_SOFT_CAP);
+    let onRing = 0;
+    for (let i = 0; i < w.enemies.n; i++) {
+      const d = Math.hypot(w.enemies.x[i]! - w.player.x, w.enemies.z[i]! - w.player.z);
+      if (d >= SPAWN_RING_MIN - 0.01 && d <= SPAWN_RING_MAX + 0.01) onRing++;
+    }
+    expect(onRing).toBeGreaterThan(0);
   });
 });
 

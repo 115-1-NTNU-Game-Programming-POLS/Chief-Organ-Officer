@@ -1,4 +1,4 @@
-import { chooseCard, createRng, createWorld, stepWorld, type Input, type Rng, type World } from '../../src/sim/index.ts';
+import { chooseCard, createGame, createRng, stepWorld, type Input, type Rng, type World } from '../../src/sim/index.ts';
 
 /** Steering bot: keep weapons in range of the horde while stepping away from close contact, and collect gems. */
 export function botInput(w: World): Input {
@@ -42,21 +42,32 @@ export interface RunResult {
   kills: number;
   weapons: string;
   maxEnemies: number;
+  tailEnemies: number;
   died: boolean;
 }
 
-export function runBot(seed: number, maxSeconds: number, pick?: (w: World, rng: Rng) => number): RunResult {
-  const w = createWorld(seed);
+export interface BotOptions {
+  /** Keeps the player alive so kills and crowd size measure build strength rather than kiting. */
+  immortal?: boolean;
+  tailSeconds?: number;
+}
+
+export function runBot(seed: number, maxSeconds: number, pick?: (w: World, rng: Rng) => number, opts: BotOptions = {}): RunResult {
+  const w = createGame(seed);
   const rng = createRng(seed ^ 0x9e3779b9);
   let maxEnemies = 0;
+  let tailSum = 0, tailTicks = 0;
+  const tailFrom = maxSeconds - (opts.tailSeconds ?? 60);
   while (w.status !== 'dead' && w.time < maxSeconds) {
     if (w.status === 'choosing') {
       chooseCard(w, pick ? pick(w, rng) : rng.int(w.choices.length));
       continue;
     }
+    if (opts.immortal) w.player.invuln = 1;
     stepWorld(w, botInput(w));
     w.events.length = 0;
     if (w.enemies.n > maxEnemies) maxEnemies = w.enemies.n;
+    if (w.time >= tailFrom) { tailSum += w.enemies.n; tailTicks++; }
   }
   return {
     seed,
@@ -65,6 +76,7 @@ export function runBot(seed: number, maxSeconds: number, pick?: (w: World, rng: 
     kills: w.kills,
     weapons: w.weapons.map((x) => `${x.id}${x.level}`).join(','),
     maxEnemies,
+    tailEnemies: tailTicks > 0 ? Math.round(tailSum / tailTicks) : 0,
     died: w.status === 'dead',
   };
 }

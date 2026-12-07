@@ -11,7 +11,7 @@ export function contactScale(t: number): number {
 }
 
 export function speedScale(t: number): number {
-  return Math.min(1.4, 1 + t / 1500);
+  return Math.min(1.8, 1 + t / 900);
 }
 
 export function spawnRate(t: number): number {

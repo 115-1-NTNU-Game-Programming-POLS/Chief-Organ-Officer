@@ -1,6 +1,6 @@
 import { DT, WORLD_HALF } from './config.ts';
 import { compactEnemies, moveEnemies, updateReforms, updateSpawner } from './enemies.ts';
-import { updateGems } from './progression.ts';
+import { updateAdaptation, updateGems } from './progression.ts';
 import { rebuildGrid } from './spatial.ts';
 import { updateProjectiles, updateWeapons, updateZones } from './weapons.ts';
 import type { World } from './world.ts';
@@ -38,4 +38,5 @@ export function stepWorld(w: World, input: Input): void {
   updateZones(w, DT);
   compactEnemies(w);
   updateGems(w, DT);
+  updateAdaptation(w);
 }

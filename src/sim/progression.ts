@@ -1,7 +1,7 @@
 import { MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS } from './config.ts';
-import { MARK_WEAPONS, PERK_IDS, WEAPON_IDS, type Card, type PerkId, type Stats, type WeaponId } from './data.ts';
+import { ADAPT, MARK_WEAPONS, PERK_IDS, WEAPON_IDS, type Card, type PerkId, type Stats, type WeaponId } from './data.ts';
 import { pushEvent } from './combat.ts';
-import { baseStats, type World } from './world.ts';
+import { baseStats, createWorld, type World } from './world.ts';
 
 export function xpNeeded(level: number): number {
   const n = level - 1;
@@ -61,6 +61,34 @@ export function drawCards(w: World): Card[] {
   return picks;
 }
 
+/** Three distinct starter weapons, at least one of which can mark enemies. */
+export function drawOpening(w: World): Card[] {
+  const pool: WeaponId[] = [...WEAPON_IDS];
+  const picks: WeaponId[] = [];
+  while (picks.length < 3) picks.push(pool.splice(w.rng.int(pool.length), 1)[0]!);
+  if (!picks.some((id) => MARK_WEAPONS.includes(id))) picks[w.rng.int(picks.length)] = w.rng.pick(MARK_WEAPONS);
+  return picks.map((id) => ({ kind: 'weapon', id, isNew: true }));
+}
+
+export function createGame(seed: number): World {
+  const w = createWorld(seed);
+  w.choices = drawOpening(w);
+  w.choiceKind = 'opening';
+  return w;
+}
+
+export function updateAdaptation(w: World): void {
+  let total = 0;
+  for (const id of WEAPON_IDS) {
+    w.recent[id] *= ADAPT.decay;
+    total += w.recent[id];
+  }
+  for (const id of WEAPON_IDS) {
+    const share = total >= ADAPT.minTotal ? w.recent[id] / total : 0;
+    w.adapt[id] = Math.max(0, Math.min(1, (share - ADAPT.freeShare) / (1 - ADAPT.freeShare))) * ADAPT.maxCut;
+  }
+}
+
 export function applyCard(w: World, card: Card): void {
   switch (card.kind) {
     case 'weapon': {
@@ -89,6 +117,7 @@ export function applyCard(w: World, card: Card): void {
 
 function beginChoice(w: World): void {
   w.choices = drawCards(w);
+  w.choiceKind = 'level';
   w.status = 'choosing';
   pushEvent(w, { t: 'levelup' });
 }

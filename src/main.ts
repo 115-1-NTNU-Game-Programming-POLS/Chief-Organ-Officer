@@ -1,6 +1,6 @@
 import './ui/style.css';
 import { GameRenderer } from './render/renderer.ts';
-import { chooseCard, createWorld, DT, stepWorld, type World } from './sim/index.ts';
+import { chooseCard, createGame, DT, stepWorld, type World } from './sim/index.ts';
 import { spawnEnemy } from './sim/enemies.ts';
 import { Hud } from './ui/hud.ts';
 import { formatTime, WEAPON_NAMES } from './ui/text.ts';
@@ -39,7 +39,7 @@ function newSeed(): number {
   return (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
 }
 
-let world: World = createWorld(newSeed());
+let world: World = createGame(newSeed());
 let phase: Phase = 'title';
 let deadAt = 0;
 let acc = 0;
@@ -53,7 +53,7 @@ function refreshBest(): void {
 refreshBest();
 
 function begin(): void {
-  world = createWorld(newSeed());
+  world = createGame(newSeed());
   acc = 0;
   alpha = 1;
   phase = 'playing';

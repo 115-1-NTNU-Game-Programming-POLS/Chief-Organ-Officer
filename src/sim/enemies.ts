@@ -44,14 +44,29 @@ function ringPoint(w: World, angle: number): [number, number] {
   return [w.player.x + Math.cos(angle) * r, w.player.z + Math.sin(angle) * r];
 }
 
+/** At the cap, pressure must not vanish: move the enemy farthest from the player onto the ring. */
+function recycleFarthest(w: World, x: number, z: number): void {
+  const e = w.enemies, p = w.player;
+  let best = -1, bestD = 14 * 14;
+  for (let i = 0; i < e.n; i++) {
+    if (!e.alive[i]) continue;
+    const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z, d = dx * dx + dz * dz;
+    if (d > bestD) { bestD = d; best = i; }
+  }
+  if (best < 0) return;
+  e.x[best] = e.px[best] = clampWorld(x);
+  e.z[best] = e.pz[best] = clampWorld(z);
+  e.vx[best] = 0; e.vz[best] = 0;
+}
+
 export function updateSpawner(w: World, dt: number): void {
   const e = w.enemies;
   w.spawnAcc += spawnRate(w.time) * dt;
   while (w.spawnAcc >= 1) {
     w.spawnAcc -= 1;
-    if (e.n >= ENEMY_SOFT_CAP) continue;
     const [x, z] = ringPoint(w, w.rng.next() * Math.PI * 2);
-    spawnEnemy(w, pickType(w), x, z);
+    if (e.n >= ENEMY_SOFT_CAP) recycleFarthest(w, x, z);
+    else spawnEnemy(w, pickType(w), x, z);
   }
   w.burstAcc -= dt;
   if (w.burstAcc <= 0) {

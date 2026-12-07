@@ -1,5 +1,5 @@
 import { MAX_GEMS, MAX_REFORMS, PLAYER_HURT_INVULN } from './config.ts';
-import { ENEMY_DEFS } from './data.ts';
+import { COUNTER, ENEMY_DEFS, type WeaponId } from './data.ts';
 import type { SimEvent, World } from './world.ts';
 
 const MAX_EVENTS = 2048;
@@ -9,6 +9,7 @@ export function pushEvent(w: World, e: SimEvent): void {
 }
 
 export interface HitOpts {
+  src?: WeaponId;
   area?: boolean;
   mark?: number;
   knock?: number;
@@ -26,7 +27,13 @@ export function damageEnemy(w: World, i: number, amount: number, opts: HitOpts):
     pushEvent(w, { t: 'hit', x: e.x[i]!, z: e.z[i]!, marked: false, immune: true });
     return;
   }
-  e.hp[i] = e.hp[i]! - amount * w.stats.damage * (marked ? w.stats.markDamage : 1);
+  const base = amount * w.stats.damage * (marked ? w.stats.markDamage : 1);
+  let dealt = base;
+  if (opts.src) {
+    dealt = base * (COUNTER[e.type[i]!]?.[opts.src] ?? 1) * (1 - w.adapt[opts.src]);
+    w.recent[opts.src] += base;
+  }
+  e.hp[i] = e.hp[i]! - dealt;
   e.flash[i] = 0.12;
   if (opts.knock) {
     const k = opts.knock / (1 + def.radius * 2);

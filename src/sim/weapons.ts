@@ -41,7 +41,7 @@ function fire(w: World, id: WeaponId, lv: number): boolean {
       if (t < 0) return false;
       const dir = Math.atan2(e.z[t]! - p.z, e.x[t]! - p.x);
       pushEvent(w, { t: 'swing', x: p.x, z: p.z, dir, range, half: b.half });
-      hitCone(w, dir, range, b.half, (i, nx, nz) => damageEnemy(w, i, b.dmg, { knock: b.knock, kx: nx, kz: nz }));
+      hitCone(w, dir, range, b.half, (i, nx, nz) => damageEnemy(w, i, b.dmg, { src: 'macrophage', knock: b.knock, kx: nx, kz: nz }));
       return true;
     }
     case 'complement': {
@@ -50,7 +50,7 @@ function fire(w: World, id: WeaponId, lv: number): boolean {
       if (t < 0) return false;
       const dir = Math.atan2(e.z[t]! - p.z, e.x[t]! - p.x);
       pushEvent(w, { t: 'beam', x: p.x, z: p.z, dir, range, half: f.half });
-      hitCone(w, dir, range, f.half, (i) => damageEnemy(w, i, f.dmg, { mark: f.mark }));
+      hitCone(w, dir, range, f.half, (i) => damageEnemy(w, i, f.dmg, { src: 'complement', mark: f.mark }));
       return true;
     }
     case 'inflammation': {
@@ -61,7 +61,7 @@ function fire(w: World, id: WeaponId, lv: number): boolean {
       for (let k = 0; k < cnt; k++) {
         const i = w.scratch[k]!;
         const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z, d = Math.hypot(dx, dz) || 1;
-        damageEnemy(w, i, r.dmg, { area: true, knock: r.knock, kx: dx / d, kz: dz / d });
+        damageEnemy(w, i, r.dmg, { src: 'inflammation', area: true, knock: r.knock, kx: dx / d, kz: dz / d });
       }
       return true;
     }
@@ -157,7 +157,7 @@ export function updateProjectiles(w: World, dt: number): void {
       for (let c = 0; c < cnt; c++) {
         const i = w.scratch[c]!;
         if (!e.alive[i] || e.uid[i] === pr.lastUid[k]) continue;
-        damageEnemy(w, i, pr.dmg[k]!, { mark: pr.mark[k]!, knock: 1.5, kx: pr.vx[k]! * 0.1, kz: pr.vz[k]! * 0.1 });
+        damageEnemy(w, i, pr.dmg[k]!, { src: 'antibody', mark: pr.mark[k]!, knock: 1.5, kx: pr.vx[k]! * 0.1, kz: pr.vz[k]! * 0.1 });
         pr.lastUid[k] = e.uid[i]!;
         if (pr.pierce[k]! > 0) pr.pierce[k] = pr.pierce[k]! - 1;
         else remove = true;
@@ -190,7 +190,7 @@ export function updateZones(w: World, dt: number): void {
         const i = w.scratch[c]!;
         if (!e.alive[i]) continue;
         e.slow[i] = 0.25;
-        if (strike) damageEnemy(w, i, nets(1).dmg, { area: true });
+        if (strike) damageEnemy(w, i, nets(1).dmg, { src: 'nets', area: true });
       }
     }
     if (z.life[k]! <= 0) {
