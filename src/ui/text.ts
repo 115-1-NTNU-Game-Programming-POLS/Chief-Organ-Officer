@@ -16,8 +16,8 @@ const svg = (inner: string): string => `<svg viewBox="0 0 32 32" width="34" heig
 
 const bigSvg = (inner: string): string => `<svg viewBox="0 0 48 64" width="54" height="72" ${stroke}>${inner}</svg>`;
 const CHARACTER_ICONS: Record<string, string> = {
-  kinesin: bigSvg('<circle cx="24" cy="12" r="9"/><path d="M24 21 V40"/><path d="M24 40 L15 54 M24 40 L33 54"/><ellipse cx="13" cy="57" rx="6" ry="3.5"/><ellipse cx="35" cy="57" rx="6" ry="3.5"/><path d="M20 27 h8 M20 33 h8"/>'),
-  dynein: bigSvg('<circle cx="24" cy="14" r="8"/><path d="M24 22 V42"/><path d="M24 42 L12 54 M24 42 L36 54"/><ellipse cx="11" cy="57" rx="7" ry="4"/><ellipse cx="37" cy="57" rx="7" ry="4"/><ellipse cx="11" cy="57" rx="2.5" ry="1.4"/><ellipse cx="37" cy="57" rx="2.5" ry="1.4"/><path d="M16 30 h16"/>'),
+  kinesin: bigSvg('<circle cx="24" cy="19" r="15"/><path d="M24 34 V46"/><path d="M24 46 L16 55 M24 46 L32 55"/><ellipse cx="14" cy="58" rx="6" ry="3.5"/><ellipse cx="34" cy="58" rx="6" ry="3.5"/>'),
+  dynein: bigSvg('<circle cx="24" cy="19" r="15"/><path d="M24 34 V46"/><path d="M24 46 L13 54 M24 46 L35 54"/><ellipse cx="11" cy="57" rx="7" ry="4"/><ellipse cx="37" cy="57" rx="7" ry="4"/><ellipse cx="11" cy="57" rx="2.5" ry="1.4"/><ellipse cx="37" cy="57" rx="2.5" ry="1.4"/>'),
 };
 
 export const ICONS: Record<string, string> = {

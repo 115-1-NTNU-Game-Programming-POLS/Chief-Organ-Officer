@@ -12,6 +12,7 @@ float sdCapsule(vec2 p, vec2 a, vec2 b, float r) {
   float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
   return length(pa - ba * h) - r;
 }
+float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
 mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec2 hash22(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
@@ -46,60 +47,110 @@ export function createEnemyMaterial(): THREE.ShaderMaterial {
         vec2 p = vLocal;
         float flash = vState.x, mark = vState.y, slow = vState.z, ph = vState.w;
         float t = uTime + ph * 6.28;
-        vec3 col; float d; float armored = 0.0;
-        if (vType < 0.5) {            // salesman: defeatable polygon
-          col = vec3(1.0, 0.28, 0.52);
-          p = rot(t * 0.6) * p;
-          d = sdNgon(p, 0.46, 5.0);
-        } else if (vType < 1.5) {     // flyer: small flickering diamond
+        vec3 col; float d; float armored = 0.0; float core = 0.0;
+        if (vType < 0.5) {            // reactive oxygen: two bonded oxygen atoms with a free electron circling them
+          col = vec3(1.0, 0.3, 0.45);
+          p = rot(t * 0.5) * p;
+          d = smin(length(p - vec2(-0.2, 0.0)) - 0.26, length(p - vec2(0.2, 0.0)) - 0.26, 0.1);
+          vec2 el = 0.58 * vec2(cos(t * 4.2), sin(t * 4.2));
+          float spark = length(p - el) - (0.05 + 0.02 * sin(t * 20.0));
+          core = smoothstep(0.0, -0.1, spark);
+          d = min(d, spark);
+        } else if (vType < 1.5) {     // virus particle: an icosahedral capsid seen as a hexagon, with spikes on its corners
           col = vec3(1.0, 0.72, 0.2);
-          p = rot(0.785 + sin(t * 9.0) * 0.12) * p;
-          d = sdNgon(p, 0.4, 4.0);
-          d = min(d, sdCapsule(p, vec2(-0.55, 0.0), vec2(0.55, 0.0), 0.05 + 0.04 * sin(t * 18.0)));
-        } else if (vType < 2.5) {     // opportunist: reforming capsule
+          p = rot(t * 0.9 + sin(t * 9.0) * 0.1) * p;
+          d = sdNgon(p, 0.3, 6.0);
+          for (int k = 0; k < 6; k++) {
+            float a = float(k) * 1.0472;
+            vec2 dir = vec2(cos(a), sin(a));
+            d = min(d, sdCapsule(p, dir * 0.34, dir * 0.46, 0.025));
+            d = min(d, length(p - dir * 0.5) - 0.065);
+          }
+        } else if (vType < 2.5) {     // invading bacterium: a rod with a nucleoid inside and a waving flagellum
           col = vec3(0.68, 0.36, 1.0);
-          p = rot(t * 0.8) * p;
-          float wob = 0.06 * sin(t * 3.0);
-          d = sdCapsule(p, vec2(-0.2, 0.0), vec2(0.2 + wob, 0.0), 0.26);
-        } else if (vType < 3.5) {     // virus: immune spiked circle
-          float a = atan(p.y, p.x) + t * 0.5;
-          float spikes = pow(abs(cos(a * 4.0)), 3.0);
-          d = length(p) - (0.34 + 0.2 * spikes);
-          armored = 1.0 - smoothstep(0.0, 0.5, mark);
-          col = mix(vec3(1.0, 0.18, 0.2), vec3(0.55, 0.62, 0.7), armored);
-        } else if (vType < 4.5) {     // collector: gold pentagon with ring
-          col = vec3(1.0, 0.8, 0.25);
-          p = rot(-t * 0.35) * p;
-          d = min(sdNgon(p, 0.5, 6.0), abs(length(p) - 0.78) - 0.025);
-        } else if (vType > 6.5) {     // colony: a pale ring around three swelling cells
-          col = vec3(0.45, 0.72, 1.0);
+          p = rot(t * 0.45 + ph * 6.28) * p;
+          d = sdCapsule(p, vec2(-0.2, 0.0), vec2(0.12, 0.0), 0.22);
+          if (p.x > 0.28 && p.x < 0.9) d = min(d, abs(p.y - 0.1 * sin(p.x * 12.0 - t * 9.0)) * 0.8 - 0.015);
+          core = smoothstep(0.06, -0.06, sdCapsule(p, vec2(-0.12, 0.0), vec2(0.02, 0.0), 0.07));
+        } else if (vType < 3.5) {     // latent virus: a round enveloped particle with club-shaped spikes, shut while it is hidden
           p = rot(t * 0.3) * p;
-          d = abs(length(p) - 0.5) - 0.035;
-          for (int k = 0; k < 3; k++) {
-            float a = float(k) * 2.094;
-            d = min(d, length(p - 0.26 * vec2(cos(a), sin(a))) - (0.1 + 0.025 * sin(t * 3.0 + float(k) * 2.0)));
+          armored = 1.0 - smoothstep(0.0, 0.5, mark);
+          float spikeR = 0.075 * (1.0 - 0.7 * armored);
+          d = length(p) - 0.3;
+          for (int k = 0; k < 10; k++) {
+            float a = float(k) * 0.6283;
+            vec2 dir = vec2(cos(a), sin(a));
+            d = min(d, sdCapsule(p, dir * 0.3, dir * (0.5 - 0.1 * armored), 0.022));
+            d = min(d, length(p - dir * (0.54 - 0.1 * armored)) - spikeR);
           }
-        } else if (vType > 5.5) {     // sneezer: a ring with a pulsing core and three orbiting droplets
+          col = mix(vec3(1.0, 0.18, 0.2), vec3(0.55, 0.62, 0.7), armored);
+          core = (1.0 - armored) * smoothstep(0.1, -0.1, length(p) - 0.14);
+        } else if (vType < 4.5) {     // protein aggregate: an irregular clump of misfolded protein with loose fibrils
+          col = vec3(1.0, 0.8, 0.25);
+          p = rot(t * 0.15) * p;
+          d = 1e3;
+          for (int k = 0; k < 7; k++) {
+            float fk = float(k);
+            vec2 o = (hash22(vec2(fk, ph * 17.0 + 3.7)) - 0.5) * 0.62;
+            o += 0.035 * vec2(sin(t * 1.3 + fk), cos(t * 1.1 + fk * 2.0));
+            float rr = 0.1 + 0.1 * hash21(vec2(fk, ph * 13.0 + 9.1));
+            d = smin(d, length(p - o) - rr, 0.1);
+          }
+          for (int k = 0; k < 3; k++) {
+            float a = ph * 6.28 + float(k) * 2.094 + 0.4 * sin(t * 0.8 + float(k));
+            vec2 dir = vec2(cos(a), sin(a));
+            d = min(d, sdCapsule(p, dir * 0.36, dir * 0.6, 0.014));
+          }
+        } else if (vType > 6.5) {     // viral factory: a dense inclusion in the cytoplasm packed with new virus particles
+          col = vec3(0.45, 0.72, 1.0);
+          p = rot(t * 0.2) * p;
+          float a = atan(p.y, p.x);
+          float body = length(p) - (0.54 + 0.05 * sin(a * 3.0 + t) + 0.03 * sin(a * 5.0 - t * 1.3));
+          d = abs(body) - 0.03;
+          vec2 g = p * 5.0;
+          vec2 id = floor(g);
+          vec2 f = fract(g) - 0.5;
+          float h = hash21(id + floor(ph * 7.0));
+          float dots = h < 0.25 ? 1.0 : (length(f) - (0.17 + 0.07 * sin(t * 3.0 + h * 6.28))) / 5.0;
+          d = min(d, max(dots, body + 0.06));
+        } else if (vType > 5.5) {     // budding virus: a round particle with spikes and a bud that swells and pinches off
           col = vec3(0.5, 1.0, 0.2);
-          d = min(abs(length(p) - 0.34) - 0.035, length(p) - (0.12 + 0.05 * sin(t * 6.0)));
-          for (int k = 0; k < 3; k++) {
-            float a = t * 1.3 + float(k) * 2.094;
-            d = min(d, length(p - 0.52 * vec2(cos(a), sin(a))) - 0.09);
+          p = rot(ph * 6.28 + t * 0.2) * p;
+          d = length(p) - 0.27;
+          for (int k = 0; k < 8; k++) {
+            float a = float(k) * 0.7854;
+            vec2 dir = vec2(cos(a + 0.4), sin(a + 0.4));
+            d = min(d, length(p - dir * 0.37) - 0.04);
           }
-        } else {                      // boss: a hexagonal seal with an orbiting ring and a counter-rotating triangle
+          float s = fract(t * 0.3);
+          float bud = length(p - vec2(0.24 + 0.4 * s, 0.0)) - (0.06 + 0.1 * s);
+          d = s < 0.8 ? smin(d, bud, 0.14) : min(d, bud);
+          core = smoothstep(0.08, -0.08, length(p) - 0.12 - 0.03 * sin(t * 6.0));
+        } else {                      // giant virus: a large icosahedral capsid with facet lines, a glowing genome and a coat of fibres
           col = vec3(1.0, 0.5, 0.15);
-          vec2 q = rot(t * 0.25) * p;
-          float hex = abs(sdNgon(q, 0.62, 6.0)) - 0.035;
-          float ring = abs(length(p) - 0.86) - 0.02;
-          float tri = sdNgon(rot(-t * 0.6) * p, 0.34, 3.0);
-          d = min(min(hex, ring), tri);
-          col = mix(col, vec3(1.0, 0.82, 0.4), smoothstep(0.0, -0.3, tri));
+          vec2 q = rot(t * 0.12) * p;
+          d = abs(sdNgon(q, 0.5, 6.0)) - 0.04;
+          for (int k = 0; k < 6; k++) {
+            float a = float(k) * 1.0472;
+            vec2 dir = vec2(cos(a), sin(a));
+            d = min(d, sdCapsule(q, dir * 0.12, dir * 0.57, 0.012));
+          }
+          d = min(d, abs(sdNgon(q, 0.22, 6.0)) - 0.012);
+          float ang = atan(q.y, q.x);
+          float sector = 6.2831853 / 22.0;
+          float aa = mod(ang + sector * 0.5, sector) - sector * 0.5;
+          vec2 rp = length(q) * vec2(cos(aa), sin(aa));
+          if (length(q) > 0.55) d = min(d, sdCapsule(rp, vec2(0.64, 0.0), vec2(0.78 + 0.04 * sin(t * 3.0 + ang * 6.0), 0.0), 0.006));
+          vec2 sg = q - vec2(0.577, 0.0);
+          float sgA = atan(sg.y, sg.x);
+          d = min(d, length(sg) - (0.05 + 0.035 * cos(sgA * 5.0 + t * 0.8)));
+          core = smoothstep(0.0, -0.2, length(q) - 0.2);
         }
         float edge = smoothstep(0.07, 0.0, abs(d));
         float fill = smoothstep(0.02, -0.4, d);
         float halo = exp(-max(d, 0.0) * 7.0);
         float inten = edge * 1.15 + fill * 0.42 + halo * 0.24;
-        vec3 rgb = col * inten;
+        vec3 rgb = col * inten + mix(col, vec3(1.0), 0.6) * core * 0.5;
         rgb = mix(rgb, vec3(1.0) * (edge + fill * 0.5), clamp(flash * 6.0, 0.0, 1.0));
         rgb = mix(rgb, rgb * vec3(0.45, 0.75, 1.3), step(0.001, slow) * 0.7);
         float r = length(vLocal);

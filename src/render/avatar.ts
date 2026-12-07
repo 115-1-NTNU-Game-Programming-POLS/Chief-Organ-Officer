@@ -39,29 +39,13 @@ function cargo(radius: number, tint: number, core: number): { vesicle: THREE.Gro
   const shell = standard(tint, tint, 0.45, { opacity: 0.5, roughness: 0.1, depthWrite: false });
   const inner = standard(core, core, 1.2, { opacity: 1 });
   vesicle.add(new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 14), shell));
-  const blobs: Array<[number, number, number, number]> = [[0.0, 0.38, -0.2, 0.3], [0.42, 0.12, -0.38, 0.2], [-0.42, 0.22, -0.3, 0.22], [0.05, -0.22, -0.55, 0.16]];
+  const blobs: Array<[number, number, number, number]> = [[0.0, 0.05, 0.0, 0.42], [0.45, -0.25, 0.2, 0.26], [-0.4, 0.3, -0.25, 0.28], [0.1, -0.45, -0.4, 0.2]];
   for (const [x, y, z, s] of blobs) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(radius * s, 10, 8), inner);
     m.position.set(x * radius, y * radius, z * radius);
     vesicle.add(m);
   }
   return { vesicle, glow: inner };
-}
-
-/** Two dark eyes with a glint on the front (+z) of a head of the given radius. */
-function eyes(radius: number, spread: number, height: number): THREE.Group {
-  const g = new THREE.Group();
-  const dark = new THREE.MeshBasicMaterial({ color: 0x08141c });
-  const glint = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  for (const s of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.2, 12, 10), dark);
-    eye.scale.set(1, 1.3, 0.55);
-    eye.position.set(s * spread, height, radius * 0.86);
-    const shine = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.07, 8, 6), glint);
-    shine.position.set(s * spread + radius * 0.05, height + radius * 0.09, radius * 0.86 + radius * 0.09);
-    g.add(eye, shine);
-  }
-  return g;
 }
 
 function renderOrder(group: THREE.Group): void {
@@ -94,7 +78,6 @@ function kinesin(): Avatar {
   torso.add(tail);
   const c = cargo(0.62, 0x7ffcff, 0xb8fff6);
   c.vesicle.position.y = 1.78;
-  c.vesicle.add(eyes(0.62, 0.22, -0.02));
   torso.add(c.vesicle);
   group.add(feet[0]!, feet[1]!, necks[0]!, necks[1]!, torso);
   group.scale.setScalar(1.2);
@@ -151,7 +134,6 @@ function dynein(): Avatar {
   torso.add(collar);
   const c = cargo(0.58, 0xffd08a, 0xfff0cf);
   c.vesicle.position.y = 1.72;
-  c.vesicle.add(eyes(0.58, 0.2, -0.02));
   torso.add(c.vesicle);
   group.add(feet[0]!, feet[1]!, stalks[0]!, stalks[1]!, torso);
   group.scale.setScalar(1.3);
