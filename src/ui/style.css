@@ -38,6 +38,7 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 .chip { position: relative; width: 52px; height: 52px; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; color: var(--teal); }
 .chip small { position: absolute; right: 4px; bottom: 2px; font-size: 11px; color: var(--gold); text-shadow: 0 0 6px #000; }
 .chip.duty { color: var(--gold); }
+.chip.adv { color: #d8fff4; border-color: rgba(120, 255, 230, 0.6); box-shadow: 0 0 10px rgba(80, 255, 220, 0.25); }
 .chip.perk { color: var(--pink); width: 40px; height: 40px; }
 .chip.perk svg { width: 24px; height: 24px; }
 

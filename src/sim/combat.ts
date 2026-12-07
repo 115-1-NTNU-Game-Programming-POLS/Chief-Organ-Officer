@@ -48,6 +48,7 @@ export function damageEnemy(w: World, i: number, amount: number, opts: HitOpts):
     dealt = base * (COUNTER[e.type[i]!]?.[opts.src] ?? 1) * (1 - w.adapt[opts.src]);
     w.recent[opts.src] += base;
   }
+  if (e.type[i] === EnemyType.Collector) dealt *= 1 + w.adv.aggDamage;
   e.hp[i] = e.hp[i]! - dealt;
   e.flash[i] = 0.12;
   if (opts.knock) {

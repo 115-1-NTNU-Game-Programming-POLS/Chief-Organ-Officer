@@ -10,9 +10,9 @@ export type Rgb = readonly [number, number, number];
 /** Ring colours for gut events: meal, flow, bile, gas. */
 const TERRAIN_COLORS: readonly Rgb[] = [[1.0, 0.85, 0.35], [0.4, 0.95, 1.0], [0.75, 0.9, 0.2], [1.0, 0.4, 0.7]];
 
-/** Ring colours by pulse tone: inflammasome, stress response, antigen presentation, interferon, exocytosis, mitochondrial sprint. */
+/** Ring colours by pulse tone: inflammasome, stress response, antigen presentation, interferon, exocytosis, mitochondrial sprint, kinesin-5 slide, cortical dynein pull. */
 const PULSE_COLORS: readonly Rgb[] = [
-  [1.0, 0.2, 0.65], [0.75, 0.85, 1.0], [1.0, 0.9, 0.45], [1.0, 0.45, 0.2], [0.9, 1.0, 0.9], [0.5, 1.0, 0.5],
+  [1.0, 0.2, 0.65], [0.75, 0.85, 1.0], [1.0, 0.9, 0.45], [1.0, 0.45, 0.2], [0.9, 1.0, 0.9], [0.5, 1.0, 0.5], [0.4, 0.8, 1.0], [1.0, 0.7, 0.3],
 ];
 
 /** Colour skins a weapon takes on from its latest mod; 0 keeps the weapon's own colour. */
@@ -159,6 +159,14 @@ export class Fx {
           this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: e.tone === 0 ? 0.6 : 0.9, follow: true, color: c });
           this.flashLight(e.x, e.z, c, 14, 0.35);
           this.shake = Math.max(this.shake, (e.tone === 0 ? 0.1 : e.tone === 1 ? 0.4 : 0) * rf);
+          break;
+        }
+        case 'advance': {
+          const c = skinColor(e.skin, [0.5, 1.0, 0.9]);
+          this.emit(e.x, 1.0, e.z, 70, 10, 1.2, 0.45, c, 1.3, -1);
+          this.addTransient({ kind: 0, x: e.x, z: e.z, radius: 12, dir: 0, half: 0, t: 0, dur: 1.2, follow: true, color: c });
+          this.flashLight(e.x, e.z, c, 22, 0.8);
+          this.shake = Math.max(this.shake, 0.3 * rf);
           break;
         }
         case 'terrain': {

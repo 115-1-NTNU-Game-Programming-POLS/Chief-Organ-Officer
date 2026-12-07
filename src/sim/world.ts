@@ -2,13 +2,13 @@ import {
   BACKLASH_EVERY, BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_SHOTS, MAX_ZONES, REFORM_CAPACITY, TERRAIN_FIRST_AT, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
   REST_FIRST_AT,
 } from './config.ts';
-import { CAUSE_COUNT, PERK_IDS, WEAPON_IDS, type Card, type CharacterId, type DutyId, type PerkId, type Stats, type WeaponId } from './data.ts';
+import { CAUSE_COUNT, NO_ADVANCE, PERK_IDS, WEAPON_IDS, type AdvanceId, type Card, type CharacterId, type DutyId, type PerkId, type ResolvedAdvance, type Stats, type WeaponId } from './data.ts';
 import { emptyMeta, type MetaLevels } from './meta.ts';
 import { createRng, type Rng } from './rng.ts';
 import { createGrid, type Grid } from './spatial.ts';
 
 export type Status = 'running' | 'choosing' | 'dead';
-export type ChoiceKind = 'opening' | 'level' | 'decision';
+export type ChoiceKind = 'opening' | 'level' | 'decision' | 'advance';
 
 export type SimEvent =
   | { t: 'swing'; x: number; z: number; dir: number; range: number; half: number; skin: number }
@@ -23,7 +23,8 @@ export type SimEvent =
   | { t: 'boss'; variant: number }
   | { t: 'bossDown'; x: number; z: number }
   | { t: 'blast'; x: number; z: number; radius: number }
-  | { t: 'pulse'; x: number; z: number; radius: number; tone: 0 | 1 | 2 | 3 | 4 | 5 }
+  | { t: 'pulse'; x: number; z: number; radius: number; tone: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 }
+  | { t: 'advance'; x: number; z: number; skin: number }
   | { t: 'summon'; x: number; z: number }
   | { t: 'terrain'; kind: number; x: number; z: number }
   | { t: 'spit'; x: number; z: number }
@@ -221,6 +222,12 @@ export interface World {
   hurtBy: Float32Array;
   lastCause: number;
   character: CharacterId;
+  /** Completed advancement tiers (0 to 2), the branch taken at the first, and what the branch is worth now. */
+  rank: number;
+  branch: AdvanceId | '';
+  adv: ResolvedAdvance;
+  /** Seconds until the branch's next pulse. */
+  advCd: number;
   meta: MetaLevels;
   rerolls: number;
   timers: Timers;
@@ -312,6 +319,10 @@ export function createWorld(seed: number): World {
     hurtBy: new Float32Array(CAUSE_COUNT),
     lastCause: -1,
     character: 'kinesin',
+    rank: 0,
+    branch: '',
+    adv: { ...NO_ADVANCE },
+    advCd: 0,
     meta: emptyMeta(),
     rerolls: 0,
     timers: {

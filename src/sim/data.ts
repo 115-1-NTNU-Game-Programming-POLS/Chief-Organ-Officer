@@ -111,6 +111,62 @@ export function isCharacter(id: unknown): id is CharacterId {
   return typeof id === 'string' && (CHARACTER_IDS as readonly string[]).includes(id);
 }
 
+/** Player levels at which the walker may advance into a family member (first choice) and then mature (second). */
+export const ADVANCE_AT = [8, 20] as const;
+
+export const ADVANCE_IDS = ['k1', 'k3', 'k5', 'k14', 'd.bicd2', 'd.hook3', 'd.aggresome', 'd.cortex'] as const;
+export type AdvanceId = (typeof ADVANCE_IDS)[number];
+
+/** An enemy-moving pulse: every `every` seconds, enemies within `radius` are moved `dist` units. */
+export interface PulseSpec { every: number; radius: number; dist: number }
+
+/** Fractions are added on top of 1; `boost` is added to the microtubule boost; pulses of the second tier replace the first. */
+export interface AdvanceEffect {
+  speed?: number; hp?: number; magnet?: number; knock?: number; damage?: number; area?: number; xp?: number;
+  regen?: number; boost?: number; both?: boolean; aggDamage?: number; backlash?: number;
+  slide?: PulseSpec; pull?: PulseSpec;
+}
+
+export interface AdvanceDef { id: AdvanceId; character: CharacterId; skin: number; t1: AdvanceEffect; t2: AdvanceEffect }
+
+export const ADVANCE_DEFS: readonly AdvanceDef[] = [
+  { id: 'k1', character: 'kinesin', skin: 1, t1: { hp: 0.15, magnet: 0.5 }, t2: { hp: 0.1, magnet: 0.5, xp: 0.1 } },
+  { id: 'k3', character: 'kinesin', skin: 2, t1: { speed: 0.1, boost: 0.15 }, t2: { speed: 0.06, boost: 0.1 } },
+  { id: 'k5', character: 'kinesin', skin: 3, t1: { slide: { every: 6, radius: 7, dist: 3.5 } }, t2: { slide: { every: 4.5, radius: 9, dist: 4.5 }, knock: 0.15 } },
+  { id: 'k14', character: 'kinesin', skin: 5, t1: { both: true, speed: 0.04 }, t2: { boost: 0.1 } },
+  { id: 'd.bicd2', character: 'dynein', skin: 4, t1: { hp: 0.2, regen: 0.6 }, t2: { hp: 0.15, regen: 0.6 } },
+  { id: 'd.hook3', character: 'dynein', skin: 7, t1: { speed: 0.08, boost: 0.12, knock: 0.25 }, t2: { speed: 0.04, boost: 0.08 } },
+  { id: 'd.aggresome', character: 'dynein', skin: 6, t1: { aggDamage: 0.4, backlash: 0.25 }, t2: { aggDamage: 0.3, backlash: 0.15 } },
+  { id: 'd.cortex', character: 'dynein', skin: 8, t1: { pull: { every: 7, radius: 9, dist: 3 } }, t2: { pull: { every: 5, radius: 11, dist: 4.5 }, area: 0.1 } },
+];
+export const ADVANCE_DEF = Object.fromEntries(ADVANCE_DEFS.map((d) => [d.id, d])) as Record<AdvanceId, AdvanceDef>;
+
+export interface ResolvedAdvance {
+  speed: number; hp: number; magnet: number; knock: number; damage: number; area: number; xp: number;
+  regen: number; boost: number; both: boolean; aggDamage: number; backlash: number;
+  slide: PulseSpec | null; pull: PulseSpec | null;
+}
+
+export const NO_ADVANCE: ResolvedAdvance = {
+  speed: 0, hp: 0, magnet: 0, knock: 0, damage: 0, area: 0, xp: 0, regen: 0, boost: 0, both: false, aggDamage: 0, backlash: 0, slide: null, pull: null,
+};
+
+/** The sum of a branch's effects up to the given rank (1 or 2); no branch gives no effects. */
+export function resolveAdvance(branch: AdvanceId | '', rank: number): ResolvedAdvance {
+  const out: ResolvedAdvance = { ...NO_ADVANCE };
+  if (branch === '' || rank < 1) return out;
+  const def = ADVANCE_DEF[branch];
+  for (const fx of rank >= 2 ? [def.t1, def.t2] : [def.t1]) {
+    out.speed += fx.speed ?? 0; out.hp += fx.hp ?? 0; out.magnet += fx.magnet ?? 0; out.knock += fx.knock ?? 0;
+    out.damage += fx.damage ?? 0; out.area += fx.area ?? 0; out.xp += fx.xp ?? 0; out.regen += fx.regen ?? 0;
+    out.boost += fx.boost ?? 0; out.aggDamage += fx.aggDamage ?? 0; out.backlash += fx.backlash ?? 0;
+    if (fx.both) out.both = true;
+    if (fx.slide) out.slide = fx.slide;
+    if (fx.pull) out.pull = fx.pull;
+  }
+  return out;
+}
+
 export interface Stats {
   speed: number;
   magnet: number;
@@ -184,6 +240,7 @@ export const modCount = (wp: { mods: number }): number => {
 export type Card =
   | { kind: 'weapon'; id: WeaponId; isNew: boolean }
   | { kind: 'mod'; id: ModId }
+  | { kind: 'advance'; id: AdvanceId; tier: 1 | 2 }
   | { kind: 'perk'; id: PerkId }
   | { kind: 'heal' }
   | { kind: 'bonus' }

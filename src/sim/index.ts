@@ -5,7 +5,7 @@ export { createWorld, type SimEvent, type Status, type World } from './world.ts'
 export { stepWorld, type Input } from './step.ts';
 export { chooseCard, createGame, rerollChoices, xpNeeded } from './progression.ts';
 export * from './meta.ts';
-export { backlashSize } from './debt.ts';
+export { backlashCount, backlashSize } from './debt.ts';
 export { bossBlastCount, bossHpFactor } from './boss.ts';
 export { OVERTIME_AT } from './difficulty.ts';
 export { discScale, onTrack } from './geometry.ts';

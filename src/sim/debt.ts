@@ -11,6 +11,12 @@ export function backlashSize(debt: number): number {
   return debt <= 0 ? 0 : Math.ceil(debt * 1.6);
 }
 
+/** How many aggregates a backlash brings once the walker's advancement is counted. */
+export function backlashCount(w: World): number {
+  const n = backlashSize(w.debt);
+  return n === 0 ? 0 : Math.max(1, Math.round(n * (1 - w.adv.backlash)));
+}
+
 const COUNTDOWN_KEYS = ['disarm', 'shield', 'cloak', 'overdrive', 'xpBoost', 'stress', 'suppress', 'rush', 'flow'] as const;
 
 /** Counts temporary effects down; the end of the all-nighter calls in every backlash at once. */
@@ -28,7 +34,7 @@ export function updateTimers(w: World, dt: number): void {
 }
 
 function summonBacklash(w: World): void {
-  const n = backlashSize(w.debt);
+  const n = backlashCount(w);
   if (n === 0) return;
   const hpFactor = w.debt >= 5 ? 1.6 : 1;
   const p = w.player;

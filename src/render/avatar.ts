@@ -10,6 +10,8 @@ export interface Avatar {
   pose(phase: number, stride: number, time: number): void;
   /** Radians of gait phase per world unit walked. */
   cadence: number;
+  /** Shows one halo ring per advancement tier, in the branch colour. */
+  setRank(rank: number, r: number, g: number, b: number): void;
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -48,6 +50,24 @@ function cargo(radius: number, tint: number, core: number): { vesicle: THREE.Gro
   return { vesicle, glow: inner };
 }
 
+/** Rings that hover over the cargo once the walker has advanced: one per tier, the second turning faster. */
+function halos(group: THREE.Group, y: number, radius: number): Avatar['setRank'] {
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false });
+  const rings = [0, 1].map((k) => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * (1 + 0.25 * k), 0.035, 6, 36), mat);
+    ring.rotation.x = Math.PI / 2 + 0.35 * k;
+    ring.position.y = y + 0.22 * k;
+    ring.visible = false;
+    ring.renderOrder = 11;
+    group.add(ring);
+    return ring;
+  });
+  return (rank, r, g, b) => {
+    mat.color.setRGB(r, g, b);
+    rings.forEach((ring, k) => { ring.visible = rank > k; });
+  };
+}
+
 function renderOrder(group: THREE.Group): void {
   group.traverse((o) => { o.renderOrder = 10; });
 }
@@ -81,11 +101,13 @@ function kinesin(): Avatar {
   torso.add(c.vesicle);
   group.add(feet[0]!, feet[1]!, necks[0]!, necks[1]!, torso);
   group.scale.setScalar(1.2);
+  const setRank = halos(torso, 2.75, 0.55);
   renderOrder(group);
 
   const a = new THREE.Vector3(), b = new THREE.Vector3(0, 0.78, 0);
   return {
     group,
+    setRank,
     cadence: 2.6,
     light: 0x55ffe8,
     glow: [{ mat: head, base: 1.0 }, { mat: rings, base: 1.5 }, { mat: c.glow, base: 1.2 }],
@@ -137,11 +159,13 @@ function dynein(): Avatar {
   torso.add(c.vesicle);
   group.add(feet[0]!, feet[1]!, stalks[0]!, stalks[1]!, torso);
   group.scale.setScalar(1.3);
+  const setRank = halos(torso, 2.65, 0.52);
   renderOrder(group);
 
   const a = new THREE.Vector3(), b = new THREE.Vector3();
   return {
     group,
+    setRank,
     cadence: 1.8,
     light: 0xffb35a,
     glow: [{ mat: ring, base: 1.0 }, { mat: bands, base: 1.5 }, { mat: c.glow, base: 1.2 }],

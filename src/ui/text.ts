@@ -1,4 +1,4 @@
-import { ADRENALINE_TRIGGER, BACKLASH_EVERY, CHARACTER_DEFS, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, hasMod, modCount, type Card, type CharacterId, type DecisionId, type DutyId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
+import { ADRENALINE_TRIGGER, BACKLASH_EVERY, CHARACTER_DEFS, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, hasMod, modCount, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -45,6 +45,7 @@ export const ICONS: Record<string, string> = {
   present: svg('<path d="M16 16 L16 4 M16 16 L26 22 M16 16 L6 22"/><circle cx="16" cy="16" r="3"/><circle cx="16" cy="4" r="2"/><circle cx="26" cy="22" r="2"/><circle cx="6" cy="22" r="2"/>'),
   cytokine: svg('<circle cx="16" cy="16" r="3"/><circle cx="16" cy="5.5" r="2.4"/><circle cx="25" cy="10.7" r="2.4"/><circle cx="25" cy="21.3" r="2.4"/><circle cx="16" cy="26.5" r="2.4"/><circle cx="7" cy="21.3" r="2.4"/><circle cx="7" cy="10.7" r="2.4"/><path d="M16 8 V13 M23 12 L18.6 14.5 M23 20 L18.6 17.5 M16 24 V19 M9 20 L13.4 17.5 M9 12 L13.4 14.5"/>'),
   cortisol: svg('<circle cx="16" cy="16" r="11"/><path d="M13 11 V21 M19 11 V21"/>'),
+  advance: svg('<path d="M7 14 L16 5 L25 14"/><path d="M7 22 L16 13 L25 22"/><path d="M16 27 V16"/>'),
   decline: svg('<circle cx="16" cy="16" r="11"/><path d="M10 10 L22 22"/>'),
   cup: svg('<rect x="7" y="14" width="18" height="13" rx="3"/><path d="M11 14 V10 a5 5 0 0 1 10 0 V14"/><circle cx="16" cy="21" r="1.8"/>'),
   moon: svg('<path d="M6 27 V5 M26 27 V5"/><path d="M3 16 H29 M23 10 L29 16 L23 22"/>'),
@@ -187,6 +188,57 @@ const MOD_TEXT: Record<ModId, { title: string; body: string }> = {
   'antibody.burst': { title: '連鎖爆裂', body: '命中時對周圍的敵人造成 50% 傷害。' },
 };
 
+export const ADVANCE_TEXT: Record<AdvanceId, { title: string; first: string; second: string; fact: string }> = {
+  k1: {
+    title: '驅動蛋白-1　貨運型',
+    first: '最大 ATP +15%，經驗結晶的吸附範圍 +50%。',
+    second: '最大 ATP 再 +10%，吸附範圍再 +50%，經驗獲得 +10%。',
+    fact: '驅動蛋白-1 是典型的驅動蛋白，把膜包的胞器、囊泡與粒線體往微管正端運送。',
+  },
+  k3: {
+    title: '驅動蛋白-3　長程快跑型',
+    first: '移動 +10%，沿微管走的加速再 +15 個百分點。',
+    second: '移動再 +6%，沿微管的加速再 +10 個百分點。',
+    fact: '驅動蛋白-3 家族的馬達（例如 KIF1A）速度快、一次能走很遠，幫忙把突觸囊泡的前驅物從細胞本體運往神經末梢。',
+  },
+  k5: {
+    title: '驅動蛋白-5　滑移型',
+    first: '每 6 秒把 7 單位內的敵人向外推開 3.5 單位，並讓他們減速 1 秒（巨型病毒不受影響）。',
+    second: '改為每 4.5 秒、9 單位內、推開 4.5 單位；武器擊退再 +15%。',
+    fact: '驅動蛋白-5（例如 Eg5）形成四聚體，把方向相反的微管交聯並推開，幫助建立紡錘體。',
+  },
+  k14: {
+    title: '驅動蛋白-14　回返型',
+    first: '微管軌道往兩個方向走都能加速，移動 +4%。',
+    second: '沿微管的加速再 +10 個百分點。',
+    fact: '驅動蛋白-14 是唯一一個通常朝微管負端移動的驅動蛋白家族（例如 Ncd），其餘大多朝正端走。',
+  },
+  'd.bicd2': {
+    title: '動力蛋白＋BICD2　高爾基運輸型',
+    first: '最大 ATP +20%，每秒回復 0.6 點 ATP。',
+    second: '最大 ATP 再 +15%，每秒再回復 0.6 點。',
+    fact: '單獨的動力蛋白很難長距離前進；和動力蛋白激活蛋白與轉接蛋白 BICD2 結合後才能持續走遠，BICD2 會把它接到來自高爾基體的囊泡（透過 Rab6）。',
+  },
+  'd.hook3': {
+    title: '動力蛋白＋HOOK3　內體運輸型',
+    first: '移動 +8%，沿微管走的加速再 +12 個百分點，武器擊退 +25%。',
+    second: '移動再 +4%，沿微管的加速再 +8 個百分點。',
+    fact: '轉接蛋白 HOOK3 能讓一個動力蛋白激活蛋白帶上兩個動力蛋白，使複合體走得更快、力量更大；它也負責把動力蛋白接到早期內體。',
+  },
+  'd.aggresome': {
+    title: '動力蛋白　聚集體搬運型',
+    first: '對蛋白質聚集體的傷害 +40%，每次反撲來襲的聚集體減少 25%。',
+    second: '傷害再 +30%，反撲的聚集體再減少 15%。',
+    fact: '細胞處理不了的錯誤折疊蛋白會被運到細胞核旁的聚集小體（aggresome），這個過程需要動力蛋白。',
+  },
+  'd.cortex': {
+    title: '動力蛋白　皮層拉動型',
+    first: '每 7 秒把 9 單位內的敵人向你拉近 3 單位（巨型病毒不受影響）。',
+    second: '改為每 5 秒、11 單位內、拉近 4.5 單位；武器範圍 +10%。',
+    fact: '固定在細胞皮層的動力蛋白會拉住伸到皮層的星狀微管，這個拉力幫助決定紡錘體的位置。',
+  },
+};
+
 export const modTitle = (id: ModId): string => MOD_TEXT[id].title;
 
 const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '蛋白質聚集體', '巨型病毒', '出芽病毒', '病毒工廠', '出芽顆粒', '巨型病毒的囊泡炸彈', '膽汁池'];
@@ -251,6 +303,18 @@ export function describeCard(card: Card, w: World): CardView {
         level: `改造 ${have} → ${have + 1} / ${MAX_MODS_PER_WEAPON}`,
         icon: ICONS[def.weapon]!,
         tone: 'weapon',
+      };
+    }
+    case 'advance': {
+      const t = ADVANCE_TEXT[card.id];
+      return {
+        title: t.title,
+        tag: card.tier === 1 ? '轉職 I' : '轉職 II・完全體',
+        body: card.tier === 1 ? t.first : t.second,
+        level: card.tier === 1 ? `Lv ${ADVANCE_AT[0]} 轉職，選定後不能更改` : `Lv ${ADVANCE_AT[1]} 進階`,
+        icon: ICONS.advance!,
+        tone: 'util',
+        fact: t.fact,
       };
     }
     case 'perk': {

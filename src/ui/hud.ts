@@ -1,5 +1,5 @@
-import { BACKLASH_EVERY, BACKLASH_WARNING, backlashSize, MAX_DEBT, OVERTIME_AT, REST_RADIUS, REST_STAND, xpNeeded, type World } from '../sim/index.ts';
-import { BOSS_LINES, buildSummary, describeCard, DUTY_NAMES, formatTime, ICONS, WEAPON_NAMES } from './text.ts';
+import { BACKLASH_EVERY, BACKLASH_WARNING, backlashCount, MAX_DEBT, OVERTIME_AT, REST_RADIUS, REST_STAND, xpNeeded, type World } from '../sim/index.ts';
+import { ADVANCE_TEXT, BOSS_LINES, buildSummary, describeCard, DUTY_NAMES, formatTime, ICONS, WEAPON_NAMES } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
 const BOSS_PHASES = ['囊泡轟炸', '潛伏病毒護衛', '病毒大軍'];
@@ -120,10 +120,11 @@ export class Hud {
     if (!this.adapt.hidden) this.adapt.textContent = `敵人對「${WEAPON_NAMES[worstId]}」的抵抗力上升，傷害 -${Math.round(worst * 100)}%。多用幾種不同的武器。`;
     this.updateDebt(w);
     this.updateBoss(w);
-    const key = w.weapons.map((x) => `${x.id}${x.level}`).join() + '|' + w.duties.map((x) => `${x.id}${x.level}`).join() + '|' + Object.entries(w.perkLevels).map(([k, v]) => `${k}${v}`).join();
+    const key = `${w.branch}${w.rank}|` + w.weapons.map((x) => `${x.id}${x.level}${x.mods}`).join() + '|' + w.duties.map((x) => `${x.id}${x.level}`).join() + '|' + Object.entries(w.perkLevels).map(([k, v]) => `${k}${v}`).join();
     if (key !== this.chipKey) {
       this.chipKey = key;
       const parts: string[] = [];
+      if (w.branch !== '') parts.push(`<div class="chip adv" title="${ADVANCE_TEXT[w.branch].title}">${ICONS.advance}<small>${w.rank === 2 ? 'II' : 'I'}</small></div>`);
       for (const x of w.weapons) parts.push(`<div class="chip" title="${WEAPON_NAMES[x.id]}">${ICONS[x.id]}<small>${x.level}</small></div>`);
       for (const x of w.duties) parts.push(`<div class="chip duty" title="${DUTY_NAMES[x.id]}">${ICONS[x.id]}<small>${x.level}</small></div>`);
       for (const [id, lv] of Object.entries(w.perkLevels)) if (lv > 0) parts.push(`<div class="chip perk">${ICONS[id]}<small>${lv}</small></div>`);
@@ -157,8 +158,8 @@ export class Hud {
     this.backlash.classList.toggle('warn', warn);
     if (w.debt <= 0) this.backlash.textContent = '';
     else if (w.mods.skipBacklash > 0) this.backlash.textContent = '下一次反撲已取消';
-    else if (warn) this.backlash.textContent = `${Math.ceil(left)} 秒後：${backlashSize(w.debt)} 個蛋白質聚集體來襲`;
-    else this.backlash.textContent = `下一次反撲：${formatTime(left)}　預計 ${backlashSize(w.debt)} 個蛋白質聚集體`;
+    else if (warn) this.backlash.textContent = `${Math.ceil(left)} 秒後：${backlashCount(w)} 個蛋白質聚集體來襲`;
+    else this.backlash.textContent = `下一次反撲：${formatTime(left)}　預計 ${backlashCount(w)} 個蛋白質聚集體`;
 
     const r = w.rest;
     this.restHint.hidden = !r.active;
@@ -194,13 +195,18 @@ export class Hud {
   }
 
   showCards(w: World, pick: (index: number) => void, reroll?: () => void): void {
-    const canReroll = w.rerolls > 0 && w.choiceKind !== 'opening';
+    const canReroll = w.rerolls > 0 && w.choiceKind !== 'opening' && w.choiceKind !== 'advance';
     this.rerollBtn.hidden = !canReroll;
     this.rerollBtn.textContent = `重抽（剩 ${w.rerolls} 次，按 R）`;
     this.rerollBtn.onclick = canReroll && reroll ? reroll : null;
     if (w.choiceKind === 'opening') {
       this.cardsTitle.textContent = '選擇起始武器';
       this.cardsHint.textContent = '這是你搬運的第一件武器，之後還會遇到更多。按 1、2、3 也可以。';
+    } else if (w.choiceKind === 'advance') {
+      this.cardsTitle.textContent = '轉職進階';
+      this.cardsHint.textContent = w.rank === 0
+        ? '你的馬達蛋白可以分化成同一家族中的不同成員，選一個方向，選定後不能更改。按 1、2、3 也可以。'
+        : '你選的方向發展到了完全體。按 1 也可以。';
     } else if (w.choiceKind === 'decision') {
       this.cardsTitle.textContent = '細胞決策';
       this.cardsHint.textContent = `好處越強，代價越大。透支越高，每 ${BACKLASH_EVERY} 秒來襲的蛋白質聚集體越多。標示「擅長」的決策出現機率較高。也可以婉拒。按 1 到 4 也可以。`;

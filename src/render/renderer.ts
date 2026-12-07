@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import {
-  BLAST_WARNING, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, MT_COUNT, MT_INNER, MT_LANE, MT_OFFSET, REST_STAND, type CharacterId, type SimEvent, type World,
+  ADVANCE_DEF, BLAST_WARNING, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, MT_COUNT, MT_INNER, MT_LANE, MT_OFFSET, REST_STAND, type CharacterId, type SimEvent, type World,
 } from '../sim/index.ts';
 import { createMitochondrion, type Mitochondrion } from './organelle.ts';
 import { createAvatar, type Avatar } from './avatar.ts';
@@ -254,6 +254,8 @@ export class GameRenderer {
     this.lastX = ix; this.lastZ = iz;
     this.stride += ((moving ? 1 : 0) - this.stride) * Math.min(1, dt * 10);
     avatar.pose(this.phase, this.stride, time);
+    const tint = skinColor(w.branch === '' ? 0 : ADVANCE_DEF[w.branch].skin, [1, 1, 1]);
+    avatar.setRank(w.rank, tint[0], tint[1], tint[2]);
     this.player.position.set(ix, 0, iz);
     this.player.rotation.y = this.facing;
     this.playerLight.position.set(ix, 2.4, iz);

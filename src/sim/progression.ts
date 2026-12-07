@@ -1,6 +1,6 @@
 import { DECLINE_HEAL, MAX_DEBT, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, UPGRADES_PER_DECISION } from './config.ts';
 import {
-  ADAPT, BASE_WEAPON_IDS, CHARACTER_DEFS, cortisol, MAX_MODS_PER_WEAPON, MOD_BIT, MOD_MIN_LEVEL, modCount, MODS, DECISION_DEF, DECISION_TIER_WEIGHT, DECISIONS, DUTY_IDS, EnemyType, isCharacter, isStrong, MARK_WEAPONS,
+  ADAPT, ADVANCE_AT, ADVANCE_DEF, ADVANCE_DEFS, BASE_WEAPON_IDS, CHARACTER_DEFS, resolveAdvance, cortisol, MAX_MODS_PER_WEAPON, MOD_BIT, MOD_MIN_LEVEL, modCount, MODS, DECISION_DEF, DECISION_TIER_WEIGHT, DECISIONS, DUTY_IDS, EnemyType, isCharacter, isStrong, MARK_WEAPONS,
   MAX_DUTIES, MAX_DUTY_LEVEL, PERK_IDS, WEAPON_IDS, type Card, type DecisionId, type PerkId, type Stats, type WeaponId,
 } from './data.ts';
 import { damageEnemy, pushEvent, xpMul } from './combat.ts';
@@ -37,6 +37,15 @@ export function deriveStats(w: World): Stats {
   s.cooldown *= Math.pow(0.98, m.cooldown);
   s.maxHp += 8 * m.maxhp;
   s.speed *= 1 + 0.02 * m.speed;
+  const a = w.adv;
+  s.speed *= 1 + a.speed;
+  s.magnet *= 1 + a.magnet;
+  s.knock *= 1 + a.knock;
+  s.damage *= 1 + a.damage;
+  s.area *= 1 + a.area;
+  s.xpGain *= 1 + a.xp;
+  s.regen += a.regen;
+  s.maxHp = Math.round(s.maxHp * (1 + a.hp));
   return s;
 }
 
@@ -85,6 +94,26 @@ export function drawCards(w: World): Card[] {
   }
   w.draws++;
   return picks;
+}
+
+export function advanceDue(w: World): boolean {
+  return w.rank < ADVANCE_AT.length && w.level >= ADVANCE_AT[w.rank]!;
+}
+
+/** First tier: three of the character's branches; second tier: the one branch taken, grown to its full form. */
+export function drawAdvance(w: World): Card[] {
+  if (w.rank >= 1 && w.branch !== '') return [{ kind: 'advance', id: w.branch, tier: 2 }];
+  const pool = ADVANCE_DEFS.filter((d) => d.character === w.character);
+  const picks: Card[] = [];
+  while (picks.length < 3 && pool.length > 0) picks.push({ kind: 'advance', id: pool.splice(w.rng.int(pool.length), 1)[0]!.id, tier: 1 });
+  return picks;
+}
+
+function openAdvance(w: World): void {
+  w.choices = drawAdvance(w);
+  w.choiceKind = 'advance';
+  w.status = 'choosing';
+  pushEvent(w, { t: 'levelup' });
 }
 
 /** Three distinct starter weapons, at least one of which can mark enemies. */
@@ -269,6 +298,17 @@ export function applyCard(w: World, card: Card): void {
       if (wp) { wp.mods |= MOD_BIT[def.id]; wp.skin = def.skin; }
       break;
     }
+    case 'advance': {
+      const before = w.stats.maxHp;
+      w.branch = card.id;
+      w.rank = card.tier;
+      w.adv = resolveAdvance(w.branch, w.rank);
+      w.stats = deriveStats(w);
+      w.player.hp = Math.min(w.stats.maxHp, w.player.hp + Math.max(0, w.stats.maxHp - before));
+      w.advCd = 0;
+      pushEvent(w, { t: 'advance', x: w.player.x, z: w.player.z, skin: ADVANCE_DEF[card.id].skin });
+      break;
+    }
     case 'perk': {
       const before = w.stats.maxHp;
       w.perkLevels[card.id as PerkId]++;
@@ -309,7 +349,7 @@ export function addXp(w: World, amount: number, raw = false): void {
 
 /** Redraws the current upgrade or decision cards, once per reroll earned in the meta upgrades. */
 export function rerollChoices(w: World): boolean {
-  if (w.status !== 'choosing' || w.choiceKind === 'opening' || w.rerolls <= 0) return false;
+  if (w.status !== 'choosing' || w.choiceKind === 'opening' || w.choiceKind === 'advance' || w.rerolls <= 0) return false;
   w.rerolls--;
   if (w.choiceKind === 'decision') {
     w.lifeChoices--;
@@ -327,6 +367,10 @@ export function chooseCard(w: World, index: number): boolean {
   applyCard(w, card);
   w.choices = [];
   w.status = 'running';
+  if (advanceDue(w)) {
+    openAdvance(w);
+    return true;
+  }
   if (w.pendingLevels > 0) {
     w.pendingLevels--;
     beginChoice(w);

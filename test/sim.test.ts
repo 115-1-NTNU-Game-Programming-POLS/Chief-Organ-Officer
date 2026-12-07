@@ -237,6 +237,7 @@ describe('life decisions', () => {
         expect(w.choices.filter((c) => c.kind === 'decision').length).toBeGreaterThan(0);
       }
       chooseCard(w, w.choices.length - 1);
+      while (w.status === 'choosing' && w.choiceKind === 'advance') chooseCard(w, 0);
     }
     expect(kinds.filter((k) => k === 'decision')).toHaveLength(2);
     expect(kinds[UPGRADES_PER_DECISION - 1]).toBe('decision');
