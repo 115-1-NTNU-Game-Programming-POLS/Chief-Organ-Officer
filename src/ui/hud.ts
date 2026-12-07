@@ -157,8 +157,8 @@ export class Hud {
     this.backlash.classList.toggle('warn', warn);
     if (w.debt <= 0) this.backlash.textContent = '';
     else if (w.mods.skipBacklash > 0) this.backlash.textContent = '下一次反撲已取消';
-    else if (warn) this.backlash.textContent = `${Math.ceil(left)} 秒後：${backlashSize(w.debt)} 個後遺症來襲`;
-    else this.backlash.textContent = `下一次反撲：${formatTime(left)}　預計 ${backlashSize(w.debt)} 個後遺症`;
+    else if (warn) this.backlash.textContent = `${Math.ceil(left)} 秒後：${backlashSize(w.debt)} 個蛋白質聚集體來襲`;
+    else this.backlash.textContent = `下一次反撲：${formatTime(left)}　預計 ${backlashSize(w.debt)} 個蛋白質聚集體`;
 
     const r = w.rest;
     this.restHint.hidden = !r.active;
@@ -172,17 +172,17 @@ export class Hud {
 
     const t = w.timers;
     const items: Array<[boolean, string, number]> = [
-      [true, '發炎副作用：移動變慢、持續損失 ATP', t.sick],
-      [true, '免疫抑制：標記失效、武器變慢', t.suppress],
-      [true, '起身走走：武器停火', t.disarm],
-      [false, '壓力爆發：加速並增傷', t.stress],
-      [false, '腎上腺素：加速，前一小段時間無敵', t.rush],
-      [false, '通宵：所有傷害 ×3，結束時後遺症來襲', t.triple],
-      [false, '硬撐：傷害 +40%，抗體與發炎反應變慢', t.overdrive],
+      [true, '發炎體過度活化：移動變慢、持續損失 ATP', t.sick],
+      [true, '蛋白質合成受抑：標記失效、武器變慢', t.suppress],
+      [true, '檢查點暫停：武器停火', t.disarm],
+      [false, '整合壓力反應：加速並增傷', t.stress],
+      [false, '粒線體衝刺：加速，前一小段時間無敵', t.rush],
+      [false, '全面超載：所有傷害 ×3，結束時蛋白質聚集體來襲', t.triple],
+      [false, '加速合成：傷害 +40%，泛素連接酶與鈣離子波變慢', t.overdrive],
       [false, '經驗加倍', t.xpBoost],
       [false, '腸液湧動：移動 +25%', t.flow],
-      [false, '咖啡：敵人移動速度降為 20%', t.cloak],
-      [false, '休養：受到的傷害 -20%', t.shield],
+      [false, '鎖住鐵離子：敵人移動速度降為 20%', t.cloak],
+      [false, '自噬回收：受到的傷害 -20%', t.shield],
     ];
     const live = items.filter((x) => x[2] > 0);
     const key = live.map((x) => `${x[1]}${Math.ceil(x[2])}`).join('|');
@@ -202,8 +202,8 @@ export class Hud {
       this.cardsTitle.textContent = '選擇起始武器';
       this.cardsHint.textContent = '這是你搬運的第一件武器，之後還會遇到更多。按 1、2、3 也可以。';
     } else if (w.choiceKind === 'decision') {
-      this.cardsTitle.textContent = '生活抉擇';
-      this.cardsHint.textContent = `好處越強，代價越大。透支越高，每 ${BACKLASH_EVERY} 秒來襲的後遺症越多。標示「擅長」的決策出現機率較高。也可以婉拒。按 1 到 4 也可以。`;
+      this.cardsTitle.textContent = '細胞決策';
+      this.cardsHint.textContent = `好處越強，代價越大。透支越高，每 ${BACKLASH_EVERY} 秒來襲的蛋白質聚集體越多。標示「擅長」的決策出現機率較高。也可以婉拒。按 1 到 4 也可以。`;
     } else {
       this.cardsTitle.textContent = '升級';
       this.cardsHint.textContent = '選擇一項。按 1、2、3 也可以。';

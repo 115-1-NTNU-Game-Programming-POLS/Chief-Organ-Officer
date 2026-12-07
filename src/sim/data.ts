@@ -32,6 +32,12 @@ export const ENEMY_DEFS: readonly EnemyDef[] = [
 export const CAUSE = { Droplet: ENEMY_DEFS.length, Bomb: ENEMY_DEFS.length + 1, Bile: ENEMY_DEFS.length + 2 } as const;
 export const CAUSE_COUNT = ENEMY_DEFS.length + 3;
 
+/**
+ * The ids are the predecessor's names and are never shown. In the cell: macrophage = lysosome, complement = ubiquitin tag,
+ * inflammation = calcium wave, nets = autophagosome, antibody = ubiquitin ligase, cytokine = inflammasome,
+ * cortisol = integrated stress response. Duties: summon = vesicle reinforcement, plug = actin meshwork, present = antigen
+ * presentation, fever = interferon, cough = exocytosis, adrenaline = mitochondrial sprint.
+ */
 export const BASE_WEAPON_IDS = ['macrophage', 'complement', 'inflammation', 'nets', 'antibody'] as const;
 export const STRONG_WEAPON_IDS = ['cytokine', 'cortisol'] as const;
 export const WEAPON_IDS = [...BASE_WEAPON_IDS, ...STRONG_WEAPON_IDS] as const;
@@ -140,7 +146,7 @@ export interface DecisionDef {
   id: DecisionId;
   /** 0 common, 1 major, 2 extreme. A higher tier unlocks with later life decisions. */
   tier: 0 | 1 | 2;
-  /** Belongs to the captain's field (colds, antibiotics, stress): drawn twice as often. */
+  /** Belongs to the walker's specialty (protein quality control and stress responses): drawn twice as often. */
   field: boolean;
   /** Overdraft added (negative repays). */
   debt: number;

@@ -7,7 +7,7 @@ export interface CardView {
   level: string;
   icon: string;
   tone: 'weapon' | 'perk' | 'util' | 'risk';
-  /** One sentence of health knowledge, shown on life decisions. */
+  /** One sentence of cell biology, shown on cell decisions. */
   fact?: string;
 }
 
@@ -21,11 +21,11 @@ const CHARACTER_ICONS: Record<string, string> = {
 };
 
 export const ICONS: Record<string, string> = {
-  macrophage: svg('<path d="M7 19 C3 14 7 8 12 9 C14 4 21 5 22 10 C28 10 29 18 24 21 C23 27 14 28 11 24 C9 24 8 22 7 19 z"/><circle cx="15" cy="16" r="3.2"/>'),
-  complement: svg('<path d="M21 8 a9 9 0 1 0 0 16"/><circle cx="22" cy="7" r="1.8"/><circle cx="22" cy="25" r="1.8"/><circle cx="16" cy="16" r="2"/><path d="M26 13 h3 M26 16 h4 M26 19 h3"/>'),
-  inflammation: svg('<path d="M16 4 C18 10 25 12 25 20 a9 9 0 0 1 -18 0 C7 15 11 13 12 9 C14 11 15 12 17 12 C17 9 15 7 16 4 z"/><path d="M16 27 c-3 0 -5 -2 -5 -5 c0 -3 3 -4 5 -8 c2 4 5 5 5 8 c0 3 -2 5 -5 5 z"/>'),
-  nets: svg('<circle cx="16" cy="16" r="3.5"/><circle cx="16" cy="16" r="9"/><path d="M16 4 V28 M4 16 H28 M7.5 7.5 L24.5 24.5 M24.5 7.5 L7.5 24.5"/>'),
-  antibody: svg('<path d="M16 28 V15"/><path d="M16 15 L8 6 M16 15 L24 6"/><circle cx="8" cy="5" r="2"/><circle cx="24" cy="5" r="2"/>'),
+  macrophage: svg('<circle cx="16" cy="16" r="11"/><circle cx="12" cy="13" r="1.8"/><circle cx="20" cy="12" r="1.8"/><circle cx="15" cy="20" r="1.8"/><circle cx="21" cy="19" r="1.3"/>'),
+  complement: svg('<circle cx="8" cy="16" r="4.5"/><path d="M12.5 16 H16"/><circle cx="20" cy="16" r="1.6"/><circle cx="24" cy="11" r="1.6"/><circle cx="24" cy="21" r="1.6"/><circle cx="27" cy="16" r="1.6"/>'),
+  inflammation: svg('<circle cx="16" cy="16" r="3"/><path d="M9 9 a10 10 0 0 0 0 14 M23 9 a10 10 0 0 1 0 14"/><path d="M4.5 5.5 a16 16 0 0 0 0 21 M27.5 5.5 a16 16 0 0 1 0 21"/>'),
+  nets: svg('<circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="8" stroke-dasharray="3 3"/><circle cx="14" cy="15" r="1.5"/><circle cx="19" cy="17.5" r="1.5"/>'),
+  antibody: svg('<circle cx="23" cy="9" r="4.2"/><circle cx="15" cy="16" r="3.2"/><circle cx="9" cy="22" r="2.4"/><circle cx="5" cy="27" r="1.6"/><path d="M20 12 L17.5 14 M12.6 18.6 L10.8 20.2"/>'),
   speed: svg('<path d="M5 22 q5 -14 22 -12 q-4 6 -10 7 q-4 1 -6 5"/><path d="M5 27 h9"/>'),
   magnet: svg('<path d="M8 6 v10 a8 8 0 0 0 16 0 V6"/><path d="M8 11 h5 M19 11 h5"/>'),
   damage: svg('<path d="M16 4 l3 8 8 1 -6 6 2 9 -7 -4 -7 4 2 -9 -6 -6 8 -1 z"/>'),
@@ -38,61 +38,64 @@ export const ICONS: Record<string, string> = {
   heal: svg('<rect x="6" y="6" width="20" height="20" rx="4"/><path d="M16 11 v10 M11 16 h10"/>'),
   bonus: svg('<circle cx="16" cy="16" r="11"/><path d="M12 12 c1 -3 7 -3 8 0 c1 3 -8 3 -8 8 c0 3 7 3 8 0"/>'),
   summon: svg('<circle cx="16" cy="16" r="4"/><circle cx="7" cy="9" r="2.6"/><circle cx="25" cy="9" r="2.6"/><circle cx="16" cy="27" r="2.6"/><path d="M13 13 L9 10 M19 13 L23 10 M16 20 V24"/>'),
-  plug: svg('<ellipse cx="16" cy="16" rx="12" ry="9"/><ellipse cx="11" cy="14" rx="3.5" ry="2.4"/><ellipse cx="20" cy="18" rx="3.5" ry="2.4"/><ellipse cx="19" cy="12" rx="2.2" ry="1.6"/>'),
-  fever: svg('<path d="M13 18 V7 a3 3 0 0 1 6 0 V18 a5 5 0 1 1 -6 0 z"/><path d="M16 12 V22"/><circle cx="16" cy="23" r="1.6"/>'),
-  cough: svg('<circle cx="8" cy="16" r="2.6"/><path d="M13 16 H17"/><path d="M19 9 a9 9 0 0 1 0 14"/><path d="M24 5 a15 15 0 0 1 0 22"/>'),
-  adrenaline: svg('<path d="M18 3 L8 18 H15 L13 29 L24 13 H17 z"/>'),
+  plug: svg('<circle cx="16" cy="16" r="11"/><path d="M7 10 L25 22 M7 22 L25 10 M5 16 H27"/>'),
+  fever: svg('<circle cx="7" cy="16" r="3"/><path d="M13 10 a8 8 0 0 1 0 12 M18 6 a14 14 0 0 1 0 20 M23 3 a20 20 0 0 1 0 26"/>'),
+  cough: svg('<path d="M3 23 H11 M21 23 H29"/><path d="M11 23 a5 5 0 0 1 10 0"/><circle cx="16" cy="13" r="1.4"/><circle cx="10.5" cy="9" r="1.2"/><circle cx="21.5" cy="9" r="1.2"/><circle cx="16" cy="5.5" r="1.2"/>'),
+  adrenaline: svg('<ellipse cx="16" cy="16" rx="12" ry="8"/><path d="M8 16 q2 -5 4 0 t4 0 t4 0 t4 0"/>'),
   present: svg('<path d="M16 16 L16 4 M16 16 L26 22 M16 16 L6 22"/><circle cx="16" cy="16" r="3"/><circle cx="16" cy="4" r="2"/><circle cx="26" cy="22" r="2"/><circle cx="6" cy="22" r="2"/>'),
-  cytokine: svg('<path d="M9 21 a6 6 0 0 1 1 -11 a7 7 0 0 1 13 2 a5 5 0 0 1 0 9 z"/><path d="M17 13 l-4 6 h5 l-3 6"/>'),
-  cortisol: svg('<path d="M16 4 C21 11 25 15 25 20 a9 9 0 0 1 -18 0 C7 15 11 11 16 4 z"/><path d="M12 20 a4 4 0 0 0 4 4"/>'),
+  cytokine: svg('<circle cx="16" cy="16" r="3"/><circle cx="16" cy="5.5" r="2.4"/><circle cx="25" cy="10.7" r="2.4"/><circle cx="25" cy="21.3" r="2.4"/><circle cx="16" cy="26.5" r="2.4"/><circle cx="7" cy="21.3" r="2.4"/><circle cx="7" cy="10.7" r="2.4"/><path d="M16 8 V13 M23 12 L18.6 14.5 M23 20 L18.6 17.5 M16 24 V19 M9 20 L13.4 17.5 M9 12 L13.4 14.5"/>'),
+  cortisol: svg('<circle cx="16" cy="16" r="11"/><path d="M13 11 V21 M19 11 V21"/>'),
   decline: svg('<circle cx="16" cy="16" r="11"/><path d="M10 10 L22 22"/>'),
-  cup: svg('<path d="M7 11 h16 v7 a7 7 0 0 1 -7 7 h-2 a7 7 0 0 1 -7 -7 z"/><path d="M23 13 h2 a3 3 0 0 1 0 6 h-2 M12 4 v3 M17 4 v3"/>'),
-  moon: svg('<path d="M22 5 a11 11 0 1 0 5 17 a9 9 0 0 1 -5 -17 z"/>'),
-  pill: svg('<rect x="4" y="11" width="24" height="10" rx="5" transform="rotate(-35 16 16)"/><path d="M12 12 l8 8" />'),
-  chat: svg('<path d="M5 8 h22 v13 h-12 l-6 5 v-5 h-4 z"/><path d="M10 13 h12 M10 17 h8"/>'),
-  walk: svg('<circle cx="17" cy="6" r="2.5"/><path d="M16 10 l-3 7 4 3 -2 7 M16 10 l5 5 M13 17 l-5 2"/>'),
-  doctor: svg('<path d="M9 5 v9 a6 6 0 0 0 12 0 V5 M9 5 h-2 M21 5 h2"/><path d="M15 20 v3 a4 4 0 0 0 8 0 v-3"/><circle cx="23" cy="19" r="2"/>'),
-  bed: svg('<path d="M4 25 V8 M4 19 h24 v6 M4 19 v-3 h10 a4 4 0 0 1 4 3"/><circle cx="9" cy="13" r="2.5"/>'),
-  drop: svg('<path d="M16 5 C21 12 24 16 24 20 a8 8 0 0 1 -16 0 C8 16 11 12 16 5 z"/><path d="M13 21 h6 M16 18 v6"/>'),
+  cup: svg('<rect x="7" y="14" width="18" height="13" rx="3"/><path d="M11 14 V10 a5 5 0 0 1 10 0 V14"/><circle cx="16" cy="21" r="1.8"/>'),
+  moon: svg('<path d="M6 27 V5 M26 27 V5"/><path d="M3 16 H29 M23 10 L29 16 L23 22"/>'),
+  push: svg('<path d="M5 8 L15 16 L5 24 z M16 8 L26 16 L16 24 z"/>'),
+  gauge: svg('<path d="M5 25 a11 11 0 1 1 22 0"/><path d="M16 25 L22 12"/>'),
+  bin: svg('<path d="M8 8 h16 l-2 18 h-12 z"/><path d="M5 8 h22 M13 4 h6"/><path d="M13 14 V22 M19 14 V22"/>'),
+  engulf: svg('<circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="8" stroke-dasharray="3 3"/><rect x="11" y="13.5" width="10" height="5" rx="2.5"/>'),
+  chat: svg('<path d="M8 6 C3 13 3 20 10 27 M24 6 C29 13 29 20 22 27"/><circle cx="16" cy="16" r="4"/><path d="M12 22 q4 3 8 0"/>'),
+  walk: svg('<path d="M6 27 V5 M26 27 V5"/><path d="M6 11 H26 M6 21 H26"/>'),
+  doctor: svg('<circle cx="22" cy="10" r="4.5"/><circle cx="14" cy="17" r="3.4"/><circle cx="8" cy="23" r="2.4"/><path d="M19 13 L16.5 15 M11.8 19.5 L9.5 21.5"/>'),
+  bed: svg('<path d="M25 11 a9.5 9.5 0 1 0 2 8"/><path d="M27 5 V11 H21"/>'),
+  drop: svg('<path d="M16 5 L25 10 V21 L16 26 L7 21 V10 z"/><path d="M16 5 V14 L7 21 M16 14 L25 21"/>'),
 };
 
 const WEAPONS: Record<WeaponId, { title: string; body: string }> = {
-  macrophage: { title: '巨噬細胞', body: '伸出偽足橫掃最近敵人所在的扇形範圍，吞噬並推開病原體。' },
-  complement: { title: '補體', body: '朝最近的敵人噴出錐形的補體蛋白，附著並標記病原體。被標記的敵人受到的傷害增加。' },
-  inflammation: { title: '發炎反應', body: '定時向四周擴散紅熱的炎症波，傷害周圍所有敵人並將其推開。' },
-  nets: { title: '嗜中性球網', body: '拋出由 DNA 纖維織成的捕捉網，網內敵人持續受傷並大幅減速。' },
-  antibody: { title: '抗體', body: '發射 Y 形抗體，會飛向附近的敵人，命中時留下標記。' },
-  cytokine: { title: '細胞激素風暴', body: '每輪先對大範圍內的敵人持續造成傷害，之後進入發炎副作用：你變慢並持續損失 ATP。等級越高，風暴與副作用都越強。' },
-  cortisol: { title: '皮質醇', body: '定時對大範圍內的敵人爆發壓力反應。你短暫加速並增傷，但免疫抑制從爆發當下就開始、持續得更久：標記失效，其他武器變慢。等級越高，兩邊都越強。' },
+  macrophage: { title: '溶酶體', body: '溶酶體是裝滿水解酶的胞器，能分解被送來的物質。把它甩向最近的敵人，在扇形範圍內分解並推開它們。' },
+  complement: { title: '泛素標記', body: '泛素是細胞接在蛋白質上的小標籤。朝最近的敵人噴出錐形的泛素，附著並標記它們。被標記的敵人受到的傷害增加。' },
+  inflammation: { title: '鈣離子波', body: '鈣離子訊號在細胞裡常以波的形式擴散。定時向四周擴散鈣離子波，傷害周圍所有敵人並將其推開。' },
+  nets: { title: '自噬體', body: '自噬體是雙層膜的囊泡，能把細胞質裡的東西包起來，也能包住入侵的細菌。拋出自噬體，範圍內的敵人持續受傷並大幅減速。' },
+  antibody: { title: '泛素連接酶', body: '泛素連接酶負責讓泛素接上特定的目標。發射連接酶，會飛向附近的敵人，命中時留下泛素標記。' },
+  cytokine: { title: '發炎體', body: '發炎體是會引發發炎訊號的蛋白質複合體。每輪先對大範圍內的敵人持續造成傷害，之後進入發炎體過度活化：你變慢並持續損失 ATP。等級越高，爆發與反噬都越強。' },
+  cortisol: { title: '整合壓力反應', body: '整合壓力反應會讓細胞大幅降低蛋白質合成。定時對大範圍內的敵人爆發壓力反應。你短暫加速並增傷，但蛋白質合成受抑從爆發當下就開始、持續得更久：標記失效，其他武器變慢。等級越高，兩邊都越強。' },
 };
 
 interface DecisionText { title: string; body: string; fact: string; icon: string; /** Replaces the cost line when the debt number alone would mislead. */ cost?: string }
 
 const DECISION_TEXT: Record<DecisionId, DecisionText> = {
-  electrolyte: { title: '口服電解質液', body: '立即回復 40% ATP，並清除發炎副作用。', fact: '脫水時口服電解質液比運動飲料合適；有脫水徵兆、血便、高燒，或腹瀉超過 2 天（兒童 1 天）要就醫。', icon: 'drop' },
-  walk: { title: '起身走走', body: '透支 -1，但 3 秒內武器與勤務都停止出手。', fact: '規律運動有助於心理健康與睡眠。', icon: 'walk' },
-  sickleave: { title: '請假在家休息', body: '回復 30% ATP，之後 60 秒內受到的傷害 -20%。', fact: '感冒通常 1 到 2 週內自己好轉，期間多休息、多喝水。', icon: 'bed' },
-  doctor: { title: '看醫生，不要求抗生素', body: '標記持續時間 +50%；若沒有抗體，獲得抗體 1 級。', fact: '抗生素只對細菌有效，對感冒病毒無效。抗體是身體自己製造的蛋白質，不是藥。', icon: 'doctor' },
-  friend: { title: '找朋友聊聊', body: '透支 -1，回復 20% ATP，並解除免疫抑制與發炎副作用。', fact: '情緒低落時可以找朋友聊，或找諮商、打 1925 安心專線（24 小時免付費）；有立即危險請打 119 或 110。', icon: 'chat' },
-  coffee: { title: '午後咖啡', body: '25 秒內敵人的移動速度降為 20%，仍會靠近，碰到仍會受傷。', fact: '咖啡因讓人暫時比較不睏，但不能取代睡眠。', icon: 'cup' },
-  pushthrough: { title: '硬撐不休息', body: '90 秒內所有傷害 +40%，但抗體與發炎反應的冷卻延長 50%。', fact: '感冒主要靠休息與補水，硬撐不會好得比較快。', icon: 'bed' },
-  leftover: { title: '吃室友剩的抗生素', body: '立刻清除場上所有入侵細菌；之後出現的入侵細菌血量 +50%。', fact: '抗生素只對細菌有效；別人的剩藥不一定對你的病，亂吃可能拉肚子，也會讓細菌更容易產生抗藥性。', icon: 'pill' },
-  allnighter: { title: '熬夜再衝一波', body: '40 秒內獲得的經驗加倍。', fact: '睡眠不足會讓學習、專心和反應都變差，也更容易出現人為失誤。', icon: 'moon' },
-  cytokine: { title: '細胞激素風暴', body: '獲得強力武器：大範圍持續傷害，但每輪之後有發炎副作用，等級越高越重。', fact: '免疫反應過頭時，大量釋放的細胞激素可能連自己的組織一起傷到。', icon: 'cytokine' },
-  cortisol: { title: '皮質醇', body: '獲得強力武器：定時大範圍爆發，但爆發時就會進入免疫抑制期，讓標記失效、其他武器變慢。', fact: '短暫的壓力反應讓身體進入戒備；壓力長期不退，免疫功能會下降。', icon: 'cortisol' },
-  triple: { title: '通宵三倍火力', body: '60 秒內所有傷害 ×3；結束時額外來襲一波後遺症，原本每 90 秒的反撲照常。', fact: '睡眠不足會讓學習、專心和反應都變差，也更容易出現人為失誤。', icon: 'moon' },
-  rollover: { title: '借新還舊', body: '取消下一次反撲，但透支變成 1.5 倍（無條件進位）。', fact: '', icon: 'pill', cost: '透支 ×1.5' },
+  electrolyte: { title: '分解葡萄糖', body: '立即回復 40% ATP，並解除發炎體過度活化。', fact: '糖解一個葡萄糖淨得約 2 個 ATP；經過細胞呼吸完全氧化後，教科書估計約可得 30 到 32 個。', icon: 'drop' },
+  walk: { title: '檢查點暫停', body: '透支 -1，但 3 秒內武器與勤務都停止出手。', fact: '細胞週期檢查點在 DNA 受損時可以讓細胞週期暫停，留出時間讓修復機制運作。', icon: 'walk' },
+  sickleave: { title: '自噬回收', body: '回復 30% ATP，之後 60 秒內受到的傷害 -20%。', fact: '養分不足等壓力下，細胞會增加自噬：把受損的胞器與蛋白質包進囊泡，送到溶酶體分解，再回收其中的原料。', icon: 'bed' },
+  doctor: { title: '補充泛素', body: '標記持續時間 +50%；若沒有泛素連接酶，獲得泛素連接酶 1 級。', fact: '泛素是細胞接在其他蛋白質上的小標籤；一串泛素通常會讓蛋白質被送去蛋白酶體分解。', icon: 'doctor' },
+  friend: { title: '伴護蛋白協助', body: '透支 -1，回復 20% ATP，並解除蛋白質合成受抑與發炎體過度活化。', fact: '分子伴護蛋白（例如 Hsp70）幫助蛋白質折疊成正確的形狀；Hsp70 靠 ATP 的結合與水解運作。', icon: 'chat' },
+  coffee: { title: '鎖住鐵離子', body: '25 秒內敵人的移動速度降為 20%，仍會靠近，碰到仍會受傷。', fact: '宿主會用轉鐵蛋白、乳鐵蛋白與鐵蛋白把鐵綁起來，限制細菌生長所需的養分。', icon: 'cup' },
+  pushthrough: { title: '加速蛋白質合成', body: '90 秒內所有傷害 +40%，但泛素連接酶與鈣離子波的冷卻延長 50%。', fact: '蛋白質合成量超過內質網的折疊能力時，未折疊的蛋白質會堆積，引發內質網壓力。', icon: 'push' },
+  leftover: { title: '強制自噬清除', body: '立刻清除場上所有入侵細菌；之後出現的入侵細菌血量 +50%。', fact: '自噬能把侵入細胞質的細菌包起來分解；但有些細菌（例如志賀氏菌、李斯特菌）會用特定蛋白躲過自噬，所以自噬清不掉每一種入侵者。', icon: 'engulf' },
+  allnighter: { title: '略過檢查點', body: '40 秒內獲得的經驗加倍。', fact: '檢查點的功能是在 DNA 受損時讓細胞週期暫停、留出修復時間；略過它，就沒有這段修復時間。', icon: 'moon' },
+  cytokine: { title: '啟動發炎體', body: '獲得強力武器：大範圍持續傷害，但每輪之後有發炎體過度活化，等級越高越重。', fact: '發炎體是蛋白質複合體，活化後會促成發炎性細胞激素的釋放，也可能引發細胞焦亡，一種會讓細胞自己死亡的發炎反應。', icon: 'cytokine' },
+  cortisol: { title: '啟動整合壓力反應', body: '獲得強力武器：定時大範圍爆發，但爆發時蛋白質合成就暫停，讓標記失效、其他武器變慢。', fact: '壓力下，細胞會讓 eIF2α 被磷酸化，整體蛋白質合成因此降低，但壓力因子 ATF4 反而照常製造。', icon: 'cortisol' },
+  triple: { title: '全面超載', body: '60 秒內所有傷害 ×3；結束時額外來襲一波蛋白質聚集體，原本每 90 秒的反撲照常。', fact: '蛋白質折疊出錯時會聚成聚集體；當伴護蛋白與蛋白酶體應付不來，動力蛋白可以沿微管把它們運到細胞核旁的聚集小體。', icon: 'gauge' },
+  rollover: { title: '暫緩降解', body: '取消下一次反撲，但透支變成 1.5 倍（無條件進位）。', fact: '', icon: 'bin', cost: '透支 ×1.5' },
 };
 
 const TIER_NAMES = ['一般', '重大', '極端'] as const;
 
 const DUTIES: Record<DutyId, { title: string; body: string }> = {
-  summon: { title: '細胞激素召援', body: '細胞激素是免疫細胞求援的訊號。定時召來白血球協防約 10 秒，自動追擊附近的病原體。' },
-  plug: { title: '血小板栓', body: '血小板會聚集成團堵住傷口。定時在前進方向設一道短暫的屏障，敵人無法穿過。' },
-  present: { title: '抗原呈現', body: '樹突細胞把病原體的特徵展示給其他免疫細胞。定時標記附近所有敵人。' },
-  fever: { title: '發燒', body: '體溫升高可能讓部分病原體較難繁殖。定時讓附近所有敵人減速數秒。' },
-  cough: { title: '咳嗽反射', body: '咳嗽能把呼吸道裡的異物排出去。定時向外噴出一股氣流，推開並擊傷附近的敵人。' },
-  adrenaline: { title: '腎上腺素', body: `遇到威脅時腎上腺素讓心跳與呼吸加快，身體進入戒備。${ADRENALINE_TRIGGER.radius} 公尺內有 ${ADRENALINE_TRIGGER.count} 隻以上敵人時自動施放：加速數秒，其中一小段時間無敵，施放後要等冷卻。` },
+  summon: { title: '囊泡增援', body: '驅動蛋白與動力蛋白會沿微管把囊泡與胞器運往不同方向。定時召來囊泡協防約 10 秒，自動追擊附近的敵人。' },
+  plug: { title: '肌動蛋白網', body: '細胞膜內側有一層肌動蛋白纖維織成的薄網，幫助細胞維持形狀。定時在前進方向織出一道短暫的屏障，敵人無法穿過。' },
+  present: { title: '抗原呈現', body: 'MHC 第一類分子會把細胞內蛋白質的片段展示在細胞表面，讓 T 細胞辨認受感染的細胞。定時標記附近所有敵人。' },
+  fever: { title: '干擾素', body: '受病毒感染的細胞會分泌干擾素，讓自己與鄰近的細胞啟動抗病毒基因，抑制病毒複製。定時讓附近所有敵人減速數秒。' },
+  cough: { title: '胞吐', body: '囊泡與細胞膜融合後，就能把內容物釋放到細胞外。定時向外噴出內容物，推開並擊傷附近的敵人。' },
+  adrenaline: { title: '粒線體衝刺', body: `鈣離子進入粒線體，會活化幾種代謝酵素，幫助生產 ATP。${ADRENALINE_TRIGGER.radius} 公尺內有 ${ADRENALINE_TRIGGER.count} 隻以上敵人時自動施放：加速數秒，其中一小段時間無敵，施放後要等冷卻。` },
 };
 
 /** Banner text for each gut event, in the order of `TERRAIN_KINDS`. */
@@ -113,15 +116,15 @@ export const BOSS_LINES = {
 export const DUTY_NAMES = Object.fromEntries(Object.entries(DUTIES).map(([id, d]) => [id, d.title])) as Record<DutyId, string>;
 
 const PERKS: Record<PerkId, { title: string; body: string }> = {
-  speed: { title: '循環加速', body: '移動速度 +8%。' },
-  magnet: { title: '趨化因子', body: '經驗結晶的吸附範圍 +30%。' },
-  damage: { title: '免疫記憶', body: '所有武器傷害 +10%。遊戲簡化：真實的免疫記憶只對曾遇過的病原體有效。' },
-  cooldown: { title: '神經反射', body: '武器冷卻時間縮短 7%。' },
-  area: { title: '淋巴巡航', body: '武器範圍 +10%。' },
-  maxhp: { title: '強健體魄', body: '最大 ATP +15，並同時回復相同數值。' },
-  xp: { title: '胸腺教育', body: '獲得的經驗值 +12%。' },
+  speed: { title: '步頻加快', body: '移動速度 +8%。' },
+  magnet: { title: '受體感應', body: '經驗結晶的吸附範圍 +30%。' },
+  damage: { title: '催化效率', body: '所有武器傷害 +10%。' },
+  cooldown: { title: '快速週轉', body: '武器冷卻時間縮短 7%。' },
+  area: { title: '擴散加強', body: '武器範圍 +10%。' },
+  maxhp: { title: 'ATP 儲備', body: '最大 ATP +15，並同時回復相同數值。' },
+  xp: { title: '養分吸收', body: '獲得的經驗值 +12%。' },
   regen: { title: '新陳代謝', body: '每秒回復 0.35 點 ATP。' },
-  mark: { title: '識別強化', body: '標記持續時間 +30%，標記增傷 +5%。' },
+  mark: { title: '標記強化', body: '標記持續時間 +30%，標記增傷 +5%。' },
 };
 
 export interface BuildItem {
@@ -132,7 +135,7 @@ export interface BuildItem {
   kind: 'weapon' | 'duty' | 'perk';
 }
 
-/** Everything the captain carries, for the pause screen: weapons, duties, then passive perks. */
+/** Everything the walker carries, for the pause screen: weapons, duties, then passive perks. */
 export function buildSummary(w: World): BuildItem[] {
   const items: BuildItem[] = [];
   for (const x of w.weapons) items.push({ icon: ICONS[x.id] ?? '', name: WEAPONS[x.id].title, level: x.level, body: WEAPONS[x.id].body, kind: 'weapon' });
@@ -149,12 +152,12 @@ export const WEAPON_NAMES: Record<WeaponId, string> = {
   nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title, cytokine: WEAPONS.cytokine.title, cortisol: WEAPONS.cortisol.title,
 };
 
-const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '後遺症', '巨型病毒', '出芽病毒', '病毒工廠', '出芽顆粒', '巨型病毒的囊泡炸彈', '膽汁池'];
+const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '蛋白質聚集體', '巨型病毒', '出芽病毒', '病毒工廠', '出芽顆粒', '巨型病毒的囊泡炸彈', '膽汁池'];
 
 /** Fixed advice for causes where the counter table says nothing useful; the rest is built from `COUNTER`. */
 const CAUSE_TIPS: Record<number, string> = {
-  3: '潛伏病毒會躲過偵測，對大部分武器免疫，要先被補體、抗體或抗原呈現標記，標記期間才會受到一般傷害。',
-  4: '後遺症是透支引來的。少選會增加透支的生活抉擇；粒線體、起身走走與找朋友聊聊都能降低透支。',
+  3: '潛伏病毒會躲過偵測，對大部分武器免疫，要先被泛素標記、泛素連接酶或抗原呈現標記，標記期間才會受到一般傷害。',
+  4: '蛋白質聚集體是透支引來的。少選會增加透支的細胞決策；粒線體、檢查點暫停與伴護蛋白協助都能降低透支。',
   5: '巨型病毒的身體撞上去很痛，與它保持距離，專心躲預警圈。',
   6: '出芽病毒會保持距離射出顆粒，優先清掉它。',
   [CAUSE.Droplet]: '出芽顆粒瞄準發射當下的位置，橫向移動就能躲開；直線後退通常躲不掉。',
@@ -230,9 +233,9 @@ export function describeCard(card: Card, w: World): CardView {
       };
     }
     case 'decline':
-      return { title: '婉拒', body: `不做任何決定，深呼吸一下，回復 ${Math.round(DECLINE_HEAL * 100)}% ATP。`, tag: '不選', level: '', icon: ICONS.decline!, tone: 'util' };
+      return { title: '婉拒', body: `不做決定，讓細胞穩住片刻，回復 ${Math.round(DECLINE_HEAL * 100)}% ATP。`, tag: '不選', level: '', icon: ICONS.decline!, tone: 'util' };
     case 'heal':
-      return { title: '急救包', body: '立即回復 40 點 ATP。', tag: '補給', level: '', icon: ICONS.heal!, tone: 'util' };
+      return { title: 'ATP 補給', body: '立即回復 40 點 ATP。', tag: '補給', level: '', icon: ICONS.heal!, tone: 'util' };
     case 'bonus':
       return { title: '額外養分', body: '立即獲得相當於 30% 升級所需的經驗。', tag: '補給', level: '', icon: ICONS.bonus!, tone: 'util' };
   }

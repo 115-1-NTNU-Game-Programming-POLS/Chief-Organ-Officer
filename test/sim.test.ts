@@ -850,7 +850,7 @@ describe('fall report', () => {
     expect(r.main).toContain('入侵細菌');
     expect(r.main).toContain('60%');
     expect(r.last).toContain('出芽顆粒');
-    expect(r.tip).toContain('發炎反應');
+    expect(r.tip).toContain('鈣離子波');
     w.hurtBy.fill(0);
     expect(investigate(w).main).toContain('沒有');
   });
@@ -933,7 +933,7 @@ describe('pause summary', () => {
     const items = buildSummary(w);
     expect(items.map((i) => i.kind)).toEqual(['weapon', 'duty', 'perk']);
     expect(items.every((i) => i.name.length > 0 && i.body.length > 0 && i.level >= 1)).toBe(true);
-    expect(items.some((i) => i.name === '血小板栓')).toBe(true);
+    expect(items.some((i) => i.name === '肌動蛋白網')).toBe(true);
   });
 });
 
@@ -1019,7 +1019,7 @@ describe('fever, cough and adrenaline', () => {
     const w = started(72);
     for (const id of ['fever', 'cough', 'adrenaline'] as const) applyCard(w, { kind: 'duty', id, isNew: true });
     const names = buildSummary(w).map((i) => i.name);
-    expect(names).toEqual(expect.arrayContaining(['發燒', '咳嗽反射', '腎上腺素']));
+    expect(names).toEqual(expect.arrayContaining(['干擾素', '胞吐', '粒線體衝刺']));
     expect(buildSummary(w).every((i) => i.icon.startsWith('<svg'))).toBe(true);
   });
 });

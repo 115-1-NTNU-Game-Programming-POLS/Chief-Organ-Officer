@@ -41,7 +41,7 @@ Three.js 預設使用前向渲染，每個畫素都要計算場上每一盞燈�
 ```
 src/sim/      純 TypeScript：實體（typed array）、空間雜湊碰撞、武器、升級、透支
 src/render/   Three.js：相機、燈池、實例化敵人、角色幾何體、粒子、後製
-src/ui/       HTML 與 CSS：選卡、HUD、選單、體質養成
+src/ui/       HTML 與 CSS：選卡、HUD、選單、能力養成
 src/audio/    Web Audio：程序化合成的音效與背景音墊
 tools/sim/    在 Node 中以種子重複跑整局的無頭平衡模擬
 ```

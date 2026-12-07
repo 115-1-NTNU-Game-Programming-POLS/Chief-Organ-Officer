@@ -10,7 +10,7 @@ export type Rgb = readonly [number, number, number];
 /** Ring colours for gut events: meal, flow, bile, gas. */
 const TERRAIN_COLORS: readonly Rgb[] = [[1.0, 0.85, 0.35], [0.4, 0.95, 1.0], [0.75, 0.9, 0.2], [1.0, 0.4, 0.7]];
 
-/** Ring colours by pulse tone: storm, cortisol, antigen presentation, fever, cough, adrenaline. */
+/** Ring colours by pulse tone: inflammasome, stress response, antigen presentation, interferon, exocytosis, mitochondrial sprint. */
 const PULSE_COLORS: readonly Rgb[] = [
   [1.0, 0.2, 0.65], [0.75, 0.85, 1.0], [1.0, 0.9, 0.45], [1.0, 0.45, 0.2], [0.9, 1.0, 0.9], [0.5, 1.0, 0.5],
 ];
@@ -144,8 +144,8 @@ export class Fx {
           this.flashLight(e.x + Math.cos(e.dir) * 3, e.z + Math.sin(e.dir) * 3, [1.0, 0.95, 0.7], 5, 0.2);
           break;
         case 'ring':
-          this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: 0.55, follow: true, color: [1.0, 0.4, 0.14] });
-          this.flashLight(e.x, e.z, [1.0, 0.4, 0.14], 8, 0.3);
+          this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: 0.55, follow: true, color: [0.45, 0.8, 1.0] });
+          this.flashLight(e.x, e.z, [0.45, 0.8, 1.0], 8, 0.3);
           this.shake = Math.max(this.shake, 0.12 * rf);
           break;
         case 'pulse': {

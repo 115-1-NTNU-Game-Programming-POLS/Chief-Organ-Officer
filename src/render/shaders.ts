@@ -149,16 +149,16 @@ export function createSpriteMaterial(): THREE.ShaderMaterial {
           v = smoothstep(0.04, -0.04, d) * 1.0 + exp(-max(d, 0.0) * 6.0) * 0.28;
         } else if (kind < 2.5) {                 // plain hot glow
           v = exp(-r * r * 9.0) * 1.0 + pow(max(1.0 - r, 0.0), 2.0) * 0.3;
-        } else {                                // antibody: Y shape, arms leading, angle packed into kind - 3
+        } else {                                // ubiquitin chain: a bead leading and smaller beads trailing, angle packed into kind - 3
           float th = (kind - 3.0) * 6.2831853;
           vec2 f = vec2(cos(th), sin(th));
           vec2 q = vec2(dot(vLocal, vec2(-f.y, f.x)), dot(vLocal, f));
           q *= 1.35;
-          float d = sdCapsule(q, vec2(0.0, -0.55), vec2(0.0, 0.02), 0.07);
-          d = min(d, sdCapsule(q, vec2(0.0, 0.02), vec2(-0.3, 0.5), 0.07));
-          d = min(d, sdCapsule(q, vec2(0.0, 0.02), vec2(0.3, 0.5), 0.07));
-          d = min(d, length(q - vec2(-0.3, 0.5)) - 0.1);
-          d = min(d, length(q - vec2(0.3, 0.5)) - 0.1);
+          float d = length(q - vec2(0.0, 0.34)) - 0.17;
+          d = min(d, length(q - vec2(0.0, 0.02)) - 0.12);
+          d = min(d, length(q - vec2(0.0, -0.26)) - 0.09);
+          d = min(d, length(q - vec2(0.0, -0.46)) - 0.065);
+          d = min(d, sdCapsule(q, vec2(0.0, -0.46), vec2(0.0, 0.34), 0.025));
           v = smoothstep(0.04, -0.02, d) * 1.0 + exp(-max(d, 0.0) * 7.0) * 0.3;
         }
         float cut = 1.0 - smoothstep(0.85, 1.0, r);
@@ -205,8 +205,8 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
         float v = 0.0;
         float ang = atan(vLocal.y, vLocal.x);
         float da = abs(mod(ang - vA.x + PI, 2.0 * PI) - PI);
-        if (kind < 0.5) {                       // inflammation: heat wave with a wobbling front
-          float rr = prog + 0.025 * sin(ang * 11.0 + uTime * 9.0) * (1.0 - prog);
+        if (kind < 0.5) {                       // calcium wave: a spreading front with a faint echo behind it
+          float rr = prog + 0.012 * sin(ang * 6.0 + uTime * 3.0) * (1.0 - prog);
           float front = smoothstep(0.09, 0.0, abs(r - rr));
           float echo = smoothstep(0.05, 0.0, abs(r - rr * 0.72)) * 0.45;
           float glowIn = smoothstep(rr, 0.0, r) * 0.14;
@@ -237,14 +237,14 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           float hatchW = step(0.5, fract((vLocal.x - vLocal.y) * 6.0 + uTime * 0.4)) * 0.2;
           float poolB = (1.0 - r) * 0.3 + bub * 0.7;
           v = (rimB * (0.75 + 0.25 * armed) + mix(hatchW * 1.6, poolB, armed)) * step(r, 1.0) * (1.0 - max(prog, 0.0));
-        } else if (kind > 5.5) {                // platelet plug: a dense clot of rounded cells with a bright rim
-          vec2 cell = vLocal * 5.0;
-          vec2 id = floor(cell);
-          vec2 f = fract(cell) - 0.5 - (hash22(id) - 0.5) * 0.45;
-          float blobs = smoothstep(0.42, 0.18, length(f));
+        } else if (kind > 5.5) {                // actin meshwork: crossing filaments under a bright rim
+          vec2 u1 = rot(0.45) * vLocal * 4.5;
+          vec2 u2 = rot(-0.5) * vLocal * 4.0;
+          float l1 = smoothstep(0.08, 0.0, abs(fract(u1.x + 0.15 * sin(u1.y * 1.7) + 0.5) - 0.5));
+          float l2 = smoothstep(0.08, 0.0, abs(fract(u2.x + 0.15 * sin(u2.y * 1.9 + 1.0) + 0.5) - 0.5));
           float rimP = smoothstep(0.07, 0.0, abs(r - 0.94));
           float fade = 1.0 - max(prog, 0.0);
-          v = (blobs * 0.55 + (1.0 - r) * 0.18 + rimP * 0.9) * step(r, 1.0) * fade;
+          v = ((l1 + l2) * 0.5 + l1 * l2 * 0.6 + (1.0 - r) * 0.12 + rimP * 0.9) * step(r, 1.0) * fade;
         } else if (kind > 4.5) {                // boss blast: a hazard circle that fills up until it goes off
           float ringB = smoothstep(0.07, 0.0, abs(r - 0.97));
           float fillB = smoothstep(prog, prog - 0.08, r);
@@ -261,16 +261,17 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           float orbit2 = smoothstep(0.08, 0.0, length(vec2(cos(uTime * -1.1 + 3.1), sin(uTime * -1.1 + 3.1)) * 0.55 - vLocal)) * 0.7;
           float pulse = smoothstep(0.05, 0.0, abs(r - fract(uTime * 0.5))) * 0.35;
           v = (ringW * 0.5 + done * 1.2 + inner + orbit + orbit2 + pulse) * step(r, 1.0);
-        } else {                                // neutrophil trap: DNA fibres in a web
-          float rw = r + 0.035 * sin(ang * 7.0 + 1.3) + 0.02 * sin(ang * 13.0);
-          float spokes = smoothstep(0.045 / max(r, 0.12), 0.0, abs(sin(ang * 4.5 + 0.4)));
-          float rings = smoothstep(0.03, 0.0, abs(fract(rw * 4.2) - 0.5));
-          float beads = smoothstep(0.05, 0.0, abs(fract(rw * 4.2) - 0.5)) * smoothstep(0.1 / max(r, 0.12), 0.0, abs(sin(ang * 4.5 + 0.4)));
+        } else {                                // autophagosome: a double membrane around its cargo
+          float wob = 0.018 * sin(ang * 5.0 + uTime * 1.7) + 0.012 * sin(ang * 9.0 - uTime * 2.3);
+          float outer = smoothstep(0.06, 0.0, abs(r - (0.96 + wob)));
+          float inner = smoothstep(0.045, 0.0, abs(r - (0.80 + wob * 1.4))) * 0.7;
+          vec2 cc = vLocal * 7.0;
+          vec2 cid = floor(cc);
+          vec2 cf = fract(cc) - 0.5 - (hash22(cid) - 0.5) * 0.5;
+          float cargo = smoothstep(0.3, 0.1, length(cf)) * step(0.55, hash21(cid)) * step(r, 0.72) * (0.5 + 0.5 * sin(uTime * 2.0 + hash21(cid) * 6.0));
           float fade = smoothstep(0.0, 0.25, 1.0 - prog) * smoothstep(0.0, 0.1, prog);
-          float rim = smoothstep(0.05, 0.0, abs(r - 0.97));
           float armed = vA.w;
-          v = (spokes * 0.5 + rings * 0.45 + beads * 1.0 + rim * 0.8 + (1.0 - r) * 0.07) * step(r, 1.0) * fade * (0.4 + 0.6 * armed);
-          v *= 0.85 + 0.15 * sin(uTime * 11.0 + r * 9.0);
+          v = (outer + inner + cargo * 0.6 + (1.0 - r) * 0.08) * step(r, 1.0) * fade * (0.4 + 0.6 * armed);
         }
         gl_FragColor = vec4(vColor * v * vA.w, 1.0);
       }

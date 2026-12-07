@@ -3,20 +3,20 @@ import { emptyMeta, META_DEFS, metaCost, sanitizeMeta, type MetaDef, type MetaId
 const KEY = 'coo.meta';
 
 const LINES: Record<MetaDef['line'], string> = {
-  immune: '免疫訓練',
-  fitness: '體能鍛鍊',
-  alert: '生活警覺',
+  immune: '功能強化',
+  fitness: '馬達強化',
+  alert: '品質管控',
 };
 
 const TEXT: Record<MetaId, { title: string; body: (lv: number) => string }> = {
-  damage: { title: '強化抗原辨識', body: (lv) => `所有武器傷害 +${3 * lv}%` },
-  area: { title: '擴大巡邏範圍', body: (lv) => `武器範圍 +${3 * lv}%` },
-  xp: { title: '勤於學習', body: (lv) => `獲得的經驗值 +${4 * lv}%` },
-  cooldown: { title: '反應訓練', body: (lv) => `武器與勤務冷卻 -${100 - Math.round(Math.pow(0.98, lv) * 100)}%` },
-  maxhp: { title: '增強體質', body: (lv) => `最大 ATP +${8 * lv}` },
-  speed: { title: '耐力跑', body: (lv) => `移動速度 +${2 * lv}%` },
-  reroll: { title: '多想一想', body: (lv) => `每局可重抽 ${lv} 次升級或生活抉擇的卡` },
-  warning: { title: '留意身體訊號', body: (lv) => `反撲倒數提早 ${3 * lv} 秒轉為醒目警示` },
+  damage: { title: '強化標靶辨識', body: (lv) => `所有武器傷害 +${3 * lv}%` },
+  area: { title: '擴大作用範圍', body: (lv) => `武器範圍 +${3 * lv}%` },
+  xp: { title: '提高吸收效率', body: (lv) => `獲得的經驗值 +${4 * lv}%` },
+  cooldown: { title: '縮短週轉時間', body: (lv) => `武器與勤務冷卻 -${100 - Math.round(Math.pow(0.98, lv) * 100)}%` },
+  maxhp: { title: '擴充 ATP 儲備', body: (lv) => `最大 ATP +${8 * lv}` },
+  speed: { title: '加快步伐', body: (lv) => `移動速度 +${2 * lv}%` },
+  reroll: { title: '再折疊一次', body: (lv) => `每局可重抽 ${lv} 次升級或細胞決策的卡` },
+  warning: { title: '壓力感測', body: (lv) => `反撲倒數提早 ${3 * lv} 秒轉為醒目警示` },
 };
 
 interface Stored {
