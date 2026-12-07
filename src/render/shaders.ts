@@ -227,6 +227,16 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           vec2 f = fract(pc) - 0.5 - (hash22(id) - 0.5) * 0.5;
           float dots = smoothstep(0.26, 0.06, length(f)) * step(0.4, hash21(id));
           v = (dots * 1.0 + 0.06) * inside * (1.0 - r * 0.55) * (1.0 - prog) * step(r, 1.0);
+        } else if (kind > 6.5) {                // bile pool: a faint hatched circle while it warns, then a bubbling yellow-green pool
+          float armed = vA.w;
+          float rimB = smoothstep(0.07, 0.0, abs(r - 0.95));
+          vec2 bc = vLocal * 4.0 + vec2(0.0, uTime * 0.6);
+          vec2 bid = floor(bc);
+          vec2 bf = fract(bc) - 0.5 - (hash22(bid) - 0.5) * 0.5;
+          float bub = smoothstep(0.3, 0.12, length(bf)) * step(0.5, hash21(bid)) * (0.5 + 0.5 * sin(uTime * 3.0 + hash21(bid) * 6.0));
+          float hatchW = step(0.5, fract((vLocal.x - vLocal.y) * 6.0 + uTime * 0.4)) * 0.2;
+          float poolB = (1.0 - r) * 0.3 + bub * 0.7;
+          v = (rimB * (0.5 + 0.5 * armed) + mix(hatchW, poolB, armed)) * step(r, 1.0) * (1.0 - max(prog, 0.0));
         } else if (kind > 5.5) {                // platelet plug: a dense clot of rounded cells with a bright rim
           vec2 cell = vLocal * 5.0;
           vec2 id = floor(cell);

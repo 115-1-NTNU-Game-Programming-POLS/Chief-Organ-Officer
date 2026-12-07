@@ -4,10 +4,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findViolations } from '../tools/check-boundaries.ts';
 import { BUDGET, overBudget } from '../tools/check-budget.ts';
+import { pickTerrain, TERRAIN_KINDS, updateTerrain } from '../src/sim/terrain.ts';
 import { buildSummary, investigate } from '../src/ui/text.ts';
 import { runBot } from '../tools/sim/bot.ts';
 import {
-  BACKLASH_EVERY, BLAST_WARNING, DECLINE_HEAL, BOSS_EVERY, BOSS_FIRST_AT, COLONY_CELLS, COLONY_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
+  BACKLASH_EVERY, BILE_LIFE, BILE_WARNING, BLAST_WARNING, DECLINE_HEAL, FLOW_SPEED, GAS_FIRST_AT, GAS_WARNING, TERRAIN_FIRST_AT, TERRAIN_GAP_MAX, TERRAIN_GAP_MIN, BOSS_EVERY, BOSS_FIRST_AT, COLONY_CELLS, COLONY_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
 } from '../src/sim/config.ts';
 import { damageEnemy } from '../src/sim/combat.ts';
 import { backlashSize } from '../src/sim/debt.ts';
@@ -1017,5 +1018,116 @@ describe('fever, cough and adrenaline', () => {
     const names = buildSummary(w).map((i) => i.name);
     expect(names).toEqual(expect.arrayContaining(['發燒', '咳嗽反射', '腎上腺素']));
     expect(buildSummary(w).every((i) => i.icon.startsWith('<svg'))).toBe(true);
+  });
+});
+
+describe('gut events', () => {
+  const calm = () => {
+    const w = running(81);
+    w.weapons.length = 0;
+    w.spawnAcc = -1e9; w.burstAcc = 1e9;
+    w.player.hp = w.stats.maxHp = 1e6;
+    w.rest.active = false; w.nextRestAt = 1e9;
+    return w;
+  };
+  const skipTo = (w: ReturnType<typeof calm>, seconds: number) => { w.tick = Math.round(seconds * 60); w.time = seconds; };
+  const events = (w: ReturnType<typeof calm>, seconds: number) => {
+    const seen: Array<{ kind: number; at: number }> = [];
+    for (let k = 0; k < seconds * 60; k++) {
+      w.player.invuln = 1;
+      stepWorld(w, idle);
+      for (const e of w.events) if (e.t === 'terrain') seen.push({ kind: e.kind, at: w.time });
+      w.events.length = 0;
+    }
+    return seen;
+  };
+
+  it('starts at the first event time, then repeats within the gap range', () => {
+    const w = calm();
+    const seen = events(w, TERRAIN_FIRST_AT + 3 * TERRAIN_GAP_MAX);
+    expect(seen.length).toBeGreaterThanOrEqual(3);
+    expect(seen[0]!.at).toBeGreaterThanOrEqual(TERRAIN_FIRST_AT);
+    expect(seen[0]!.at).toBeLessThan(TERRAIN_FIRST_AT + 1);
+    for (let i = 1; i < seen.length; i++) {
+      const gap = seen[i]!.at - seen[i - 1]!.at;
+      expect(gap).toBeGreaterThanOrEqual(TERRAIN_GAP_MIN - 0.1);
+      expect(gap).toBeLessThanOrEqual(TERRAIN_GAP_MAX + 0.1);
+    }
+  });
+
+  it('offers every kind over a long run, and gas surges only after the settling time', () => {
+    const early = calm();
+    early.time = GAS_FIRST_AT - 5;
+    const earlyKinds = new Set<string>();
+    for (let k = 0; k < 400; k++) earlyKinds.add(pickTerrain(early));
+    expect(earlyKinds.has('gas')).toBe(false);
+    expect(earlyKinds.size).toBe(3);
+    const late = calm();
+    late.time = GAS_FIRST_AT + 5;
+    const lateKinds = new Set<string>();
+    for (let k = 0; k < 400; k++) lateKinds.add(pickTerrain(late));
+    expect([...lateKinds].sort()).toEqual([...TERRAIN_KINDS].sort());
+  });
+
+  it('a meal doubles experience for a while and drops a ring of crystals', () => {
+    const w = calm();
+    w.terrain.nextAt = 1;
+    skipTo(w, 1);
+    const orig = w.rng.next;
+    w.rng.next = () => 0.01;
+    stepWorld(w, idle);
+    w.rng.next = orig;
+    expect(w.timers.xpBoost).toBeGreaterThan(15);
+    expect(w.gems.n).toBe(10);
+  });
+
+  it('fluid flow makes the captain faster', () => {
+    const a = calm();
+    const b = calm();
+    b.timers.flow = 30;
+    for (let k = 0; k < 30; k++) { stepWorld(a, { x: 1, z: 0 }); stepWorld(b, { x: 1, z: 0 }); }
+    expect(b.player.x - 0).toBeGreaterThan(a.player.x * (FLOW_SPEED - 0.1));
+  });
+
+  it('bile pools warn first, then hurt the captain and the enemies standing in them, never those outside', () => {
+    const w = calm();
+    w.zones.n = 0;
+    w.zones.kind[0] = 2; w.zones.x[0] = 0; w.zones.z[0] = 0; w.zones.r[0] = 3.2;
+    w.zones.delay[0] = BILE_WARNING; w.zones.life[0] = BILE_LIFE; w.zones.tick[0] = 0; w.zones.n = 1;
+    spawnEnemy(w, EnemyType.Salesman, 1, 1);
+    spawnEnemy(w, EnemyType.Salesman, 30, 30);
+    w.player.x = 0; w.player.z = 0;
+    const hp = w.player.hp;
+    for (let k = 0; k < 60 * 1.5; k++) { w.enemies.x[0] = 1; w.enemies.z[0] = 1; stepWorld(w, idle); }
+    expect(w.player.hp).toBe(hp);
+    expect(w.enemies.alive[0]).toBe(1);
+    for (let k = 0; k < 60 * 3; k++) { w.enemies.x[0] = 1; w.enemies.z[0] = 1; w.enemies.x[1] = 30; w.enemies.z[1] = 30; stepWorld(w, idle); }
+    expect(w.player.hp).toBeLessThan(hp);
+    expect(w.hurtBy[CAUSE.Bile]).toBeGreaterThan(0);
+    expect(w.enemies.alive[0] === 0 || w.enemies.hp[0]! < 5).toBe(true);
+    expect(w.enemies.hp[1]!).toBeGreaterThan(4);
+  });
+
+  it('a captain who steps out of the pool stops taking damage', () => {
+    const w = calm();
+    w.zones.kind[0] = 2; w.zones.x[0] = 0; w.zones.z[0] = 0; w.zones.r[0] = 3.2;
+    w.zones.delay[0] = 0; w.zones.life[0] = BILE_LIFE; w.zones.tick[0] = 0; w.zones.n = 1;
+    w.player.x = 10; w.player.z = 0;
+    for (let k = 0; k < 120; k++) stepWorld(w, idle);
+    expect(w.hurtBy[CAUSE.Bile]).toBe(0);
+  });
+
+  it('a gas surge adds enemies only after its warning', () => {
+    const w = calm();
+    skipTo(w, 200);
+    w.terrain.nextAt = 1e9;
+    w.terrain.gasAt = w.time + GAS_WARNING;
+    const before = w.enemies.n;
+    for (let k = 0; k < 60 * (GAS_WARNING - 0.5); k++) { w.player.invuln = 1; stepWorld(w, idle); }
+    expect(w.enemies.n).toBe(before);
+    for (let k = 0; k < 60; k++) { w.player.invuln = 1; stepWorld(w, idle); }
+    expect(w.enemies.n).toBeGreaterThan(before + 10);
+    expect(w.terrain.gasAt).toBe(-1);
+    void updateTerrain;
   });
 });

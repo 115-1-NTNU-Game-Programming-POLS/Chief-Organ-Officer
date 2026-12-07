@@ -5,7 +5,7 @@ import { spawnEnemy } from './sim/enemies.ts';
 import { Sound, type AudioLike } from './audio/sound.ts';
 import { Hud } from './ui/hud.ts';
 import { MetaStore } from './ui/meta.ts';
-import { BOSS_LINES, DUTY_NAMES, formatTime, investigate, WEAPON_NAMES } from './ui/text.ts';
+import { BOSS_LINES, DUTY_NAMES, formatTime, investigate, TERRAIN_LINES, WEAPON_NAMES } from './ui/text.ts';
 
 type Phase = 'title' | 'playing' | 'paused' | 'over';
 
@@ -230,6 +230,7 @@ function frame(now: number): void {
           for (const e of world.events) {
             if (e.t === 'hurt' && !reduceBox.checked) hud.flashHurt();
             else if (e.t === 'bossDown' && world.boss.defeated === 1) hud.say(world, BOSS_LINES.down, 9);
+            else if (e.t === 'terrain') hud.say(world, TERRAIN_LINES[e.kind] ?? '', 7);
           }
           renderer.handleEvents(world.events);
           sound.handle(world.events);

@@ -1,9 +1,10 @@
-import { DT, WORLD_HALF } from './config.ts';
+import { DT, FLOW_SPEED, WORLD_HALF } from './config.ts';
 import { updateBlasts, updateBoss } from './boss.ts';
 import { updateBacklash, updateRest, updateTimers } from './debt.ts';
 import { compactEnemies, moveEnemies, updateReforms, updateSpawner } from './enemies.ts';
 import { updateAdaptation, updateGems } from './progression.ts';
 import { updateShots } from './shots.ts';
+import { updateTerrain } from './terrain.ts';
 import { rebuildGrid } from './spatial.ts';
 import { updateDuties, updateProjectiles, updateWeapons, updateZones } from './weapons.ts';
 import type { World } from './world.ts';
@@ -25,7 +26,7 @@ export function stepWorld(w: World, input: Input): void {
   if (len > 0) {
     ix /= len; iz /= len;
     p.dirX = ix; p.dirZ = iz;
-    const speed = w.stats.speed * (w.timers.stress > 0 ? 1.2 : 1) * (w.timers.rush > 0 ? 1.5 : 1) * (w.timers.sick > 0 ? w.timers.sickSlow : 1);
+    const speed = w.stats.speed * (w.timers.stress > 0 ? 1.2 : 1) * (w.timers.rush > 0 ? 1.5 : 1) * (w.timers.flow > 0 ? FLOW_SPEED : 1) * (w.timers.sick > 0 ? w.timers.sickSlow : 1);
     p.x = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, p.x + ix * speed * DT));
     p.z = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, p.z + iz * speed * DT));
   }
@@ -35,6 +36,7 @@ export function stepWorld(w: World, input: Input): void {
   updateTimers(w, DT);
   updateBacklash(w);
   updateRest(w, DT);
+  updateTerrain(w);
   updateBoss(w, DT);
   updateBlasts(w, DT);
   updateSpawner(w, DT);

@@ -167,6 +167,12 @@ export class Sound {
         case 'swing':
           if (this.ready_('swing', 80)) this.burst('bandpass', 700, 1800, 0.14, 0.1);
           break;
+        case 'terrain':
+          if (e.kind === 0) for (const [i, f] of [523, 659, 784].entries()) this.tone('triangle', f, f, 0.25, 0.08, i * 0.08);
+          else if (e.kind === 1) this.tone('sine', 300, 700, 0.5, 0.09);
+          else if (e.kind === 2) { this.tone('sine', 120, 70, 0.7, 0.14); this.burst('lowpass', 500, 120, 0.6, 0.1); }
+          else for (let i = 0; i < 3; i++) this.tone('square', 160, 120, 0.15, 0.06, i * 0.18);
+          break;
         case 'spit':
           if (this.ready_('spit', 90)) this.burst('bandpass', 1500, 500, 0.12, 0.07);
           break;

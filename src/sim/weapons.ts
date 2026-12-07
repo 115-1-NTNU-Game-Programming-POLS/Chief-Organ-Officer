@@ -1,9 +1,10 @@
-import { MAX_PROJECTILES, MAX_ZONES } from './config.ts';
+import { BILE_ENEMY_DAMAGE, BILE_PLAYER_DAMAGE, MAX_PROJECTILES, MAX_ZONES } from './config.ts';
+import { contactScale, hpScale } from './difficulty.ts';
 import {
-  ADRENALINE_TRIGGER, adrenaline, antibody, complement, cortisol, cough, cytokine, fever, inflammation, isStrong, macrophage, nets, plug, present, summon,
+  ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, complement, cortisol, cough, cytokine, fever, inflammation, isStrong, macrophage, nets, plug, present, summon,
   type BaseWeaponId, type StrongWeaponId,
 } from './data.ts';
-import { damageEnemy, pushEvent } from './combat.ts';
+import { damageEnemy, hurtPlayer, pushEvent } from './combat.ts';
 import { queryGrid } from './spatial.ts';
 import type { WeaponState, World } from './world.ts';
 
@@ -369,10 +370,22 @@ export function updateZones(w: World, dt: number): void {
       const strike = z.tick[k]! <= 0;
       if (strike) z.tick[k] = 0.5;
       const plugged = z.kind[k] === 1;
+      const bile = z.kind[k] === 2;
+      if (bile && strike) {
+        const dx = w.player.x - z.x[k]!, dz = w.player.z - z.z[k]!;
+        if (dx * dx + dz * dz < z.r[k]! * z.r[k]!) hurtPlayer(w, BILE_PLAYER_DAMAGE * contactScale(w.time), CAUSE.Bile);
+      }
       const cnt = queryGrid(w.grid, e.x, e.z, z.x[k]!, z.z[k]!, z.r[k]! + (plugged ? 0.6 : 0), w.scratch);
       for (let c = 0; c < cnt; c++) {
         const i = w.scratch[c]!;
         if (!e.alive[i]) continue;
+        if (bile) {
+          if (strike) {
+            const dx = e.x[i]! - z.x[k]!, dz = e.z[i]! - z.z[k]!;
+            if (dx * dx + dz * dz < z.r[k]! * z.r[k]!) damageEnemy(w, i, BILE_ENEMY_DAMAGE * hpScale(w.time), { area: true, raw: true });
+          }
+          continue;
+        }
         if (plugged) {
           const dx = e.x[i]! - z.x[k]!, dz = e.z[i]! - z.z[k]!, d = Math.hypot(dx, dz) || 0.01;
           if (d < z.r[k]!) { e.x[i] = z.x[k]! + (dx / d) * z.r[k]!; e.z[i] = z.z[k]! + (dz / d) * z.r[k]!; }

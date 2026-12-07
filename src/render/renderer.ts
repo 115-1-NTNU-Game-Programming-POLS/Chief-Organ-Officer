@@ -344,7 +344,8 @@ export class GameRenderer {
     for (let i = 0; i < z.n; i++) {
       const life = z.life[i]!;
       const prog = life > 0.8 ? 0.2 : 0.2 + 0.8 * (1 - life / 0.8);
-      if (z.kind[i] === 1) put(6, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, life < 0.6 ? 1 - life / 0.6 : 0, 1.0, [1.0, 0.28, 0.4]);
+      if (z.kind[i] === 2) put(7, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, life < 0.8 ? 1 - life / 0.8 : 0, z.delay[i]! > 0 ? 0.0 : 1.0, [0.75, 0.9, 0.2]);
+      else if (z.kind[i] === 1) put(6, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, life < 0.6 ? 1 - life / 0.6 : 0, 1.0, [1.0, 0.28, 0.4]);
       else put(3, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, prog, z.delay[i]! > 0 ? 0.5 : 1.0, [0.35, 0.8, 1.0]);
     }
     const bl = w.blasts;

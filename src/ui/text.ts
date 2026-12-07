@@ -89,6 +89,14 @@ const DUTIES: Record<DutyId, { title: string; body: string }> = {
   adrenaline: { title: '腎上腺素', body: '遇到威脅時腎上腺素讓人心跳加快、反應變快。被三隻以上敵人貼身時自動施放，短暫加速並無敵。' },
 };
 
+/** Banner text for each gut event, in the order of `TERRAIN_KINDS`. */
+export const TERRAIN_LINES = [
+  '用餐時間：食物抵達腸道，經驗值加倍 20 秒，周圍多了一圈經驗結晶。',
+  '腸液湧動：腸壁變得滑溜，移動速度 +25%，持續 20 秒。',
+  '膽汁湧出：地上出現膽汁池，2 秒後生效，隊長與敵人踩進去都會受傷。',
+  '發酵產氣：菌群 3 秒後暴增，準備好走位。',
+] as const;
+
 /** Lines for the leftover-medicine boss, adapted from the predecessor's chapter design. */
 export const BOSS_LINES = {
   intro: '阿剩：「上次你室友吃三天就好了，剩的還很新喔！」',
@@ -135,7 +143,7 @@ export const WEAPON_NAMES: Record<WeaponId, string> = {
   nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title, cytokine: WEAPONS.cytokine.title, cortisol: WEAPONS.cortisol.title,
 };
 
-const CAUSE_NAMES = ['剩藥推銷員', '傳單手', '機會菌', '感冒病毒', '後遺症', '阿剩', '飛沫帶原者', '菌落', '飛沫', '阿剩的清潔炸彈'];
+const CAUSE_NAMES = ['剩藥推銷員', '傳單手', '機會菌', '感冒病毒', '後遺症', '阿剩', '飛沫帶原者', '菌落', '飛沫', '阿剩的清潔炸彈', '膽汁池'];
 
 /** Fixed advice for causes where the counter table says nothing useful; the rest is built from `COUNTER`. */
 const CAUSE_TIPS: Record<number, string> = {
@@ -145,6 +153,7 @@ const CAUSE_TIPS: Record<number, string> = {
   6: '飛沫帶原者會保持距離，優先清掉它，或讓補體與抗體鎖定它。',
   [CAUSE.Droplet]: '飛沫速度很慢，朝橫向走位就能躲開，不要直線後退。',
   [CAUSE.Bomb]: `預警圈亮起 ${BLAST_WARNING} 秒後爆炸，只有圈內會受傷，看到圈就走出去。`,
+  [CAUSE.Bile]: '膽汁池會在出現 2 秒後生效，敵人踩進去也會受傷，可以把敵人引進去。',
 };
 
 export interface Investigation {

@@ -1,5 +1,5 @@
 import {
-  BACKLASH_EVERY, BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_REFORMS, MAX_SHOTS, MAX_ZONES, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
+  BACKLASH_EVERY, BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_REFORMS, MAX_SHOTS, MAX_ZONES, TERRAIN_FIRST_AT, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
   REST_FIRST_AT,
 } from './config.ts';
 import { CAUSE_COUNT, PERK_IDS, WEAPON_IDS, type Card, type DutyId, type PerkId, type Stats, type WeaponId } from './data.ts';
@@ -25,6 +25,7 @@ export type SimEvent =
   | { t: 'blast'; x: number; z: number; radius: number }
   | { t: 'pulse'; x: number; z: number; radius: number; tone: 0 | 1 | 2 | 3 | 4 | 5 }
   | { t: 'summon'; x: number; z: number }
+  | { t: 'terrain'; kind: number; x: number; z: number }
   | { t: 'spit'; x: number; z: number }
   | { t: 'backlash'; n: number }
   | { t: 'levelup' }
@@ -92,7 +93,7 @@ export interface Projectiles {
 
 export interface Zones {
   n: number;
-  /** 0 neutrophil web, 1 platelet plug. */
+  /** 0 neutrophil web, 1 platelet plug, 2 bile pool. */
   kind: Uint8Array;
   x: Float32Array;
   z: Float32Array;
@@ -166,6 +167,7 @@ export interface Timers {
   suppress: number;
   suppressCd: number;
   rush: number;
+  flow: number;
 }
 
 export interface RestPoint {
@@ -220,6 +222,8 @@ export interface World {
   backlashNow: boolean;
   rest: RestPoint;
   nextRestAt: number;
+  /** Next gut event time, and when a pending gas surge arrives (-1 for none). */
+  terrain: { nextAt: number; gasAt: number };
   choices: Card[];
   choiceKind: ChoiceKind;
   recent: Record<WeaponId, number>;
@@ -304,13 +308,14 @@ export function createWorld(seed: number): World {
     rerolls: 0,
     timers: {
       disarm: 0, shield: 0, cloak: 0, overdrive: 0, xpBoost: 0, triple: 0, sick: 0, sickSlow: 1, sickDrain: 0,
-      stress: 0, stressMul: 1, suppress: 0, suppressCd: 1, rush: 0,
+      stress: 0, stressMul: 1, suppress: 0, suppressCd: 1, rush: 0, flow: 0,
     },
     mods: { precise: 0, resist: 0, skipBacklash: 0 },
     backlashAt: BACKLASH_EVERY,
     backlashNow: false,
     rest: { active: false, x: 0, z: 0, life: 0, progress: 0 },
     nextRestAt: REST_FIRST_AT,
+    terrain: { nextAt: TERRAIN_FIRST_AT, gasAt: -1 },
     choices: [],
     choiceKind: 'opening',
     recent: zeroByWeapon(),

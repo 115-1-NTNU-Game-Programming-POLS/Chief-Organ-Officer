@@ -5,7 +5,7 @@ export const MAX_ENEMIES = 320;
 export const ENEMY_SOFT_CAP = 250;
 export const MAX_GEMS = 700;
 export const MAX_PROJECTILES = 96;
-export const MAX_ZONES = 12;
+export const MAX_ZONES = 18;
 export const MAX_REFORMS = 64;
 export const MAX_EVENTS_PER_TICK = 256;
 
@@ -58,3 +58,20 @@ export const SHOT_SPEED = 6;
 export const SHOT_LIFE = 2.6;
 export const SHOT_RADIUS = 0.32;
 export const SHOT_DAMAGE = 6;
+
+/** Random gut events: the first one, and the gap range between events afterwards. */
+export const TERRAIN_FIRST_AT = 75;
+export const TERRAIN_GAP_MIN = 70;
+export const TERRAIN_GAP_MAX = 100;
+/** Gas surges (extra enemies) only start once the run has had time to settle. */
+export const GAS_FIRST_AT = 150;
+export const GAS_WARNING = 3;
+export const MEAL_DURATION = 20;
+export const FLOW_DURATION = 20;
+export const FLOW_SPEED = 1.25;
+export const BILE_RADIUS = 3.2;
+export const BILE_WARNING = 2;
+export const BILE_LIFE = 10;
+export const BILE_PLAYER_DAMAGE = 4;
+/** Hit points removed from each enemy in a pool every half second, as a share of that moment's enemy hit points. */
+export const BILE_ENEMY_DAMAGE = 2.5;

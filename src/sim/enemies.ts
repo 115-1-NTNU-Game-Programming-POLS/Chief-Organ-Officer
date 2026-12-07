@@ -79,13 +79,19 @@ export function updateSpawner(w: World, dt: number): void {
   w.burstAcc -= dt;
   if (w.burstAcc <= 0) {
     w.burstAcc = 28;
-    const center = w.rng.next() * Math.PI * 2;
-    const type = pickType(w);
-    const n = burstSize(w.time);
-    for (let k = 0; k < n && e.n < ENEMY_SOFT_CAP + 40; k++) {
-      const [x, z] = ringPoint(w, center + w.rng.range(-0.35, 0.35));
-      spawnEnemy(w, type, x, z);
-    }
+    spawnBurst(w, 0);
+  }
+}
+
+/** A tight group of one enemy type arriving from one side; `extra` adds to the usual size. */
+export function spawnBurst(w: World, extra: number): void {
+  const e = w.enemies;
+  const center = w.rng.next() * Math.PI * 2;
+  const type = pickType(w);
+  const n = burstSize(w.time) + extra;
+  for (let k = 0; k < n && e.n < ENEMY_SOFT_CAP + 40; k++) {
+    const [x, z] = ringPoint(w, center + w.rng.range(-0.35, 0.35));
+    spawnEnemy(w, type, x, z);
   }
 }
 

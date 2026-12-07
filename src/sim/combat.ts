@@ -13,6 +13,8 @@ export interface HitOpts {
   /** Hurts immune enemies even without a mark, at half strength. */
   chip?: boolean;
   area?: boolean;
+  /** Environmental damage: ignores the captain's damage bonuses. */
+  raw?: boolean;
   mark?: number;
   knock?: number;
   kx?: number;
@@ -40,7 +42,7 @@ export function damageEnemy(w: World, i: number, amount: number, opts: HitOpts):
     pushEvent(w, { t: 'hit', x: e.x[i]!, z: e.z[i]!, marked: false, immune: true });
     return;
   }
-  const base = amount * damageMul(w) * (marked ? w.stats.markDamage : 1) * (chip ? 0.5 : 1);
+  const base = opts.raw ? amount * (chip ? 0.5 : 1) : amount * damageMul(w) * (marked ? w.stats.markDamage : 1) * (chip ? 0.5 : 1);
   let dealt = base;
   if (opts.src) {
     dealt = base * (COUNTER[e.type[i]!]?.[opts.src] ?? 1) * (1 - w.adapt[opts.src]);

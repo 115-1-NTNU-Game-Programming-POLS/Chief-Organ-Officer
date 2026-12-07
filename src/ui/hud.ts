@@ -177,7 +177,8 @@ export class Hud {
       [false, '腎上腺素：加速並短暫無敵', t.rush],
       [false, '通宵：所有傷害 ×3', t.triple],
       [false, '硬撐：傷害 +40%，部分武器變慢', t.overdrive],
-      [false, '熬夜：經驗 ×2', t.xpBoost],
+      [false, '經驗加倍', t.xpBoost],
+      [false, '腸液湧動：移動 +25%', t.flow],
       [false, '咖啡：敵人幾乎不再追向隊長', t.cloak],
       [false, '休養：受到的傷害 -20%', t.shield],
     ];

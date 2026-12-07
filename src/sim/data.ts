@@ -24,8 +24,8 @@ export const ENEMY_DEFS: readonly EnemyDef[] = [
 ];
 
 /** What can hurt the captain: an enemy type touching them (0 to 6), a droplet, or a boss bomb. */
-export const CAUSE = { Droplet: ENEMY_DEFS.length, Bomb: ENEMY_DEFS.length + 1 } as const;
-export const CAUSE_COUNT = ENEMY_DEFS.length + 2;
+export const CAUSE = { Droplet: ENEMY_DEFS.length, Bomb: ENEMY_DEFS.length + 1, Bile: ENEMY_DEFS.length + 2 } as const;
+export const CAUSE_COUNT = ENEMY_DEFS.length + 3;
 
 export const BASE_WEAPON_IDS = ['macrophage', 'complement', 'inflammation', 'nets', 'antibody'] as const;
 export const STRONG_WEAPON_IDS = ['cytokine', 'cortisol'] as const;
