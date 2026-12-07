@@ -15,6 +15,7 @@ export const ENEMY_COLORS: readonly Rgb[] = [
   [1.0, 0.8, 0.25],
   [1.0, 0.5, 0.15],
   [0.5, 1.0, 0.2],
+  [0.45, 0.72, 1.0],
 ];
 
 interface Transient {

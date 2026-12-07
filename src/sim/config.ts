@@ -43,6 +43,9 @@ export const BOSS_FIRST_AT = 600;
 export const BOSS_EVERY = 300;
 export const BLAST_WARNING = 1.4;
 
+/** Colonies join the mix at this time and burst into small fast cells when killed. */
+export const COLONY_FIRST_AT = 450;
+export const COLONY_CELLS = 3;
 export const MAX_SHOTS = 96;
 /** Droplet spitters join the mix at this time, then hold their distance and spit on a cooldown. */
 export const SNEEZER_FIRST_AT = 270;

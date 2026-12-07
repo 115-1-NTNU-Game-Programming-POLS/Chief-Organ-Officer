@@ -109,7 +109,7 @@ export const WEAPON_NAMES: Record<WeaponId, string> = {
   nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title, cytokine: WEAPONS.cytokine.title, cortisol: WEAPONS.cortisol.title,
 };
 
-const CAUSE_NAMES = ['剩藥推銷員', '傳單手', '機會菌', '感冒病毒', '後遺症', '阿剩', '飛沫帶原者', '飛沫', '阿剩的清潔炸彈'];
+const CAUSE_NAMES = ['剩藥推銷員', '傳單手', '機會菌', '感冒病毒', '後遺症', '阿剩', '飛沫帶原者', '菌落', '飛沫', '阿剩的清潔炸彈'];
 
 /** Fixed advice for causes where the counter table says nothing useful; the rest is built from `COUNTER`. */
 const CAUSE_TIPS: Record<number, string> = {

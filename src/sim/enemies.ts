@@ -1,5 +1,5 @@
 import {
-  DESPAWN_DIST, ENEMY_SOFT_CAP, MAX_ENEMIES, PLAYER_RADIUS, SNEEZER_EVERY, SNEEZER_FIRST_AT, SNEEZER_RANGE_MAX,
+  COLONY_FIRST_AT, DESPAWN_DIST, ENEMY_SOFT_CAP, MAX_ENEMIES, PLAYER_RADIUS, SNEEZER_EVERY, SNEEZER_FIRST_AT, SNEEZER_RANGE_MAX,
   SNEEZER_RANGE_MIN, SPAWN_RING_MAX, SPAWN_RING_MIN, WORLD_HALF,
 } from './config.ts';
 import { ENEMY_DEFS, EnemyType, type EnemyTypeId } from './data.ts';
@@ -36,13 +36,15 @@ function pickType(w: World): EnemyTypeId {
   const opp = t > 100 ? 0.4 + Math.min(0.4, (t - 100) / 600) : 0;
   const virus = t > 180 ? 0.1 + Math.min(0.15, (t - 180) / 1200) : 0;
   const sneezer = t > SNEEZER_FIRST_AT ? 0.08 + Math.min(0.12, (t - SNEEZER_FIRST_AT) / 1500) : 0;
-  const total = 1 + flyer + opp + virus + sneezer;
+  const colony = t > COLONY_FIRST_AT ? 0.07 + Math.min(0.1, (t - COLONY_FIRST_AT) / 2000) : 0;
+  const total = 1 + flyer + opp + virus + sneezer + colony;
   let r = w.rng.next() * total;
   if ((r -= 1) < 0) return EnemyType.Salesman;
   if ((r -= flyer) < 0) return EnemyType.Flyer;
   if ((r -= opp) < 0) return EnemyType.Opportunist;
   if ((r -= virus) < 0) return EnemyType.Virus;
-  return EnemyType.Sneezer;
+  if ((r -= sneezer) < 0) return EnemyType.Sneezer;
+  return EnemyType.Colony;
 }
 
 function ringPoint(w: World, angle: number): [number, number] {

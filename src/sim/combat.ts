@@ -1,5 +1,5 @@
-import { MAX_GEMS, MAX_REFORMS, PLAYER_HURT_INVULN } from './config.ts';
-import { COUNTER, ENEMY_DEFS, type WeaponId } from './data.ts';
+import { COLONY_CELLS, MAX_GEMS, MAX_REFORMS, PLAYER_HURT_INVULN } from './config.ts';
+import { COUNTER, ENEMY_DEFS, EnemyType, type WeaponId } from './data.ts';
 import type { SimEvent, World } from './world.ts';
 
 const MAX_EVENTS = 2048;
@@ -71,6 +71,16 @@ function killEnemy(w: World, i: number, byArea: boolean): void {
     g.n++;
   } else {
     w.xp += def.xp * xpMul(w);
+  }
+  if (type === EnemyType.Colony) {
+    // The cells come out through the reform queue, a moment after the colony pops.
+    const r = w.reforms;
+    const turn = w.rng.next() * Math.PI * 2;
+    for (let k = 0; k < COLONY_CELLS && r.n < MAX_REFORMS; k++) {
+      const a = turn + (k / COLONY_CELLS) * Math.PI * 2;
+      r.time[r.n] = 0.3; r.x[r.n] = x + Math.cos(a) * 0.9; r.z[r.n] = z + Math.sin(a) * 0.9; r.type[r.n] = EnemyType.Flyer;
+      r.n++;
+    }
   }
   if (def.reforms && !e.reformed[i] && !byArea && w.reforms.n < MAX_REFORMS) {
     const r = w.reforms;

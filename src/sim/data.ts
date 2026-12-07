@@ -1,4 +1,4 @@
-export const EnemyType = { Salesman: 0, Flyer: 1, Opportunist: 2, Virus: 3, Collector: 4, Boss: 5, Sneezer: 6 } as const;
+export const EnemyType = { Salesman: 0, Flyer: 1, Opportunist: 2, Virus: 3, Collector: 4, Boss: 5, Sneezer: 6, Colony: 7 } as const;
 export type EnemyTypeId = (typeof EnemyType)[keyof typeof EnemyType];
 
 export interface EnemyDef {
@@ -20,11 +20,12 @@ export const ENEMY_DEFS: readonly EnemyDef[] = [
   { key: 'collector', hp: 60, speed: 2.4, radius: 0.6, contact: 14, xp: 10, immune: false, reforms: false },
   { key: 'boss', hp: 1500, speed: 1.5, radius: 1.5, contact: 18, xp: 60, immune: false, reforms: false },
   { key: 'sneezer', hp: 14, speed: 2.4, radius: 0.4, contact: 3, xp: 3, immune: false, reforms: false },
+  { key: 'colony', hp: 40, speed: 1.6, radius: 0.62, contact: 6, xp: 4, immune: false, reforms: false },
 ];
 
 /** What can hurt the captain: an enemy type touching them (0 to 6), a droplet, or a boss bomb. */
-export const CAUSE = { Droplet: 7, Bomb: 8 } as const;
-export const CAUSE_COUNT = 9;
+export const CAUSE = { Droplet: ENEMY_DEFS.length, Bomb: ENEMY_DEFS.length + 1 } as const;
+export const CAUSE_COUNT = ENEMY_DEFS.length + 2;
 
 export const BASE_WEAPON_IDS = ['macrophage', 'complement', 'inflammation', 'nets', 'antibody'] as const;
 export const STRONG_WEAPON_IDS = ['cytokine', 'cortisol'] as const;
@@ -44,6 +45,7 @@ export const COUNTER: ReadonlyArray<Partial<Record<WeaponId, number>>> = [
   { nets: 1.4, macrophage: 0.7 },
   {},
   { complement: 1.4, antibody: 1.2 },
+  { inflammation: 1.4, macrophage: 1.2 },
 ];
 
 export const ADAPT = {

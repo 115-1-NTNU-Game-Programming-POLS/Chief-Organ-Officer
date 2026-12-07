@@ -7,12 +7,12 @@ import { BUDGET, overBudget } from '../tools/check-budget.ts';
 import { investigate } from '../src/ui/text.ts';
 import { runBot } from '../tools/sim/bot.ts';
 import {
-  BACKLASH_EVERY, BLAST_WARNING, BOSS_EVERY, BOSS_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
+  BACKLASH_EVERY, BLAST_WARNING, BOSS_EVERY, BOSS_FIRST_AT, COLONY_CELLS, COLONY_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
 } from '../src/sim/config.ts';
 import { damageEnemy } from '../src/sim/combat.ts';
 import { backlashSize } from '../src/sim/debt.ts';
 import { bossHpFactor } from '../src/sim/boss.ts';
-import { CAUSE, cytokine, DECISION_DEF, DUTY_IDS, DECISIONS, EnemyType, MARK_WEAPONS, type DecisionId } from '../src/sim/data.ts';
+import { CAUSE, CAUSE_COUNT, cytokine, DECISION_DEF, DUTY_IDS, DECISIONS, EnemyType, MARK_WEAPONS, type DecisionId } from '../src/sim/data.ts';
 import { spawnEnemy, updateSpawner } from '../src/sim/enemies.ts';
 import { addXp, applyCard, drawCards, drawDecisions, updateAdaptation, xpNeeded } from '../src/sim/progression.ts';
 import { createGrid, queryGrid, rebuildGrid } from '../src/sim/spatial.ts';
@@ -851,6 +851,19 @@ describe('fall report', () => {
     expect(investigate(w).main).toContain('沒有');
   });
 
+  it('has a readable name for every cause', () => {
+    const w = running(34);
+    for (let c = 0; c < CAUSE_COUNT; c++) {
+      w.hurtBy.fill(0);
+      w.hurtBy[c] = 5;
+      w.lastCause = c;
+      const r = investigate(w);
+      expect(r.main).not.toContain('undefined');
+      expect(r.last).not.toContain('undefined');
+      expect(r.last.length).toBeGreaterThan(5);
+    }
+  });
+
   it('records a boss bomb as its own cause', () => {
     const w = running(33);
     w.weapons.length = 0;
@@ -859,5 +872,51 @@ describe('fall report', () => {
     stepWorld(w, idle);
     expect(w.hurtBy[CAUSE.Bomb]).toBeGreaterThan(0);
     expect(w.lastCause).toBe(CAUSE.Bomb);
+  });
+});
+
+describe('colonies', () => {
+  const quiet = () => {
+    const w = running(41);
+    w.weapons.length = 0;
+    w.spawnAcc = -1e9; w.burstAcc = 1e9;
+    w.player.hp = w.stats.maxHp = 1e6;
+    return w;
+  };
+  const count = (w: ReturnType<typeof quiet>, type: number) => {
+    let n = 0;
+    for (let i = 0; i < w.enemies.n; i++) if (w.enemies.alive[i] && w.enemies.type[i] === type) n++;
+    return n;
+  };
+
+  it('burst into small cells a moment after they die, whichever way they were killed', () => {
+    for (const area of [false, true]) {
+      const w = quiet();
+      w.player.x = -40;
+      spawnEnemy(w, EnemyType.Colony, 10, 10);
+      expect(count(w, EnemyType.Flyer)).toBe(0);
+      damageEnemy(w, 0, 1e6, { area });
+      expect(count(w, EnemyType.Colony)).toBe(0);
+      stepWorld(w, idle);
+      expect(count(w, EnemyType.Flyer)).toBe(0);
+      for (let k = 0; k < 30; k++) stepWorld(w, idle);
+      expect(count(w, EnemyType.Flyer)).toBe(COLONY_CELLS);
+      expect(w.kills).toBe(1);
+    }
+  });
+
+  it('join the mix only after the first colony time', () => {
+    const colonies = (time: number): number => {
+      const w = quiet();
+      let seen = 0;
+      for (let k = 0; k < 3000; k++) {
+        w.time = time; w.enemies.n = 0; w.spawnAcc = 1;
+        updateSpawner(w, 0);
+        seen += count(w, EnemyType.Colony);
+      }
+      return seen;
+    };
+    expect(colonies(COLONY_FIRST_AT - 1)).toBe(0);
+    expect(colonies(600)).toBeGreaterThan(100);
   });
 });
