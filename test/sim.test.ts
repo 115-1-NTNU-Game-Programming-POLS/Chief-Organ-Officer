@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findViolations } from '../tools/check-boundaries.ts';
 import { BUDGET, overBudget } from '../tools/check-budget.ts';
+import { investigate } from '../src/ui/text.ts';
 import { runBot } from '../tools/sim/bot.ts';
 import {
   BACKLASH_EVERY, BLAST_WARNING, BOSS_EVERY, BOSS_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
@@ -11,7 +12,7 @@ import {
 import { damageEnemy } from '../src/sim/combat.ts';
 import { backlashSize } from '../src/sim/debt.ts';
 import { bossHpFactor } from '../src/sim/boss.ts';
-import { cytokine, DECISION_DEF, DUTY_IDS, DECISIONS, EnemyType, MARK_WEAPONS, type DecisionId } from '../src/sim/data.ts';
+import { CAUSE, cytokine, DECISION_DEF, DUTY_IDS, DECISIONS, EnemyType, MARK_WEAPONS, type DecisionId } from '../src/sim/data.ts';
 import { spawnEnemy, updateSpawner } from '../src/sim/enemies.ts';
 import { addXp, applyCard, drawCards, drawDecisions, updateAdaptation, xpNeeded } from '../src/sim/progression.ts';
 import { createGrid, queryGrid, rebuildGrid } from '../src/sim/spatial.ts';
@@ -815,5 +816,48 @@ describe('build budget', () => {
     expect(overBudget(ok)).toEqual([]);
     expect(overBudget([...ok, { file: 'c.js', kind: '.js', gzip: 2 }])).toHaveLength(1);
     expect(overBudget([...ok, { file: 'logo.png', kind: '.png', gzip: 10 }])).toHaveLength(1);
+  });
+});
+
+describe('fall report', () => {
+  it('adds up exactly the hit points the captain lost, split by cause', () => {
+    const w = running(31);
+    w.weapons.length = 0;
+    w.spawnAcc = -1e9; w.burstAcc = 1e9;
+    const hp0 = w.player.hp = w.stats.maxHp = 100000;
+    spawnEnemy(w, EnemyType.Collector, 0.2, 0);
+    spawnEnemy(w, EnemyType.Sneezer, 8, 0);
+    w.enemies.cd[1] = 0;
+    for (let k = 0; k < 60 * 6; k++) stepWorld(w, idle);
+    const lost = hp0 - w.player.hp;
+    const sum = Array.from(w.hurtBy).reduce((a, b) => a + b, 0);
+    expect(lost).toBeGreaterThan(0);
+    expect(sum).toBeCloseTo(lost, 1);
+    expect(w.hurtBy[EnemyType.Collector]).toBeGreaterThan(0);
+  });
+
+  it('names the biggest source, the last hit, and a tip that follows from the counters', () => {
+    const w = running(32);
+    w.hurtBy[EnemyType.Opportunist] = 60;
+    w.hurtBy[CAUSE.Droplet] = 20;
+    w.hurtBy[EnemyType.Salesman] = 20;
+    w.lastCause = CAUSE.Droplet;
+    const r = investigate(w);
+    expect(r.main).toContain('機會菌');
+    expect(r.main).toContain('60%');
+    expect(r.last).toContain('飛沫');
+    expect(r.tip).toContain('發炎反應');
+    w.hurtBy.fill(0);
+    expect(investigate(w).main).toContain('沒有');
+  });
+
+  it('records a boss bomb as its own cause', () => {
+    const w = running(33);
+    w.weapons.length = 0;
+    w.player.hp = w.stats.maxHp = 1000;
+    w.blasts.n = 1; w.blasts.x[0] = w.player.x; w.blasts.z[0] = w.player.z; w.blasts.r[0] = 3; w.blasts.time[0] = 0.01; w.blasts.dmg[0] = 25;
+    stepWorld(w, idle);
+    expect(w.hurtBy[CAUSE.Bomb]).toBeGreaterThan(0);
+    expect(w.lastCause).toBe(CAUSE.Bomb);
   });
 });

@@ -1,5 +1,5 @@
 import { BLAST_WARNING, BOSS_EVERY, MAX_BLASTS, WORLD_HALF } from './config.ts';
-import { EnemyType } from './data.ts';
+import { CAUSE, EnemyType } from './data.ts';
 import { pushEvent, hurtPlayer } from './combat.ts';
 import { spawnEnemy } from './enemies.ts';
 import type { World } from './world.ts';
@@ -108,7 +108,7 @@ export function updateBlasts(w: World, dt: number): void {
     if (b.time[k]! > 0) continue;
     const dx = p.x - b.x[k]!, dz = p.z - b.z[k]!;
     pushEvent(w, { t: 'blast', x: b.x[k]!, z: b.z[k]!, radius: b.r[k]! });
-    if (dx * dx + dz * dz <= b.r[k]! * b.r[k]!) hurtPlayer(w, b.dmg[k]!);
+    if (dx * dx + dz * dz <= b.r[k]! * b.r[k]!) hurtPlayer(w, b.dmg[k]!, CAUSE.Bomb);
     const last = --b.n;
     if (k !== last) {
       b.x[k] = b.x[last]!; b.z[k] = b.z[last]!; b.r[k] = b.r[last]!; b.time[k] = b.time[last]!; b.dmg[k] = b.dmg[last]!;

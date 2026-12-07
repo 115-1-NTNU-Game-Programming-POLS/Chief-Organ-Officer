@@ -138,7 +138,7 @@ export function moveEnemies(w: World, dt: number): void {
     e.z[i] = clampWorld(e.z[i]! + (dz * sp + e.vz[i]!) * dt);
     e.vx[i] = e.vx[i]! * damp; e.vz[i] = e.vz[i]! * damp;
     const touch = def.radius + PLAYER_RADIUS;
-    if (d2 < touch * touch) hurtPlayer(w, def.contact * contactMul);
+    if (d2 < touch * touch) hurtPlayer(w, def.contact * contactMul, e.type[i]!);
   }
   separate(w);
 }

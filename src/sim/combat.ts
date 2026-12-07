@@ -79,10 +79,13 @@ function killEnemy(w: World, i: number, byArea: boolean): void {
   }
 }
 
-export function hurtPlayer(w: World, amount: number): void {
+export function hurtPlayer(w: World, amount: number, cause: number): void {
   const p = w.player;
   if (p.invuln > 0) return;
-  p.hp -= amount * (w.timers.shield > 0 ? 0.8 : 1);
+  const dealt = amount * (w.timers.shield > 0 ? 0.8 : 1);
+  p.hp -= dealt;
+  w.hurtBy[cause] = w.hurtBy[cause]! + dealt;
+  w.lastCause = cause;
   p.invuln = PLAYER_HURT_INVULN;
   pushEvent(w, { t: 'hurt', x: p.x, z: p.z });
   if (p.hp <= 0) w.status = 'dead';

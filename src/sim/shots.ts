@@ -1,5 +1,6 @@
 import { PLAYER_RADIUS, SHOT_DAMAGE, SHOT_LIFE, SHOT_RADIUS, SHOT_SPEED } from './config.ts';
 import { hurtPlayer } from './combat.ts';
+import { CAUSE } from './data.ts';
 import { contactScale } from './difficulty.ts';
 import type { World } from './world.ts';
 
@@ -29,7 +30,7 @@ export function updateShots(w: World, dt: number): void {
     let gone = s.life[i]! <= 0;
     if (dx * dx + dz * dz < touch * touch) {
       // A droplet that lands during the hit protection window is spent, not saved for later.
-      hurtPlayer(w, dmg);
+      hurtPlayer(w, dmg, CAUSE.Droplet);
       gone = true;
     }
     if (!gone) continue;

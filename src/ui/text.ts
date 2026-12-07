@@ -1,4 +1,4 @@
-import { DECISION_DEF, type Card, type DecisionId, type DutyId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
+import { BLAST_WARNING, CAUSE, CAUSE_COUNT, COUNTER, DECISION_DEF, type Card, type DecisionId, type DutyId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -108,6 +108,42 @@ export const WEAPON_NAMES: Record<WeaponId, string> = {
   macrophage: WEAPONS.macrophage.title, complement: WEAPONS.complement.title, inflammation: WEAPONS.inflammation.title,
   nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title, cytokine: WEAPONS.cytokine.title, cortisol: WEAPONS.cortisol.title,
 };
+
+const CAUSE_NAMES = ['剩藥推銷員', '傳單手', '機會菌', '感冒病毒', '後遺症', '阿剩', '飛沫帶原者', '飛沫', '阿剩的清潔炸彈'];
+
+/** Fixed advice for causes where the counter table says nothing useful; the rest is built from `COUNTER`. */
+const CAUSE_TIPS: Record<number, string> = {
+  3: '感冒病毒免疫一般傷害，要先用補體或抗體標記，標記期間才會受傷。',
+  4: '後遺症是透支引來的。少選代價高的生活抉擇，或到休息點站滿幾秒把透支還掉。',
+  5: '阿剩的身體撞上去很痛，與他保持距離，專心躲預警圈。',
+  6: '飛沫帶原者會保持距離，優先清掉它，或讓補體與抗體鎖定它。',
+  [CAUSE.Droplet]: '飛沫速度很慢，朝橫向走位就能躲開，不要直線後退。',
+  [CAUSE.Bomb]: `預警圈亮起 ${BLAST_WARNING} 秒後爆炸，只有圈內會受傷，看到圈就走出去。`,
+};
+
+export interface Investigation {
+  last: string;
+  main: string;
+  tip: string;
+}
+
+/** The fall report's findings: what landed the last hit, what cost the most hit points, and what to try next. */
+export function investigate(w: World): Investigation {
+  let top = -1, total = 0;
+  for (let c = 0; c < CAUSE_COUNT; c++) {
+    total += w.hurtBy[c]!;
+    if (top < 0 || w.hurtBy[c]! > w.hurtBy[top]!) top = c;
+  }
+  if (total <= 0 || top < 0) return { last: '', main: '沒有留下明確的受傷紀錄。', tip: '' };
+  const share = Math.round((w.hurtBy[top]! / total) * 100);
+  const counters = Object.entries(COUNTER[top] ?? {}).filter(([, k]) => (k ?? 1) > 1).map(([id]) => WEAPON_NAMES[id as WeaponId]);
+  const tip = CAUSE_TIPS[top] ?? (counters.length > 0 ? `${CAUSE_NAMES[top]}怕 ${counters.join('、')}，多帶一件。` : '');
+  return {
+    last: w.lastCause >= 0 ? `最後一擊：${CAUSE_NAMES[w.lastCause]}` : '',
+    main: `受傷最多：${CAUSE_NAMES[top]}（${share}%）${w.debt > 0 ? `　倒下時透支 ${w.debt}` : ''}`,
+    tip,
+  };
+}
 
 export function describeCard(card: Card, w: World): CardView {
   switch (card.kind) {

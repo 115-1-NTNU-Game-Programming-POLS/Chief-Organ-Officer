@@ -22,6 +22,10 @@ export const ENEMY_DEFS: readonly EnemyDef[] = [
   { key: 'sneezer', hp: 14, speed: 2.4, radius: 0.4, contact: 3, xp: 3, immune: false, reforms: false },
 ];
 
+/** What can hurt the captain: an enemy type touching them (0 to 6), a droplet, or a boss bomb. */
+export const CAUSE = { Droplet: 7, Bomb: 8 } as const;
+export const CAUSE_COUNT = 9;
+
 export const BASE_WEAPON_IDS = ['macrophage', 'complement', 'inflammation', 'nets', 'antibody'] as const;
 export const STRONG_WEAPON_IDS = ['cytokine', 'cortisol'] as const;
 export const WEAPON_IDS = [...BASE_WEAPON_IDS, ...STRONG_WEAPON_IDS] as const;

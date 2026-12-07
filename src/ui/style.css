@@ -119,6 +119,7 @@ button.primary:hover, button.primary:focus-visible { filter: brightness(1.12); o
 .report dl { display: flex; gap: 30px; justify-content: center; margin: 18px 0 10px; }
 .report dt { font-size: 12px; letter-spacing: 0.2em; color: var(--dim); }
 .report dd { margin: 4px 0 0; font-size: 28px; font-weight: 600; }
+.cause { margin: 6px 0 2px; font-size: 15px; color: var(--ink); }
 .weaponsLine { color: var(--dim); font-size: 14px; margin: 0 0 8px; }
 .newbest { color: var(--gold); letter-spacing: 0.2em; margin: 0; }
 

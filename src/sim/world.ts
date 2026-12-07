@@ -2,7 +2,7 @@ import {
   BACKLASH_EVERY, BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_REFORMS, MAX_SHOTS, MAX_ZONES, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
   REST_FIRST_AT,
 } from './config.ts';
-import { PERK_IDS, WEAPON_IDS, type Card, type DutyId, type PerkId, type Stats, type WeaponId } from './data.ts';
+import { CAUSE_COUNT, PERK_IDS, WEAPON_IDS, type Card, type DutyId, type PerkId, type Stats, type WeaponId } from './data.ts';
 import { emptyMeta, type MetaLevels } from './meta.ts';
 import { createRng, type Rng } from './rng.ts';
 import { createGrid, type Grid } from './spatial.ts';
@@ -208,6 +208,9 @@ export interface World {
   upgrades: number;
   lifeChoices: number;
   debt: number;
+  /** Hit points lost per cause, indexed as in `CAUSE_COUNT`, and the cause of the latest hit (-1 before any). */
+  hurtBy: Float32Array;
+  lastCause: number;
   meta: MetaLevels;
   rerolls: number;
   timers: Timers;
@@ -294,6 +297,8 @@ export function createWorld(seed: number): World {
     upgrades: 0,
     lifeChoices: 0,
     debt: 0,
+    hurtBy: new Float32Array(CAUSE_COUNT),
+    lastCause: -1,
     meta: emptyMeta(),
     rerolls: 0,
     timers: {
