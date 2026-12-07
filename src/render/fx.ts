@@ -1,0 +1,199 @@
+import * as THREE from 'three';
+import type { SimEvent } from '../sim/index.ts';
+
+const MAX_PARTICLES = 2400;
+const MAX_TRANSIENT = 48;
+const LIGHT_SLOTS = 6;
+
+export type Rgb = readonly [number, number, number];
+
+export const ENEMY_COLORS: readonly Rgb[] = [
+  [1.0, 0.28, 0.52],
+  [1.0, 0.72, 0.2],
+  [0.68, 0.36, 1.0],
+  [1.0, 0.18, 0.2],
+  [1.0, 0.8, 0.25],
+];
+
+interface Transient {
+  kind: number; // matches the ground shader: 0 ring, 1 swing, 2 beam
+  x: number;
+  z: number;
+  radius: number;
+  dir: number;
+  half: number;
+  t: number;
+  dur: number;
+  follow: boolean;
+  color: Rgb;
+}
+
+export class Fx {
+  readonly lights: THREE.PointLight[] = [];
+  private readonly lightLife = new Float32Array(LIGHT_SLOTS);
+  private readonly lightPeak = new Float32Array(LIGHT_SLOTS);
+  private readonly lightMax = new Float32Array(LIGHT_SLOTS);
+
+  n = 0;
+  readonly px = new Float32Array(MAX_PARTICLES);
+  readonly py = new Float32Array(MAX_PARTICLES);
+  readonly pz = new Float32Array(MAX_PARTICLES);
+  private readonly vx = new Float32Array(MAX_PARTICLES);
+  private readonly vy = new Float32Array(MAX_PARTICLES);
+  private readonly vz = new Float32Array(MAX_PARTICLES);
+  readonly life = new Float32Array(MAX_PARTICLES);
+  private readonly maxLife = new Float32Array(MAX_PARTICLES);
+  readonly size = new Float32Array(MAX_PARTICLES);
+  readonly cr = new Float32Array(MAX_PARTICLES);
+  readonly cg = new Float32Array(MAX_PARTICLES);
+  readonly cb = new Float32Array(MAX_PARTICLES);
+  private readonly drag = new Float32Array(MAX_PARTICLES);
+  private readonly grav = new Float32Array(MAX_PARTICLES);
+
+  readonly transients: Transient[] = [];
+  shake = 0;
+  reduceFlash = false;
+  playerX = 0;
+  playerZ = 0;
+
+  constructor(scene: THREE.Scene) {
+    for (let i = 0; i < LIGHT_SLOTS; i++) {
+      const l = new THREE.PointLight(0xffffff, 0, 9, 1.6);
+      l.position.set(0, 1.2, 0);
+      scene.add(l);
+      this.lights.push(l);
+    }
+  }
+
+  private flashLight(x: number, z: number, color: Rgb, peak: number, dur: number): void {
+    const k = this.reduceFlash ? 0.35 : 1;
+    let slot = -1, lowest = Infinity;
+    for (let i = 0; i < LIGHT_SLOTS; i++) {
+      if (this.lightLife[i]! <= 0) { slot = i; break; }
+      if (this.lightLife[i]! < lowest) { lowest = this.lightLife[i]!; slot = i; }
+    }
+    const l = this.lights[slot]!;
+    l.position.set(x, 1.1, z);
+    l.color.setRGB(color[0], color[1], color[2]);
+    this.lightPeak[slot] = peak * k;
+    this.lightLife[slot] = dur;
+    this.lightMax[slot] = dur;
+  }
+
+  emit(x: number, y: number, z: number, count: number, speed: number, life: number, size: number, c: Rgb, up = 0.6, grav = 0): void {
+    for (let k = 0; k < count && this.n < MAX_PARTICLES; k++) {
+      const i = this.n++;
+      const a = Math.random() * Math.PI * 2;
+      const s = speed * (0.35 + Math.random() * 0.65);
+      this.px[i] = x; this.py[i] = y; this.pz[i] = z;
+      this.vx[i] = Math.cos(a) * s; this.vz[i] = Math.sin(a) * s;
+      this.vy[i] = (Math.random() * up) * speed * 0.6;
+      const l = life * (0.6 + Math.random() * 0.4);
+      this.life[i] = l; this.maxLife[i] = l;
+      this.size[i] = size * (0.6 + Math.random() * 0.7);
+      this.cr[i] = c[0]; this.cg[i] = c[1]; this.cb[i] = c[2];
+      this.drag[i] = 2.2; this.grav[i] = grav;
+    }
+  }
+
+  private addTransient(t: Transient): void {
+    if (this.transients.length < MAX_TRANSIENT) this.transients.push(t);
+  }
+
+  handle(events: readonly SimEvent[]): void {
+    const rf = this.reduceFlash ? 0.4 : 1;
+    for (const e of events) {
+      switch (e.t) {
+        case 'hit':
+          if (e.immune) this.emit(e.x, 0.6, e.z, 2, 3, 0.25, 0.22, [0.6, 0.7, 0.8]);
+          else this.emit(e.x, 0.6, e.z, 2, 4, 0.28, 0.2, e.marked ? [1.0, 0.85, 0.45] : [1.0, 0.95, 0.85]);
+          break;
+        case 'kill': {
+          const c = ENEMY_COLORS[e.type] ?? ENEMY_COLORS[0]!;
+          this.emit(e.x, 0.5, e.z, 7, 5.5, 0.55, 0.3, c, 1.2, 4);
+          if (Math.random() < 0.12) this.flashLight(e.x, e.z, c, 6, 0.18);
+          break;
+        }
+        case 'pickup':
+          this.emit(e.x, 0.4, e.z, 2, 2.2, 0.3, 0.16, [0.3, 1.0, 0.95], 1.2);
+          break;
+        case 'hurt':
+          this.emit(e.x, 0.7, e.z, 14, 6, 0.5, 0.3, [1.0, 0.2, 0.25], 1.0, 3);
+          this.flashLight(e.x, e.z, [1.0, 0.15, 0.2], 14, 0.25);
+          this.shake = Math.max(this.shake, 0.35 * rf);
+          break;
+        case 'swing':
+          this.addTransient({ kind: 1, x: e.x, z: e.z, radius: e.range + 0.3, dir: e.dir, half: e.half, t: 0, dur: 0.2, follow: true, color: [0.5, 0.95, 1.0] });
+          break;
+        case 'beam':
+          this.addTransient({ kind: 2, x: e.x, z: e.z, radius: e.range, dir: e.dir, half: e.half, t: 0, dur: 0.25, follow: true, color: [1.0, 0.95, 0.7] });
+          this.flashLight(e.x + Math.cos(e.dir) * 3, e.z + Math.sin(e.dir) * 3, [1.0, 0.95, 0.7], 5, 0.2);
+          break;
+        case 'ring':
+          this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: 0.5, follow: true, color: [1.0, 0.55, 0.2] });
+          this.flashLight(e.x, e.z, [1.0, 0.55, 0.2], 8, 0.3);
+          this.shake = Math.max(this.shake, 0.12 * rf);
+          break;
+        case 'netThrow': {
+          const steps = 6;
+          for (let s = 1; s <= steps; s++) {
+            const f = s / steps;
+            this.emit(e.x + (e.tx - e.x) * f, 0.9 - 0.5 * f, e.z + (e.tz - e.z) * f, 1, 0.5, 0.25, 0.2, [0.4, 0.8, 1.0], 0.3);
+          }
+          break;
+        }
+        case 'shot':
+          this.emit(e.x, 0.8, e.z, 3, 3, 0.2, 0.18, [0.5, 1.0, 0.8]);
+          break;
+        case 'levelup':
+          this.emit(this.playerX, 0.8, this.playerZ, 40, 9, 0.9, 0.4, [0.5, 1.0, 0.9], 1.4, -1);
+          this.flashLight(this.playerX, this.playerZ, [0.4, 1.0, 0.9], 18, 0.5);
+          break;
+        case 'reform':
+          this.emit(e.x, 0.5, e.z, 8, 3, 0.5, 0.25, [0.68, 0.36, 1.0], 1.0);
+          break;
+      }
+    }
+  }
+
+  update(dt: number): void {
+    for (let i = this.n - 1; i >= 0; i--) {
+      this.life[i] = this.life[i]! - dt;
+      if (this.life[i]! <= 0) {
+        const last = --this.n;
+        if (i !== last) this.copy(i, last);
+        continue;
+      }
+      const damp = Math.max(0, 1 - this.drag[i]! * dt);
+      this.vx[i] = this.vx[i]! * damp; this.vz[i] = this.vz[i]! * damp;
+      this.vy[i] = (this.vy[i]! - this.grav[i]! * dt) * damp;
+      this.px[i] = this.px[i]! + this.vx[i]! * dt;
+      this.py[i] = Math.max(0.05, this.py[i]! + this.vy[i]! * dt);
+      this.pz[i] = this.pz[i]! + this.vz[i]! * dt;
+    }
+    for (let i = this.transients.length - 1; i >= 0; i--) {
+      const t = this.transients[i]!;
+      t.t += dt;
+      if (t.follow) { t.x = this.playerX; t.z = this.playerZ; }
+      if (t.t >= t.dur) this.transients.splice(i, 1);
+    }
+    for (let i = 0; i < LIGHT_SLOTS; i++) {
+      if (this.lightLife[i]! > 0) this.lightLife[i] = this.lightLife[i]! - dt;
+      const f = Math.max(0, this.lightLife[i]! / (this.lightMax[i]! || 1));
+      this.lights[i]!.intensity = this.lightPeak[i]! * f * f;
+    }
+    this.shake = Math.max(0, this.shake - dt * 1.6);
+  }
+
+  private copy(to: number, from: number): void {
+    this.px[to] = this.px[from]!; this.py[to] = this.py[from]!; this.pz[to] = this.pz[from]!;
+    this.vx[to] = this.vx[from]!; this.vy[to] = this.vy[from]!; this.vz[to] = this.vz[from]!;
+    this.life[to] = this.life[from]!; this.maxLife[to] = this.maxLife[from]!; this.size[to] = this.size[from]!;
+    this.cr[to] = this.cr[from]!; this.cg[to] = this.cg[from]!; this.cb[to] = this.cb[from]!;
+    this.drag[to] = this.drag[from]!; this.grav[to] = this.grav[from]!;
+  }
+
+  fade(i: number): number {
+    return this.life[i]! / this.maxLife[i]!;
+  }
+}

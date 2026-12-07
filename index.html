@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chief Organ Officer</title>
+  <meta name="description" content="一款以人體器官為背景的自動戰鬥生存遊戲：你只負責移動，撐得越久越好。" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%2305222a' stroke='%2333ffe0' stroke-width='3'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud" hidden>
+    <div id="xpbar"><i></i></div>
+    <div id="hp"><div class="label"><span>生命</span><b id="hpText">100</b></div><div class="bar"><i id="hpFill"></i></div></div>
+    <div id="clock"><span class="cap">營業時間</span><b id="time">00:00</b><em id="overtime" hidden>加班中</em></div>
+    <div id="stats"><span>Lv <b id="level">1</b></span><span>擊退 <b id="kills">0</b></span></div>
+    <div id="weapons"></div>
+    <div id="debug" hidden></div>
+  </div>
+
+  <div id="vignette"></div>
+
+  <section id="cards" class="overlay" hidden>
+    <h2>升級</h2>
+    <p class="hint">選擇一項。按 1、2、3 也可以。</p>
+    <div class="row"></div>
+  </section>
+
+  <section id="title" class="overlay">
+    <div class="titlebox">
+      <p class="kicker">人體股份有限公司 外傳</p>
+      <h1>Chief Organ Officer</h1>
+      <p class="sub">你是免疫保全隊長。你只負責移動，所有武器都會自動出擊。<br />撐得越久越好。</p>
+      <div class="actions"><button id="start" class="primary">開始值班</button></div>
+      <p class="keys">移動：W A S D 或方向鍵　暫停：Esc　</p>
+      <label class="opt"><input type="checkbox" id="reduce" /> 減少閃光與震動</label>
+      <p id="best" class="best"></p>
+    </div>
+  </section>
+
+  <section id="pause" class="overlay" hidden>
+    <div class="titlebox">
+      <h2>暫停中</h2>
+      <div class="actions"><button id="resume" class="primary">繼續</button></div>
+    </div>
+  </section>
+
+  <section id="over" class="overlay" hidden>
+    <div class="titlebox report">
+      <p class="kicker">倒閉調查報告</p>
+      <h2>撐過了 <span id="oTime">00:00</span> 營業時間</h2>
+      <dl>
+        <div><dt>擊退</dt><dd id="oKills">0</dd></div>
+        <div><dt>職等</dt><dd id="oLevel">1</dd></div>
+        <div><dt>最佳紀錄</dt><dd id="oBest">00:00</dd></div>
+      </dl>
+      <p id="oWeapons" class="weaponsLine"></p>
+      <p id="oNew" class="newbest" hidden>刷新個人最佳紀錄</p>
+      <div class="actions"><button id="again" class="primary">再值一班</button></div>
+    </div>
+  </section>
+
+  <noscript><p style="color:#9fe">需要啟用 JavaScript 才能遊玩。</p></noscript>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

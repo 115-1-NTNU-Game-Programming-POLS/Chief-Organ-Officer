@@ -1,0 +1,194 @@
+import './ui/style.css';
+import { GameRenderer } from './render/renderer.ts';
+import { chooseCard, createWorld, DT, stepWorld, type World } from './sim/index.ts';
+import { Hud } from './ui/hud.ts';
+import { formatTime, WEAPON_NAMES } from './ui/text.ts';
+
+type Phase = 'title' | 'playing' | 'paused' | 'over';
+
+const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+const params = new URLSearchParams(location.search);
+const debug = params.has('debug');
+
+const canvas = $<HTMLCanvasElement>('game');
+const renderer = new GameRenderer(canvas);
+const hud = new Hud();
+
+const store = {
+  get(key: string): string | null {
+    try { return localStorage.getItem(key); } catch { return null; }
+  },
+  set(key: string, value: string): void {
+    try { localStorage.setItem(key, value); } catch { /* storage may be blocked */ }
+  },
+};
+
+let best = Number(store.get('coo.best') ?? 0) || 0;
+const reduceBox = $<HTMLInputElement>('reduce');
+reduceBox.checked = store.get('coo.reduce') === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+renderer.setReduceFlash(reduceBox.checked);
+reduceBox.addEventListener('change', () => {
+  store.set('coo.reduce', reduceBox.checked ? '1' : '0');
+  renderer.setReduceFlash(reduceBox.checked);
+});
+
+function newSeed(): number {
+  const fixed = params.get('seed');
+  if (fixed !== null && Number.isFinite(Number(fixed))) return Number(fixed) >>> 0;
+  return (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
+}
+
+let world: World = createWorld(newSeed());
+let phase: Phase = 'title';
+let deadAt = 0;
+let acc = 0;
+let alpha = 1;
+
+const show = (id: string, visible: boolean): void => { $(id).hidden = !visible; };
+
+function refreshBest(): void {
+  $('best').textContent = best > 0 ? `最佳紀錄：${formatTime(best)}` : '';
+}
+refreshBest();
+
+function begin(): void {
+  world = createWorld(newSeed());
+  acc = 0;
+  alpha = 1;
+  phase = 'playing';
+  show('title', false);
+  show('over', false);
+  show('pause', false);
+  hud.hideCards();
+  hud.show(true);
+  if (debug) exposeDebug();
+}
+
+function pause(): void {
+  if (phase !== 'playing' || hud.cardsOpen) return;
+  phase = 'paused';
+  show('pause', true);
+}
+
+function resume(): void {
+  if (phase !== 'paused') return;
+  phase = 'playing';
+  show('pause', false);
+}
+
+function finish(): void {
+  phase = 'over';
+  const isNew = world.time > best;
+  if (isNew) {
+    best = world.time;
+    store.set('coo.best', String(best));
+  }
+  $('oTime').textContent = formatTime(world.time);
+  $('oKills').textContent = String(world.kills);
+  $('oLevel').textContent = String(world.level);
+  $('oBest').textContent = formatTime(best);
+  $('oWeapons').textContent = world.weapons.map((x) => `${WEAPON_NAMES[x.id]} Lv${x.level}`).join('　');
+  $('oNew').hidden = !isNew;
+  refreshBest();
+  hud.show(false);
+  show('over', true);
+  $('again').focus();
+}
+
+function pickCard(index: number): void {
+  if (!chooseCard(world, index)) return;
+  hud.hideCards();
+}
+
+$('start').addEventListener('click', begin);
+$('again').addEventListener('click', begin);
+$('resume').addEventListener('click', resume);
+
+const keys = new Set<string>();
+const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
+addEventListener('keydown', (ev) => {
+  const k = ev.key.toLowerCase();
+  if (MOVE_KEYS.has(k)) {
+    keys.add(k);
+    if (phase === 'playing') ev.preventDefault();
+  } else if (k === 'escape') {
+    if (phase === 'playing') pause();
+    else if (phase === 'paused') resume();
+  } else if (phase === 'playing' && hud.cardsOpen && (k === '1' || k === '2' || k === '3')) {
+    pickCard(Number(k) - 1);
+  } else if ((k === 'enter' || k === ' ') && phase === 'title' && document.activeElement === document.body) {
+    begin();
+  }
+});
+addEventListener('keyup', (ev) => keys.delete(ev.key.toLowerCase()));
+addEventListener('blur', () => { keys.clear(); pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('resize', () => renderer.resize());
+
+function readInput(): { x: number; z: number } {
+  let x = 0, z = 0;
+  if (keys.has('a') || keys.has('arrowleft')) x -= 1;
+  if (keys.has('d') || keys.has('arrowright')) x += 1;
+  if (keys.has('w') || keys.has('arrowup')) z -= 1;
+  if (keys.has('s') || keys.has('arrowdown')) z += 1;
+  return { x, z };
+}
+
+function exposeDebug(): void {
+  (window as unknown as { __coo: unknown }).__coo = { world, renderer, hud, pick: pickCard, setPhase: (p: Phase) => { phase = p; } };
+}
+if (debug) exposeDebug();
+
+let last = performance.now();
+let fpsAvg = 16.7;
+let slowFor = 0;
+let fastFor = 0;
+let hudClock = 0;
+
+function frame(now: number): void {
+  const realDt = Math.min(0.1, Math.max(0.0005, (now - last) / 1000));
+  last = now;
+  fpsAvg += (realDt * 1000 - fpsAvg) * 0.05;
+
+  if (phase === 'playing') {
+    if (world.status === 'running') {
+      acc += realDt;
+      let steps = 0;
+      while (acc >= DT && steps < 5 && world.status === 'running') {
+        stepWorld(world, readInput());
+        steps++;
+        acc -= DT;
+        if (world.events.length > 0) {
+          for (const e of world.events) if (e.t === 'hurt' && !reduceBox.checked) hud.flashHurt();
+          renderer.handleEvents(world.events);
+          world.events.length = 0;
+        }
+      }
+      if (steps === 5) acc = 0;
+    }
+    alpha = world.status === 'running' ? acc / DT : 1;
+    if (world.status === 'choosing' && !hud.cardsOpen) hud.showCards(world, pickCard);
+    if (world.status === 'dead') {
+      if (deadAt === 0) deadAt = now;
+      if (now - deadAt > 1400) { deadAt = 0; finish(); }
+    }
+    hudClock -= realDt;
+    if (hudClock <= 0) { hudClock = 0.05; hud.update(world); }
+  } else if (phase === 'title') {
+    alpha = 1;
+  }
+
+  renderer.render(world, alpha, realDt, now / 1000);
+
+  if (phase === 'playing') {
+    if (fpsAvg > 23) { slowFor += realDt; fastFor = 0; } else if (fpsAvg < 14.5) { fastFor += realDt; slowFor = 0; } else { slowFor = 0; fastFor = 0; }
+    if (slowFor > 2.5 && renderer.getScale() > 0.55) { renderer.setScale(Math.max(0.55, renderer.getScale() - 0.15)); slowFor = 0; fpsAvg = 16.7; }
+    else if (fastFor > 8 && renderer.getScale() < 1) { renderer.setScale(Math.min(1, renderer.getScale() + 0.15)); fastFor = 0; }
+  }
+  if (debug) {
+    const i = renderer.info;
+    hud.setDebug(`${(1000 / fpsAvg).toFixed(0)} fps  ${fpsAvg.toFixed(1)} ms\nenemies ${world.enemies.n}  gems ${world.gems.n}\ncalls ${i.calls}  scale ${renderer.getScale().toFixed(2)}\ntick ${world.tick}  ${phase}/${world.status}`);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

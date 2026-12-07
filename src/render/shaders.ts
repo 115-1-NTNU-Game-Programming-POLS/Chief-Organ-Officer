@@ -1,0 +1,270 @@
+import * as THREE from 'three';
+
+const COMMON = /* glsl */ `
+#define PI 3.14159265
+float sdNgon(vec2 p, float r, float n) {
+  float a = atan(p.x, p.y) + PI;
+  float s = 2.0 * PI / n;
+  return cos(floor(0.5 + a / s) * s - a) * length(p) - r;
+}
+float sdCapsule(vec2 p, vec2 a, vec2 b, float r) {
+  vec2 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
+mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+`;
+
+/** Camera-facing SDF enemies. iPos = (x, z, size, type); iState = (flash, mark, slow, phase). */
+export function createEnemyMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: /* glsl */ `
+      attribute vec4 iPos;
+      attribute vec4 iState;
+      varying vec2 vLocal;
+      varying vec4 vState;
+      varying float vType;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(iPos.x, iPos.z * 0.35, iPos.y, 1.0);
+        mv.xy += position.xy * iPos.z;
+        vLocal = position.xy * 2.0;
+        vState = iState;
+        vType = iPos.w;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      varying vec2 vLocal;
+      varying vec4 vState;
+      varying float vType;
+      ${COMMON}
+      void main() {
+        vec2 p = vLocal;
+        float flash = vState.x, mark = vState.y, slow = vState.z, ph = vState.w;
+        float t = uTime + ph * 6.28;
+        vec3 col; float d; float armored = 0.0;
+        if (vType < 0.5) {            // salesman: defeatable polygon
+          col = vec3(1.0, 0.28, 0.52);
+          p = rot(t * 0.6) * p;
+          d = sdNgon(p, 0.46, 5.0);
+        } else if (vType < 1.5) {     // flyer: small flickering diamond
+          col = vec3(1.0, 0.72, 0.2);
+          p = rot(0.785 + sin(t * 9.0) * 0.12) * p;
+          d = sdNgon(p, 0.4, 4.0);
+          d = min(d, sdCapsule(p, vec2(-0.55, 0.0), vec2(0.55, 0.0), 0.05 + 0.04 * sin(t * 18.0)));
+        } else if (vType < 2.5) {     // opportunist: reforming capsule
+          col = vec3(0.68, 0.36, 1.0);
+          p = rot(t * 0.8) * p;
+          float wob = 0.06 * sin(t * 3.0);
+          d = sdCapsule(p, vec2(-0.2, 0.0), vec2(0.2 + wob, 0.0), 0.26);
+        } else if (vType < 3.5) {     // virus: immune spiked circle
+          float a = atan(p.y, p.x) + t * 0.5;
+          float spikes = pow(abs(cos(a * 4.0)), 3.0);
+          d = length(p) - (0.34 + 0.2 * spikes);
+          armored = 1.0 - smoothstep(0.0, 0.5, mark);
+          col = mix(vec3(1.0, 0.18, 0.2), vec3(0.55, 0.62, 0.7), armored);
+        } else {                      // collector: gold pentagon with ring
+          col = vec3(1.0, 0.8, 0.25);
+          p = rot(-t * 0.35) * p;
+          d = min(sdNgon(p, 0.5, 6.0), abs(length(p) - 0.78) - 0.025);
+        }
+        float edge = smoothstep(0.07, 0.0, abs(d));
+        float fill = smoothstep(0.02, -0.4, d);
+        float halo = exp(-max(d, 0.0) * 7.0);
+        float inten = edge * 1.15 + fill * 0.42 + halo * 0.24;
+        vec3 rgb = col * inten;
+        rgb = mix(rgb, vec3(1.0) * (edge + fill * 0.5), clamp(flash * 6.0, 0.0, 1.0));
+        rgb = mix(rgb, rgb * vec3(0.45, 0.75, 1.3), step(0.001, slow) * 0.7);
+        float r = length(vLocal);
+        float markRing = step(0.001, mark) * smoothstep(0.05, 0.0, abs(r - 0.9 + 0.04 * sin(uTime * 8.0)));
+        rgb += vec3(1.0, 0.9, 0.55) * markRing * 0.9;
+        float cut = 1.0 - smoothstep(0.82, 1.0, r);
+        gl_FragColor = vec4(rgb * cut, 1.0);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthTest: false,
+    depthWrite: false,
+  });
+}
+
+/** Camera-facing glow sprites. iPos = (x, y, z, size); iColor = (r, g, b, kind). */
+export function createSpriteMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: /* glsl */ `
+      attribute vec4 iPos;
+      attribute vec4 iColor;
+      varying vec2 vLocal;
+      varying vec4 vColor;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(iPos.x, iPos.y, iPos.z, 1.0);
+        mv.xy += position.xy * iPos.w;
+        vLocal = position.xy * 2.0;
+        vColor = iColor;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vLocal;
+      varying vec4 vColor;
+      ${COMMON}
+      void main() {
+        float r = length(vLocal);
+        float kind = vColor.a;
+        float v;
+        if (kind < 0.5) {                       // soft dot (particles)
+          v = pow(max(1.0 - r, 0.0), 2.2);
+        } else if (kind < 1.5) {                // gem: crisp diamond with halo
+          vec2 q = rot(0.785) * vLocal;
+          float d = sdNgon(q, 0.34, 4.0);
+          v = smoothstep(0.04, -0.04, d) * 1.0 + exp(-max(d, 0.0) * 6.0) * 0.28;
+        } else {                                // projectile: hot core and halo
+          v = exp(-r * r * 9.0) * 1.0 + pow(max(1.0 - r, 0.0), 2.0) * 0.3;
+        }
+        float cut = 1.0 - smoothstep(0.85, 1.0, r);
+        gl_FragColor = vec4(vColor.rgb * v * cut, 1.0);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthTest: false,
+    depthWrite: false,
+  });
+}
+
+/** Flat effects on the floor. iPos = (x, z, radius, kind); iA = (dir, half, progress, intensity); iColor = (r, g, b, _). */
+export function createGroundFxMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: /* glsl */ `
+      attribute vec4 iPos;
+      attribute vec4 iA;
+      attribute vec4 iColor;
+      varying vec2 vLocal;
+      varying vec4 vPos;
+      varying vec4 vA;
+      varying vec3 vColor;
+      void main() {
+        vLocal = position.xy * 2.0;
+        vPos = iPos; vA = iA; vColor = iColor.rgb;
+        vec3 wp = vec3(iPos.x + vLocal.x * iPos.z, 0.06, iPos.y + vLocal.y * iPos.z);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(wp, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      varying vec2 vLocal;
+      varying vec4 vPos;
+      varying vec4 vA;
+      varying vec3 vColor;
+      ${COMMON}
+      void main() {
+        float r = length(vLocal);
+        float kind = vPos.w;
+        float prog = vA.z;
+        float v = 0.0;
+        if (kind < 0.5) {                       // expanding ring (siren)
+          float rr = prog;
+          v = smoothstep(0.07, 0.0, abs(r - rr)) * (1.0 - prog) + smoothstep(rr, 0.0, r) * 0.12 * (1.0 - prog);
+        } else if (kind < 1.5) {                // baton swing: crescent
+          float a = atan(vLocal.y, vLocal.x);
+          float da = abs(mod(a - vA.x + PI, 2.0 * PI) - PI);
+          float inside = smoothstep(vA.y, vA.y - 0.15, da);
+          float sweep = smoothstep(0.0, 0.5, prog);
+          float band = smoothstep(0.35, 0.95, r) * smoothstep(1.0, 0.9, r);
+          v = inside * band * (1.0 - prog) * (0.5 + 0.9 * smoothstep(0.85, 0.97, r)) * sweep;
+        } else if (kind < 2.5) {                // flashlight beam
+          float a = atan(vLocal.y, vLocal.x);
+          float da = abs(mod(a - vA.x + PI, 2.0 * PI) - PI);
+          float inside = smoothstep(vA.y, vA.y * 0.2, da);
+          v = inside * (1.0 - r) * (1.0 - prog) * 0.8 * step(r, 1.0);
+        } else {                                // net zone: hex lattice disc
+          vec2 g = vLocal * 3.2;
+          vec2 s = vec2(1.0, 1.732);
+          vec2 a = mod(g, s) - s * 0.5;
+          vec2 b = mod(g - s * 0.5, s) - s * 0.5;
+          vec2 gv = dot(a, a) < dot(b, b) ? a : b;
+          float cell = smoothstep(0.43, 0.5, max(abs(gv.x) * 0.866 + abs(gv.y) * 0.5, abs(gv.y)));
+          float armed = vA.w;
+          float fade = smoothstep(0.0, 0.25, 1.0 - prog) * smoothstep(0.0, 0.1, prog);
+          float rim = smoothstep(0.06, 0.0, abs(r - 0.96));
+          v = (cell * 0.5 + rim * 0.9 + (1.0 - r) * 0.08) * step(r, 1.0) * fade * (0.35 + 0.65 * armed);
+          v *= 0.8 + 0.2 * sin(uTime * 14.0 + r * 8.0);
+        }
+        gl_FragColor = vec4(vColor * v * vA.w, 1.0);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthTest: false,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+}
+
+/** Procedural floor glow: pulsing capillary veins and drifting spores, added on top of the lit PBR floor. */
+export function createVeinMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uCenter: { value: new THREE.Vector2() } },
+    vertexShader: /* glsl */ `
+      varying vec2 vWorld;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec2 uCenter;
+      varying vec2 vWorld;
+      vec2 hash2(vec2 p) {
+        p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+        return fract(sin(p) * 43758.5453);
+      }
+      // distance to nearest cell border of a Voronoi diagram
+      float veins(vec2 x, out float cellId) {
+        vec2 n = floor(x), f = fract(x);
+        vec2 mg, mr; float md = 8.0;
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+          vec2 g = vec2(float(i), float(j));
+          vec2 o = hash2(n + g);
+          vec2 r = g + o - f;
+          float d = dot(r, r);
+          if (d < md) { md = d; mr = r; mg = g; }
+        }
+        cellId = hash2(n + mg).x;
+        md = 8.0;
+        for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
+          vec2 g = mg + vec2(float(i), float(j));
+          vec2 o = hash2(n + g);
+          vec2 r = g + o - f;
+          if (dot(mr - r, mr - r) > 1e-5) md = min(md, dot(0.5 * (mr + r), normalize(r - mr)));
+        }
+        return md;
+      }
+      void main() {
+        float id;
+        vec2 wq = vWorld * 0.3;
+        wq += 0.55 * vec2(sin(wq.y * 1.7 + uTime * 0.15), cos(wq.x * 1.3 - uTime * 0.12));
+        float d = veins(wq, id);
+        float line = smoothstep(0.045, 0.0, d);
+        float pulse = 0.5 + 0.5 * sin(uTime * 1.3 - length(vWorld - uCenter) * 0.12 + id * 6.28);
+        vec3 teal = vec3(0.05, 0.85, 0.75);
+        vec3 pink = vec3(0.9, 0.2, 0.6);
+        vec3 c = mix(teal, pink, step(0.72, id));
+        float glow = line * (0.05 + 0.2 * pulse * pulse) + smoothstep(0.35, 0.0, d) * 0.012;
+        float fadeOut = smoothstep(120.0, 20.0, length(vWorld - uCenter));
+        gl_FragColor = vec4(c * glow * fadeOut, 1.0);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthTest: false,
+    depthWrite: false,
+  });
+}

@@ -1,0 +1,88 @@
+:root {
+  --bg: #02070b;
+  --ink: #d8fff6;
+  --dim: #7fb7b0;
+  --teal: #33ffe0;
+  --pink: #ff4d94;
+  --gold: #ffd05a;
+  --panel: rgba(4, 22, 28, 0.72);
+  --edge: rgba(51, 255, 224, 0.35);
+  font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; }
+canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+[hidden] { display: none !important; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
+#xpbar { position: absolute; top: 0; left: 0; right: 0; height: 5px; background: rgba(255, 255, 255, 0.07); }
+#xpbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #22d3c0, #7bffd9); box-shadow: 0 0 10px #33ffe0; }
+
+#hp { position: absolute; top: 18px; left: 18px; width: min(300px, 38vw); }
+#hp .label { display: flex; justify-content: space-between; font-size: 13px; color: var(--dim); letter-spacing: 0.1em; }
+#hp .label b { color: var(--ink); font-size: 15px; }
+#hp .bar { height: 12px; margin-top: 4px; border: 1px solid var(--edge); background: rgba(0, 0, 0, 0.45); border-radius: 7px; overflow: hidden; }
+#hp .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff3a6a, #ff8fb0); box-shadow: 0 0 12px #ff4d94; transition: width 0.12s; }
+
+#clock { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); text-align: center; }
+#clock .cap { display: block; font-size: 11px; letter-spacing: 0.3em; color: var(--dim); }
+#clock b { font-size: 30px; font-weight: 600; letter-spacing: 0.06em; text-shadow: 0 0 14px rgba(51, 255, 224, 0.55); }
+#clock em { display: block; font-style: normal; font-size: 12px; letter-spacing: 0.3em; color: var(--pink); animation: pulse 1.4s infinite; }
+@keyframes pulse { 50% { opacity: 0.45; } }
+
+#stats { position: absolute; top: 18px; right: 18px; display: flex; gap: 18px; font-size: 14px; color: var(--dim); }
+#stats b { color: var(--ink); font-size: 18px; }
+
+#weapons { position: absolute; left: 18px; bottom: 18px; display: flex; gap: 8px; flex-wrap: wrap; max-width: 70vw; }
+.chip { position: relative; width: 52px; height: 52px; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; color: var(--teal); }
+.chip small { position: absolute; right: 4px; bottom: 2px; font-size: 11px; color: var(--gold); text-shadow: 0 0 6px #000; }
+.chip.perk { color: var(--pink); width: 40px; height: 40px; }
+.chip.perk svg { width: 24px; height: 24px; }
+
+#debug { position: absolute; right: 12px; bottom: 10px; font: 11px/1.5 ui-monospace, Consolas, monospace; color: #9fe; text-align: right; white-space: pre; }
+
+#vignette { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.35s; background: radial-gradient(ellipse at center, transparent 55%, rgba(255, 30, 70, 0.55) 100%); }
+#vignette.hit { opacity: 1; transition: none; }
+
+.overlay { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: rgba(1, 8, 12, 0.78); backdrop-filter: blur(3px); text-align: center; }
+.overlay h2 { margin: 0; font-size: 26px; letter-spacing: 0.2em; font-weight: 600; }
+.hint { margin: 0 0 6px; color: var(--dim); font-size: 14px; }
+
+#cards .row { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; padding: 0 16px; }
+.card { width: 230px; padding: 20px 18px 18px; text-align: left; color: var(--ink); font: inherit; cursor: pointer; background: linear-gradient(180deg, rgba(7, 38, 46, 0.92), rgba(3, 17, 22, 0.92)); border: 1px solid var(--edge); border-radius: 16px; transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s; position: relative; }
+.card:hover, .card:focus-visible { transform: translateY(-6px); border-color: var(--teal); box-shadow: 0 0 26px rgba(51, 255, 224, 0.35); outline: none; }
+.card .icon { color: var(--teal); }
+.card.perk .icon { color: var(--pink); }
+.card.util .icon { color: var(--gold); }
+.card .tag { font-size: 11px; letter-spacing: 0.25em; color: var(--dim); margin-top: 8px; }
+.card h3 { margin: 4px 0 8px; font-size: 21px; font-weight: 600; }
+.card p { margin: 0; font-size: 14px; line-height: 1.6; color: #b9e5de; min-height: 68px; }
+.card .lv { margin-top: 10px; font-size: 13px; color: var(--gold); min-height: 18px; }
+.card kbd { position: absolute; top: 12px; right: 14px; font: 12px ui-monospace, Consolas, monospace; color: var(--dim); border: 1px solid var(--edge); border-radius: 5px; padding: 1px 6px; }
+
+.titlebox { max-width: min(560px, 90vw); }
+.titlebox h1 { margin: 6px 0 14px; font-size: clamp(34px, 7vw, 58px); letter-spacing: 0.06em; font-weight: 700; text-shadow: 0 0 26px rgba(51, 255, 224, 0.6), 0 0 60px rgba(255, 77, 148, 0.35); }
+.kicker { margin: 0; font-size: 13px; letter-spacing: 0.4em; color: var(--pink); }
+.sub { margin: 0 0 22px; line-height: 1.9; color: #b9e5de; }
+.actions { margin: 10px 0 18px; }
+button.primary { font: inherit; font-size: 18px; letter-spacing: 0.2em; padding: 12px 38px; color: #02161a; background: linear-gradient(180deg, #7bffe6, #1ed6bd); border: 0; border-radius: 12px; cursor: pointer; box-shadow: 0 0 30px rgba(51, 255, 224, 0.5); }
+button.primary:hover, button.primary:focus-visible { filter: brightness(1.12); outline: 2px solid #fff; outline-offset: 3px; }
+.keys { color: var(--dim); font-size: 13px; margin: 0 0 8px; }
+.opt { color: var(--dim); font-size: 13px; cursor: pointer; }
+.best { color: var(--gold); font-size: 14px; min-height: 20px; }
+
+.report dl { display: flex; gap: 30px; justify-content: center; margin: 18px 0 10px; }
+.report dt { font-size: 12px; letter-spacing: 0.2em; color: var(--dim); }
+.report dd { margin: 4px 0 0; font-size: 28px; font-weight: 600; }
+.weaponsLine { color: var(--dim); font-size: 14px; margin: 0 0 8px; }
+.newbest { color: var(--gold); letter-spacing: 0.2em; margin: 0; }
+
+@media (max-width: 760px) {
+  .card { width: min(92vw, 360px); }
+  #clock b { font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #clock em { animation: none; }
+  .card { transition: none; }
+}

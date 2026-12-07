@@ -1,0 +1,329 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { WORLD_HALF, type SimEvent, type World } from '../sim/index.ts';
+import { DualBloomPass } from './dualbloom.ts';
+import { Fx } from './fx.ts';
+import { createInstancedLayer, type InstancedLayer } from './instanced.ts';
+import {
+  createEnemyMaterial, createGroundFxMaterial, createSpriteMaterial, createVeinMaterial,
+} from './shaders.ts';
+
+const VIEW_HEIGHT = 19;
+const PITCH = (55 * Math.PI) / 180;
+const CAM_DIST = 60;
+const SPRITE_CAP = 3600;
+const GROUNDFX_CAP = 96;
+const ENEMY_SIZE = [2.0, 1.7, 1.9, 2.5, 3.0] as const;
+
+function noiseNormalMap(size: number): THREE.DataTexture {
+  const hash = (x: number, y: number, seed: number): number => {
+    let h = (x * 374761393 + y * 668265263 + seed * 2147483647) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const height = new Float32Array(size * size);
+  for (let oct = 0; oct < 4; oct++) {
+    const period = 8 << oct;
+    const amp = 1 / (1 << oct);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const fx = (x / size) * period, fy = (y / size) * period;
+        const x0 = Math.floor(fx), y0 = Math.floor(fy);
+        const tx = fx - x0, ty = fy - y0;
+        const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+        const a = hash(x0 % period, y0 % period, oct), b = hash((x0 + 1) % period, y0 % period, oct);
+        const c = hash(x0 % period, (y0 + 1) % period, oct), d = hash((x0 + 1) % period, (y0 + 1) % period, oct);
+        height[y * size + x] = height[y * size + x]! + amp * (a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy);
+      }
+    }
+  }
+  const data = new Uint8Array(size * size * 4);
+  const at = (x: number, y: number): number => height[((y + size) % size) * size + ((x + size) % size)]!;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (at(x + 1, y) - at(x - 1, y)) * 5;
+      const dy = (at(x, y + 1) - at(x, y - 1)) * 5;
+      const inv = 1 / Math.hypot(dx, dy, 1);
+      const o = (y * size + x) * 4;
+      data[o] = Math.round((-dx * inv * 0.5 + 0.5) * 255);
+      data[o + 1] = Math.round((-dy * inv * 0.5 + 0.5) * 255);
+      data[o + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+      data[o + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export class GameRenderer {
+  readonly fx: Fx;
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly composer: EffectComposer;
+  private readonly bloom: DualBloomPass;
+  private readonly scene = new THREE.Scene();
+  private readonly camera: THREE.OrthographicCamera;
+  private readonly enemyLayer: InstancedLayer;
+  private readonly spriteLayer: InstancedLayer;
+  private readonly groundFxLayer: InstancedLayer;
+  private readonly enemyMat = createEnemyMaterial();
+  private readonly spriteMat = createSpriteMaterial();
+  private readonly groundFxMat = createGroundFxMaterial();
+  private readonly veinMat = createVeinMaterial();
+  private readonly player = new THREE.Group();
+  private readonly playerLight: THREE.PointLight;
+  private readonly visor: THREE.MeshStandardMaterial;
+  private readonly cam = new THREE.Vector3();
+  private bloomBase = 0.55;
+  private scale = 1;
+  private facing = 0;
+  private width = 1;
+  private height = 1;
+
+  private readonly canvas: HTMLCanvasElement;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
+    this.scene.background = new THREE.Color(0x02070b);
+
+    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloom = new DualBloomPass(2, 2, 4, 1.0, this.bloomBase);
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
+
+    this.scene.add(new THREE.HemisphereLight(0x2c6a7c, 0x080e18, 0.6));
+    const sun = new THREE.DirectionalLight(0x6fe0d0, 0.9);
+    sun.position.set(-18, 30, 12);
+    this.scene.add(sun);
+
+    const normal = noiseNormalMap(256);
+    normal.repeat.set(34, 34);
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(260, 260),
+      new THREE.MeshStandardMaterial({
+        color: 0x0f2f3a, roughness: 0.45, metalness: 0.05, normalMap: normal, normalScale: new THREE.Vector2(0.9, 0.9),
+      }),
+    );
+    ground.rotation.x = -Math.PI / 2;
+    this.scene.add(ground);
+
+    const veins = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), this.veinMat);
+    veins.rotation.x = -Math.PI / 2;
+    veins.position.y = 0.02;
+    veins.renderOrder = 2;
+    this.scene.add(veins);
+
+    const b = WORLD_HALF + 1;
+    const border = new THREE.LineLoop(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-b, 0.08, -b), new THREE.Vector3(b, 0.08, -b), new THREE.Vector3(b, 0.08, b), new THREE.Vector3(-b, 0.08, b),
+      ]),
+      new THREE.LineBasicMaterial({ color: new THREE.Color(0.4, 2.2, 1.8) }),
+    );
+    this.scene.add(border);
+
+    this.groundFxLayer = createInstancedLayer(GROUNDFX_CAP, { iPos: 4, iA: 4, iColor: 4 }, this.groundFxMat);
+    this.groundFxLayer.mesh.renderOrder = 3;
+    this.scene.add(this.groundFxLayer.mesh);
+
+    this.enemyLayer = createInstancedLayer(400, { iPos: 4, iState: 4 }, this.enemyMat);
+    this.enemyLayer.mesh.renderOrder = 5;
+    this.scene.add(this.enemyLayer.mesh);
+
+    this.spriteLayer = createInstancedLayer(SPRITE_CAP, { iPos: 4, iColor: 4 }, this.spriteMat);
+    this.spriteLayer.mesh.renderOrder = 6;
+    this.scene.add(this.spriteLayer.mesh);
+
+    this.visor = new THREE.MeshStandardMaterial({ color: 0x0a2530, emissive: new THREE.Color(0.2, 1.0, 0.95), emissiveIntensity: 2.2, roughness: 0.2, transparent: true });
+    const suit = new THREE.MeshStandardMaterial({ color: 0x1f5a78, roughness: 0.4, metalness: 0.35, transparent: true });
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.55, 6, 12), suit);
+    body.position.y = 0.7;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), suit);
+    head.position.y = 1.35;
+    const visorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.2), this.visor);
+    visorMesh.position.set(0, 1.38, 0.2);
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.05, 8, 20), this.visor);
+    belt.rotation.x = Math.PI / 2;
+    belt.position.y = 0.72;
+    this.player.add(body, head, visorMesh, belt);
+    for (const c of this.player.children) c.renderOrder = 10;
+    this.scene.add(this.player);
+
+    this.playerLight = new THREE.PointLight(0x55ffe8, 16, 13, 1.6);
+    this.playerLight.position.set(0, 2.2, 0);
+    this.scene.add(this.playerLight);
+
+    this.fx = new Fx(this.scene);
+    this.resize();
+  }
+
+  setScale(s: number): void {
+    this.scale = s;
+    this.resize();
+  }
+
+  getScale(): number {
+    return this.scale;
+  }
+
+  setReduceFlash(v: boolean): void {
+    this.fx.reduceFlash = v;
+    this.bloomBase = v ? 0.35 : 0.55;
+    this.bloom.setStrength(this.bloomBase);
+  }
+
+  resize(): void {
+    const w = Math.max(1, this.canvas.clientWidth), h = Math.max(1, this.canvas.clientHeight);
+    this.width = w; this.height = h;
+    const pr = Math.min(window.devicePixelRatio || 1, 1.5) * this.scale;
+    this.renderer.setPixelRatio(pr);
+    this.renderer.setSize(w, h, false);
+    this.composer.setPixelRatio(pr);
+    this.composer.setSize(w, h);
+    const a = w / h;
+    this.camera.left = (-VIEW_HEIGHT * a) / 2;
+    this.camera.right = (VIEW_HEIGHT * a) / 2;
+    this.camera.top = VIEW_HEIGHT / 2;
+    this.camera.bottom = -VIEW_HEIGHT / 2;
+    this.camera.updateProjectionMatrix();
+  }
+
+  handleEvents(events: readonly SimEvent[]): void {
+    this.fx.handle(events);
+  }
+
+  render(w: World, alpha: number, dt: number, time: number): void {
+    const p = w.player;
+    const ix = p.px + (p.x - p.px) * alpha, iz = p.pz + (p.z - p.pz) * alpha;
+    this.fx.playerX = ix; this.fx.playerZ = iz;
+    this.fx.update(dt);
+
+    const follow = 1 - Math.exp(-dt * 9);
+    if (this.cam.lengthSq() === 0) this.cam.set(ix, 0, iz);
+    this.cam.x += (ix - this.cam.x) * follow;
+    this.cam.z += (iz - this.cam.z) * follow;
+    const sx = (Math.random() - 0.5) * this.fx.shake, sz = (Math.random() - 0.5) * this.fx.shake;
+    this.camera.position.set(this.cam.x + sx, Math.sin(PITCH) * CAM_DIST, this.cam.z + Math.cos(PITCH) * CAM_DIST + sz);
+    this.camera.lookAt(this.cam.x + sx, 0, this.cam.z + sz);
+
+    const moving = Math.hypot(p.x - p.px, p.z - p.pz) > 1e-4;
+    if (moving) {
+      const target = Math.atan2(p.dirX, p.dirZ);
+      let d = target - this.facing;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.facing += d * Math.min(1, dt * 14);
+    }
+    this.player.position.set(ix, moving ? Math.abs(Math.sin(time * 14)) * 0.07 : 0, iz);
+    this.player.rotation.y = this.facing;
+    this.playerLight.position.set(ix, 2.4, iz);
+    const flick = p.invuln > 0 ? 0.5 + 0.5 * Math.sin(time * 60) : 1;
+    this.visor.emissiveIntensity = 2.2 * flick;
+
+    this.veinMat.uniforms.uTime!.value = time;
+    (this.veinMat.uniforms.uCenter!.value as THREE.Vector2).set(ix, iz);
+    this.enemyMat.uniforms.uTime!.value = time;
+    this.groundFxMat.uniforms.uTime!.value = time;
+
+    this.fillEnemies(w, alpha);
+    this.fillSprites(w, ix, iz, time);
+    this.fillGroundFx(w);
+
+    this.composer.render();
+  }
+
+  private fillEnemies(w: World, alpha: number): void {
+    const e = w.enemies;
+    const L = this.enemyLayer;
+    const pos = L.arrays.iPos!, st = L.arrays.iState!;
+    let n = 0;
+    for (let i = 0; i < e.n; i++) {
+      if (!e.alive[i]) continue;
+      const o = n * 4;
+      pos[o] = e.px[i]! + (e.x[i]! - e.px[i]!) * alpha;
+      pos[o + 1] = e.pz[i]! + (e.z[i]! - e.pz[i]!) * alpha;
+      pos[o + 2] = ENEMY_SIZE[e.type[i]!] ?? 1.5;
+      pos[o + 3] = e.type[i]!;
+      st[o] = e.flash[i]!;
+      st[o + 1] = e.mark[i]!;
+      st[o + 2] = e.slow[i]!;
+      st[o + 3] = (e.uid[i]! * 0.6180339) % 1;
+      n++;
+    }
+    L.setCount(n);
+    L.commit();
+  }
+
+  private fillSprites(w: World, px: number, pz: number, time: number): void {
+    const L = this.spriteLayer;
+    const pos = L.arrays.iPos!, col = L.arrays.iColor!;
+    let n = 0;
+    const put = (x: number, y: number, z: number, size: number, r: number, g: number, b: number, kind: number): void => {
+      if (n >= SPRITE_CAP) return;
+      const o = n * 4;
+      pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; pos[o + 3] = size;
+      col[o] = r; col[o + 1] = g; col[o + 2] = b; col[o + 3] = kind;
+      n++;
+    };
+    put(px, 0.04, pz, 6.5, 0.05, 0.28, 0.3, 0);
+    const g = w.gems;
+    for (let i = 0; i < g.n; i++) {
+      const v = g.value[i]!;
+      const bob = 0.35 + Math.sin(time * 3 + i) * 0.06;
+      if (v >= 5) put(g.x[i]!, bob, g.z[i]!, 1.0, 1.0, 0.85, 0.25, 1);
+      else if (v >= 2) put(g.x[i]!, bob, g.z[i]!, 0.8, 0.5, 0.85, 1.0, 1);
+      else put(g.x[i]!, bob, g.z[i]!, 0.7, 0.2, 1.0, 0.9, 1);
+    }
+    const pr = w.projectiles;
+    for (let i = 0; i < pr.n; i++) put(pr.x[i]!, 0.8, pr.z[i]!, 1.1, 0.5, 1.0, 0.85, 2);
+    const f = this.fx;
+    for (let i = 0; i < f.n; i++) {
+      const k = f.fade(i);
+      put(f.px[i]!, f.py[i]!, f.pz[i]!, f.size[i]! * (0.4 + 0.6 * k), f.cr[i]! * k, f.cg[i]! * k, f.cb[i]! * k, 0);
+    }
+    L.setCount(n);
+    L.commit();
+  }
+
+  private fillGroundFx(w: World): void {
+    const L = this.groundFxLayer;
+    const pos = L.arrays.iPos!, a = L.arrays.iA!, col = L.arrays.iColor!;
+    let n = 0;
+    const put = (kind: number, x: number, z: number, r: number, dir: number, half: number, prog: number, k: number, c: readonly number[]): void => {
+      if (n >= GROUNDFX_CAP) return;
+      const o = n * 4;
+      pos[o] = x; pos[o + 1] = z; pos[o + 2] = r; pos[o + 3] = kind;
+      a[o] = dir; a[o + 1] = half; a[o + 2] = prog; a[o + 3] = k;
+      col[o] = c[0]!; col[o + 1] = c[1]!; col[o + 2] = c[2]!; col[o + 3] = 0;
+      n++;
+    };
+    for (const t of this.fx.transients) put(t.kind, t.x, t.z, t.radius, t.dir, t.half, t.t / t.dur, 1.0, t.color);
+    const z = w.zones;
+    for (let i = 0; i < z.n; i++) {
+      const life = z.life[i]!;
+      const prog = life > 0.8 ? 0.2 : 0.2 + 0.8 * (1 - life / 0.8);
+      put(3, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, prog, z.delay[i]! > 0 ? 0.5 : 1.0, [0.35, 0.8, 1.0]);
+    }
+    L.setCount(n);
+    L.commit();
+  }
+
+  get info(): { calls: number; triangles: number } {
+    return { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles };
+  }
+
+  get size(): { w: number; h: number } {
+    return { w: this.width, h: this.height };
+  }
+}
