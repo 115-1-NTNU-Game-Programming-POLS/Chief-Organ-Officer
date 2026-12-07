@@ -1,4 +1,4 @@
-import { BLAST_WARNING, CAUSE, CAUSE_COUNT, COUNTER, DECISION_DEF, type Card, type DecisionId, type DutyId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
+import { BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, type Card, type DecisionId, type DutyId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -93,13 +93,13 @@ export const BOSS_LINES = {
 export const DUTY_NAMES: Record<DutyId, string> = { summon: DUTIES.summon.title, plug: DUTIES.plug.title, present: DUTIES.present.title };
 
 const PERKS: Record<PerkId, { title: string; body: string }> = {
-  speed: { title: '疾行訓練', body: '移動速度 +8%。' },
-  magnet: { title: '磁吸腰帶', body: '經驗結晶的吸附範圍 +30%。' },
-  damage: { title: '強化訓練', body: '所有武器傷害 +10%。' },
-  cooldown: { title: '快速待命', body: '武器冷卻時間縮短 7%。' },
-  area: { title: '擴大警戒', body: '武器範圍 +10%。' },
+  speed: { title: '循環加速', body: '移動速度 +8%。' },
+  magnet: { title: '趨化因子', body: '經驗結晶的吸附範圍 +30%。' },
+  damage: { title: '免疫記憶', body: '所有武器傷害 +10%。' },
+  cooldown: { title: '神經反射', body: '武器冷卻時間縮短 7%。' },
+  area: { title: '淋巴巡航', body: '武器範圍 +10%。' },
   maxhp: { title: '強健體魄', body: '最大生命 +15，並同時回復相同數值。' },
-  xp: { title: '勤學好問', body: '獲得的經驗值 +12%。' },
+  xp: { title: '胸腺教育', body: '獲得的經驗值 +12%。' },
   regen: { title: '新陳代謝', body: '每秒回復 0.35 點生命。' },
   mark: { title: '識別強化', body: '標記持續時間 +30%，標記增傷 +5%。' },
 };
@@ -209,7 +209,7 @@ export function describeCard(card: Card, w: World): CardView {
       };
     }
     case 'decline':
-      return { title: '婉拒', body: '不做任何決定，繼續行動。', tag: '略過', level: '', icon: ICONS.decline!, tone: 'util' };
+      return { title: '婉拒', body: `不做任何決定，深呼吸一下，回復 ${Math.round(DECLINE_HEAL * 100)}% 體力。`, tag: '略過', level: '', icon: ICONS.decline!, tone: 'util' };
     case 'heal':
       return { title: '急救包', body: '立即回復 40 點生命。', tag: '補給', level: '', icon: ICONS.heal!, tone: 'util' };
     case 'bonus':

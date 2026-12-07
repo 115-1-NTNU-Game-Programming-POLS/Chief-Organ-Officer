@@ -1,4 +1,4 @@
-import { MAX_DEBT, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, UPGRADES_PER_DECISION } from './config.ts';
+import { DECLINE_HEAL, MAX_DEBT, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, UPGRADES_PER_DECISION } from './config.ts';
 import {
   ADAPT, BASE_WEAPON_IDS, cortisol, DECISION_DEF, DECISION_TIER_WEIGHT, DECISIONS, DUTY_IDS, EnemyType, isStrong, MARK_WEAPONS,
   MAX_DUTIES, MAX_DUTY_LEVEL, PERK_IDS, WEAPON_IDS, type Card, type DecisionId, type PerkId, type Stats, type WeaponId,
@@ -222,6 +222,7 @@ export function applyCard(w: World, card: Card): void {
       applyDecision(w, card.id);
       break;
     case 'decline':
+      w.player.hp = Math.min(w.stats.maxHp, w.player.hp + w.stats.maxHp * DECLINE_HEAL);
       break;
     case 'duty': {
       if (card.isNew) w.duties.push({ id: card.id, level: 1, cd: 3 });

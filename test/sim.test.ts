@@ -7,7 +7,7 @@ import { BUDGET, overBudget } from '../tools/check-budget.ts';
 import { buildSummary, investigate } from '../src/ui/text.ts';
 import { runBot } from '../tools/sim/bot.ts';
 import {
-  BACKLASH_EVERY, BLAST_WARNING, BOSS_EVERY, BOSS_FIRST_AT, COLONY_CELLS, COLONY_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
+  BACKLASH_EVERY, BLAST_WARNING, DECLINE_HEAL, BOSS_EVERY, BOSS_FIRST_AT, COLONY_CELLS, COLONY_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
 } from '../src/sim/config.ts';
 import { damageEnemy } from '../src/sim/combat.ts';
 import { backlashSize } from '../src/sim/debt.ts';
@@ -930,5 +930,18 @@ describe('pause summary', () => {
     expect(items.map((i) => i.kind)).toEqual(['weapon', 'duty', 'perk']);
     expect(items.every((i) => i.name.length > 0 && i.body.length > 0 && i.level >= 1)).toBe(true);
     expect(items.some((i) => i.name === '血小板栓')).toBe(true);
+  });
+});
+
+describe('declining a decision', () => {
+  it('restores a share of maximum hit points, never past the maximum', () => {
+    const w = started(61);
+    w.player.hp = w.stats.maxHp * 0.5;
+    applyCard(w, { kind: 'decline' });
+    expect(w.player.hp).toBeCloseTo(w.stats.maxHp * (0.5 + DECLINE_HEAL), 3);
+    w.player.hp = w.stats.maxHp - 1;
+    applyCard(w, { kind: 'decline' });
+    expect(w.player.hp).toBe(w.stats.maxHp);
+    expect(w.debt).toBe(0);
   });
 });

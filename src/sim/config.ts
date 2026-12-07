@@ -46,6 +46,8 @@ export const BLAST_WARNING = 1.4;
 /** Colonies join the mix at this time and burst into small fast cells when killed. */
 export const COLONY_FIRST_AT = 450;
 export const COLONY_CELLS = 3;
+/** Share of maximum hit points restored by turning a life decision down. */
+export const DECLINE_HEAL = 0.15;
 export const MAX_SHOTS = 96;
 /** Droplet spitters join the mix at this time, then hold their distance and spit on a cooldown. */
 export const SNEEZER_FIRST_AT = 270;
