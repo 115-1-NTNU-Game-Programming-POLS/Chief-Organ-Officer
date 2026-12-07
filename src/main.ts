@@ -13,7 +13,32 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
 
+/** Probes a throwaway canvas so the game canvas keeps the context attributes the renderer asks for. */
+function webgl2Available(): boolean {
+  try {
+    return document.createElement('canvas').getContext('webgl2') !== null;
+  } catch {
+    return false;
+  }
+}
+
+function showNoWebGL(): void {
+  const box = document.createElement('section');
+  box.className = 'overlay';
+  const title = document.createElement('h2');
+  title.textContent = '無法啟動畫面';
+  const why = document.createElement('p');
+  why.className = 'hint';
+  why.textContent = '這個遊戲需要 WebGL 2，但瀏覽器沒有提供。請確認瀏覽器已開啟硬體加速（設定中的「使用可用的圖形加速」），或換用較新的 Chrome、Edge、Firefox 後重新整理。';
+  box.append(title, why);
+  document.body.append(box);
+}
+
 const canvas = $<HTMLCanvasElement>('game');
+if (!webgl2Available()) {
+  showNoWebGL();
+  throw new Error('WebGL2 is not available');
+}
 const renderer = new GameRenderer(canvas);
 const hud = new Hud();
 
