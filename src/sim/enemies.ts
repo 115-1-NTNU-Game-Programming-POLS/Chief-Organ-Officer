@@ -1,0 +1,147 @@
+import {
+  DESPAWN_DIST, ENEMY_SOFT_CAP, MAX_ENEMIES, PLAYER_RADIUS, SPAWN_RING_MAX, SPAWN_RING_MIN, WORLD_HALF,
+} from './config.ts';
+import { ENEMY_DEFS, EnemyType, type EnemyTypeId } from './data.ts';
+import { burstSize, contactScale, hpScale, spawnRate, speedScale } from './difficulty.ts';
+import { hurtPlayer } from './combat.ts';
+import { queryGrid } from './spatial.ts';
+import type { World } from './world.ts';
+
+const clampWorld = (v: number): number => (v < -WORLD_HALF ? -WORLD_HALF : v > WORLD_HALF ? WORLD_HALF : v);
+
+export function spawnEnemy(w: World, type: number, x: number, z: number, hpFactor = 1, reformed = false): boolean {
+  const e = w.enemies;
+  if (e.n >= MAX_ENEMIES) return false;
+  const i = e.n++;
+  const def = ENEMY_DEFS[type]!;
+  e.x[i] = e.px[i] = clampWorld(x);
+  e.z[i] = e.pz[i] = clampWorld(z);
+  e.vx[i] = 0; e.vz[i] = 0;
+  e.hp[i] = def.hp * hpScale(w.time) * hpFactor;
+  e.type[i] = type;
+  e.uid[i] = w.nextUid++;
+  e.alive[i] = 1;
+  e.mark[i] = 0; e.slow[i] = 0; e.flash[i] = 0;
+  e.reformed[i] = reformed ? 1 : 0;
+  return true;
+}
+
+function pickType(w: World): EnemyTypeId {
+  const t = w.time;
+  const flyer = t > 40 ? 0.45 : 0;
+  const opp = t > 100 ? 0.4 + Math.min(0.4, (t - 100) / 600) : 0;
+  const virus = t > 180 ? 0.1 + Math.min(0.15, (t - 180) / 1200) : 0;
+  const total = 1 + flyer + opp + virus;
+  let r = w.rng.next() * total;
+  if ((r -= 1) < 0) return EnemyType.Salesman;
+  if ((r -= flyer) < 0) return EnemyType.Flyer;
+  if ((r -= opp) < 0) return EnemyType.Opportunist;
+  return EnemyType.Virus;
+}
+
+function ringPoint(w: World, angle: number): [number, number] {
+  const r = w.rng.range(SPAWN_RING_MIN, SPAWN_RING_MAX);
+  return [w.player.x + Math.cos(angle) * r, w.player.z + Math.sin(angle) * r];
+}
+
+export function updateSpawner(w: World, dt: number): void {
+  const e = w.enemies;
+  w.spawnAcc += spawnRate(w.time) * dt;
+  while (w.spawnAcc >= 1) {
+    w.spawnAcc -= 1;
+    if (e.n >= ENEMY_SOFT_CAP) continue;
+    const [x, z] = ringPoint(w, w.rng.next() * Math.PI * 2);
+    spawnEnemy(w, pickType(w), x, z);
+  }
+  w.burstAcc -= dt;
+  if (w.burstAcc <= 0) {
+    w.burstAcc = 28;
+    const center = w.rng.next() * Math.PI * 2;
+    const type = pickType(w);
+    const n = burstSize(w.time);
+    for (let k = 0; k < n && e.n < ENEMY_SOFT_CAP + 40; k++) {
+      const [x, z] = ringPoint(w, center + w.rng.range(-0.35, 0.35));
+      spawnEnemy(w, type, x, z);
+    }
+  }
+}
+
+export function updateReforms(w: World, dt: number): void {
+  const r = w.reforms;
+  for (let k = r.n - 1; k >= 0; k--) {
+    r.time[k] = r.time[k]! - dt;
+    if (r.time[k]! > 0) continue;
+    if (spawnEnemy(w, r.type[k]!, r.x[k]!, r.z[k]!, 0.5, true)) w.events.push({ t: 'reform', x: r.x[k]!, z: r.z[k]! });
+    const last = --r.n;
+    r.time[k] = r.time[last]!; r.x[k] = r.x[last]!; r.z[k] = r.z[last]!; r.type[k] = r.type[last]!;
+  }
+}
+
+export function moveEnemies(w: World, dt: number): void {
+  const e = w.enemies;
+  const p = w.player;
+  const speedMul = speedScale(w.time);
+  const contactMul = contactScale(w.time);
+  const damp = Math.max(0, 1 - 9 * dt);
+  const despawn2 = DESPAWN_DIST * DESPAWN_DIST;
+  for (let i = 0; i < e.n; i++) {
+    if (!e.alive[i]) continue;
+    e.px[i] = e.x[i]!; e.pz[i] = e.z[i]!;
+    if (e.flash[i]! > 0) e.flash[i] = e.flash[i]! - dt;
+    if (e.mark[i]! > 0) e.mark[i] = e.mark[i]! - dt;
+    if (e.slow[i]! > 0) e.slow[i] = e.slow[i]! - dt;
+    const def = ENEMY_DEFS[e.type[i]!]!;
+    let dx = p.x - e.x[i]!, dz = p.z - e.z[i]!;
+    const d2 = dx * dx + dz * dz;
+    if (d2 > despawn2) {
+      const [x, z] = ringPoint(w, w.rng.next() * Math.PI * 2);
+      e.x[i] = e.px[i] = clampWorld(x);
+      e.z[i] = e.pz[i] = clampWorld(z);
+      continue;
+    }
+    const d = Math.sqrt(d2) || 1;
+    dx /= d; dz /= d;
+    const sp = def.speed * speedMul * (e.slow[i]! > 0 ? 0.35 : 1);
+    e.x[i] = clampWorld(e.x[i]! + (dx * sp + e.vx[i]!) * dt);
+    e.z[i] = clampWorld(e.z[i]! + (dz * sp + e.vz[i]!) * dt);
+    e.vx[i] = e.vx[i]! * damp; e.vz[i] = e.vz[i]! * damp;
+    const touch = def.radius + PLAYER_RADIUS;
+    if (d2 < touch * touch) hurtPlayer(w, def.contact * contactMul);
+  }
+  separate(w);
+}
+
+function separate(w: World): void {
+  const e = w.enemies;
+  const out = w.scratch;
+  for (let i = 0; i < e.n; i++) {
+    if (!e.alive[i]) continue;
+    const ri = ENEMY_DEFS[e.type[i]!]!.radius;
+    const cnt = queryGrid(w.grid, e.x, e.z, e.x[i]!, e.z[i]!, 1.1, out);
+    for (let k = 0; k < cnt; k++) {
+      const j = out[k]!;
+      if (j <= i || !e.alive[j]) continue;
+      const dx = e.x[i]! - e.x[j]!, dz = e.z[i]! - e.z[j]!;
+      const min = ri + ENEMY_DEFS[e.type[j]!]!.radius;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= min * min || d2 < 1e-6) continue;
+      const d = Math.sqrt(d2);
+      const push = ((min - d) / d) * 0.3;
+      e.x[i] = e.x[i]! + dx * push; e.z[i] = e.z[i]! + dz * push;
+      e.x[j] = e.x[j]! - dx * push; e.z[j] = e.z[j]! - dz * push;
+    }
+  }
+}
+
+export function compactEnemies(w: World): void {
+  const e = w.enemies;
+  for (let i = e.n - 1; i >= 0; i--) {
+    if (e.alive[i]) continue;
+    const last = --e.n;
+    if (i === last) continue;
+    e.x[i] = e.x[last]!; e.z[i] = e.z[last]!; e.px[i] = e.px[last]!; e.pz[i] = e.pz[last]!;
+    e.vx[i] = e.vx[last]!; e.vz[i] = e.vz[last]!; e.hp[i] = e.hp[last]!; e.type[i] = e.type[last]!;
+    e.uid[i] = e.uid[last]!; e.alive[i] = e.alive[last]!; e.mark[i] = e.mark[last]!; e.slow[i] = e.slow[last]!;
+    e.flash[i] = e.flash[last]!; e.reformed[i] = e.reformed[last]!;
+  }
+}

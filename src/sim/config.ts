@@ -1,0 +1,29 @@
+export const TICK_HZ = 60;
+export const DT = 1 / TICK_HZ;
+
+export const MAX_ENEMIES = 320;
+export const ENEMY_SOFT_CAP = 250;
+export const MAX_GEMS = 700;
+export const MAX_PROJECTILES = 96;
+export const MAX_ZONES = 12;
+export const MAX_REFORMS = 64;
+export const MAX_EVENTS_PER_TICK = 256;
+
+export const WORLD_HALF = 58;
+export const GRID_CELL = 2;
+export const GRID_DIM = 64;
+export const GRID_ORIGIN = -(GRID_DIM * GRID_CELL) / 2;
+
+export const PLAYER_RADIUS = 0.5;
+export const PLAYER_SPEED = 5.2;
+export const PLAYER_MAX_HP = 100;
+export const PLAYER_HURT_INVULN = 0.5;
+export const PLAYER_MAGNET = 2.6;
+
+export const SPAWN_RING_MIN = 28;
+export const SPAWN_RING_MAX = 33;
+export const DESPAWN_DIST = 52;
+
+export const MAX_WEAPONS = 6;
+export const MAX_WEAPON_LEVEL = 5;
+export const MAX_PERK_LEVEL = 3;

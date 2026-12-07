@@ -1,0 +1,182 @@
+import {
+  DT, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_REFORMS, MAX_ZONES, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
+} from './config.ts';
+import { PERK_IDS, type Card, type PerkId, type Stats, type WeaponId } from './data.ts';
+import { createRng, type Rng } from './rng.ts';
+import { createGrid, type Grid } from './spatial.ts';
+
+export type Status = 'running' | 'choosing' | 'dead';
+
+export type SimEvent =
+  | { t: 'swing'; x: number; z: number; dir: number; range: number; half: number }
+  | { t: 'beam'; x: number; z: number; dir: number; range: number; half: number }
+  | { t: 'ring'; x: number; z: number; radius: number }
+  | { t: 'netThrow'; x: number; z: number; tx: number; tz: number; radius: number }
+  | { t: 'shot'; x: number; z: number }
+  | { t: 'hit'; x: number; z: number; marked: boolean; immune: boolean }
+  | { t: 'kill'; x: number; z: number; type: number }
+  | { t: 'pickup'; x: number; z: number }
+  | { t: 'hurt'; x: number; z: number }
+  | { t: 'levelup' }
+  | { t: 'reform'; x: number; z: number };
+
+export interface Player {
+  x: number;
+  z: number;
+  px: number;
+  pz: number;
+  dirX: number;
+  dirZ: number;
+  hp: number;
+  invuln: number;
+}
+
+export interface Enemies {
+  n: number;
+  x: Float32Array;
+  z: Float32Array;
+  px: Float32Array;
+  pz: Float32Array;
+  vx: Float32Array;
+  vz: Float32Array;
+  hp: Float32Array;
+  type: Uint8Array;
+  uid: Uint32Array;
+  alive: Uint8Array;
+  mark: Float32Array;
+  slow: Float32Array;
+  flash: Float32Array;
+  reformed: Uint8Array;
+}
+
+export interface Gems {
+  n: number;
+  x: Float32Array;
+  z: Float32Array;
+  value: Float32Array;
+  pull: Uint8Array;
+}
+
+export interface Projectiles {
+  n: number;
+  x: Float32Array;
+  z: Float32Array;
+  vx: Float32Array;
+  vz: Float32Array;
+  life: Float32Array;
+  dmg: Float32Array;
+  pierce: Uint8Array;
+  mark: Float32Array;
+  targetUid: Uint32Array;
+  lastUid: Uint32Array;
+}
+
+export interface Zones {
+  n: number;
+  x: Float32Array;
+  z: Float32Array;
+  r: Float32Array;
+  life: Float32Array;
+  delay: Float32Array;
+  tick: Float32Array;
+}
+
+export interface Reforms {
+  n: number;
+  time: Float32Array;
+  x: Float32Array;
+  z: Float32Array;
+  type: Uint8Array;
+}
+
+export interface WeaponState {
+  id: WeaponId;
+  level: number;
+  cd: number;
+}
+
+export interface World {
+  seed: number;
+  rng: Rng;
+  tick: number;
+  time: number;
+  status: Status;
+  player: Player;
+  enemies: Enemies;
+  gems: Gems;
+  projectiles: Projectiles;
+  zones: Zones;
+  reforms: Reforms;
+  grid: Grid;
+  weapons: WeaponState[];
+  perkLevels: Record<PerkId, number>;
+  stats: Stats;
+  xp: number;
+  level: number;
+  pendingLevels: number;
+  draws: number;
+  choices: Card[];
+  kills: number;
+  spawnAcc: number;
+  burstAcc: number;
+  nextUid: number;
+  events: SimEvent[];
+  scratch: Int32Array;
+}
+
+function createEnemies(): Enemies {
+  const n = MAX_ENEMIES;
+  return {
+    n: 0, x: new Float32Array(n), z: new Float32Array(n), px: new Float32Array(n), pz: new Float32Array(n),
+    vx: new Float32Array(n), vz: new Float32Array(n), hp: new Float32Array(n), type: new Uint8Array(n),
+    uid: new Uint32Array(n), alive: new Uint8Array(n), mark: new Float32Array(n), slow: new Float32Array(n),
+    flash: new Float32Array(n), reformed: new Uint8Array(n),
+  };
+}
+
+export function baseStats(): Stats {
+  return {
+    speed: PLAYER_SPEED, magnet: PLAYER_MAGNET, damage: 1, cooldown: 1, area: 1, xpGain: 1, regen: 0,
+    markDuration: 1, markDamage: 1.15, maxHp: PLAYER_MAX_HP,
+  };
+}
+
+export function createWorld(seed: number): World {
+  const perkLevels = {} as Record<PerkId, number>;
+  for (const id of PERK_IDS) perkLevels[id] = 0;
+  const p = MAX_PROJECTILES, g = MAX_GEMS, z = MAX_ZONES, r = MAX_REFORMS;
+  return {
+    seed,
+    rng: createRng(seed),
+    tick: 0,
+    time: 0,
+    status: 'running',
+    player: { x: 0, z: 0, px: 0, pz: 0, dirX: 0, dirZ: 1, hp: PLAYER_MAX_HP, invuln: 0 },
+    enemies: createEnemies(),
+    gems: { n: 0, x: new Float32Array(g), z: new Float32Array(g), value: new Float32Array(g), pull: new Uint8Array(g) },
+    projectiles: {
+      n: 0, x: new Float32Array(p), z: new Float32Array(p), vx: new Float32Array(p), vz: new Float32Array(p),
+      life: new Float32Array(p), dmg: new Float32Array(p), pierce: new Uint8Array(p), mark: new Float32Array(p),
+      targetUid: new Uint32Array(p), lastUid: new Uint32Array(p),
+    },
+    zones: { n: 0, x: new Float32Array(z), z: new Float32Array(z), r: new Float32Array(z), life: new Float32Array(z), delay: new Float32Array(z), tick: new Float32Array(z) },
+    reforms: { n: 0, time: new Float32Array(r), x: new Float32Array(r), z: new Float32Array(r), type: new Uint8Array(r) },
+    grid: createGrid(MAX_ENEMIES),
+    weapons: [{ id: 'baton', level: 1, cd: 0.3 }],
+    perkLevels,
+    stats: baseStats(),
+    xp: 0,
+    level: 1,
+    pendingLevels: 0,
+    draws: 0,
+    choices: [],
+    kills: 0,
+    spawnAcc: 0,
+    burstAcc: 20,
+    nextUid: 1,
+    events: [],
+    scratch: new Int32Array(160),
+  };
+}
+
+export const TICK_SECONDS = DT;

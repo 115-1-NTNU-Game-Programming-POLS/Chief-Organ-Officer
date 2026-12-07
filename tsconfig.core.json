@@ -1,0 +1,10 @@
+{
+  // The simulation must run in Node without a browser or Three.js: no DOM lib and no ambient
+  // types, so a stray window/document/THREE reference is a compile error.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": ["src/sim/**/*.ts"]
+}
