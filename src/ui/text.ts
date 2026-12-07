@@ -60,11 +60,11 @@ const WEAPONS: Record<WeaponId, { title: string; body: string }> = {
 interface DecisionText { title: string; body: string; fact: string; icon: string }
 
 const DECISION_TEXT: Record<DecisionId, DecisionText> = {
-  electrolyte: { title: '口服電解質液', body: '立即回復 40% 體力，並清除發炎副作用。', fact: '腹瀉時口服電解質液比運動飲料合適，嚴重要就醫。', icon: 'drop' },
+  electrolyte: { title: '口服電解質液', body: '立即回復 40% 體力，並清除發炎副作用。', fact: '腹瀉時口服電解質液比運動飲料合適（後者糖偏高、鈉不夠）；出現脫水徵兆或腹瀉超過 2 天要就醫。', icon: 'drop' },
   walk: { title: '起身走走', body: '透支 -1，但 3 秒內武器停火。', fact: '規律運動有助於紓壓與睡眠。', icon: 'walk' },
   sickleave: { title: '請假在家休息', body: '回復 30% 體力，之後 60 秒內受到的傷害 -20%。', fact: '感冒大多靠休息與補充水分，沒有能治癒的藥。', icon: 'bed' },
   doctor: { title: '看醫生，不要求抗生素', body: '標記持續時間 +50%；若沒有抗體，獲得抗體 1 級。', fact: '抗生素只對細菌有效，對感冒病毒無效。', icon: 'doctor' },
-  friend: { title: '找朋友聊聊', body: '透支 -1，回復 20% 體力，並解除免疫抑制與發炎副作用。', fact: '情緒低落時可以找朋友聊或求助諮商。', icon: 'chat' },
+  friend: { title: '找朋友聊聊', body: '透支 -1，回復 20% 體力，並解除免疫抑制與發炎副作用。', fact: '情緒低落時可以找朋友聊，或找諮商、打 1925 安心專線（24 小時免付費）。', icon: 'chat' },
   coffee: { title: '午後咖啡', body: '25 秒內敵人幾乎不再追向隊長。', fact: '咖啡因只是擋住腺苷受體，睡眠不足仍要靠睡覺補。', icon: 'cup' },
   pushthrough: { title: '硬撐不休息', body: '90 秒內所有傷害 +40%，但抗體與發炎反應的冷卻延長 50%。', fact: '長期壓力會壓抑免疫功能。', icon: 'bed' },
   leftover: { title: '吃室友剩的抗生素', body: '立刻清除場上所有機會菌；之後出現的機會菌血量 +50%。', fact: '抗生素只對細菌有效，亂吃會拉肚子並讓細菌練出抗藥性。', icon: 'pill' },
