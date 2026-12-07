@@ -33,6 +33,9 @@ export const ICONS: Record<string, string> = {
   bonus: svg('<circle cx="16" cy="16" r="11"/><path d="M12 12 c1 -3 7 -3 8 0 c1 3 -8 3 -8 8 c0 3 7 3 8 0"/>'),
   summon: svg('<circle cx="16" cy="16" r="4"/><circle cx="7" cy="9" r="2.6"/><circle cx="25" cy="9" r="2.6"/><circle cx="16" cy="27" r="2.6"/><path d="M13 13 L9 10 M19 13 L23 10 M16 20 V24"/>'),
   plug: svg('<ellipse cx="16" cy="16" rx="12" ry="9"/><ellipse cx="11" cy="14" rx="3.5" ry="2.4"/><ellipse cx="20" cy="18" rx="3.5" ry="2.4"/><ellipse cx="19" cy="12" rx="2.2" ry="1.6"/>'),
+  fever: svg('<path d="M13 18 V7 a3 3 0 0 1 6 0 V18 a5 5 0 1 1 -6 0 z"/><path d="M16 12 V22"/><circle cx="16" cy="23" r="1.6"/>'),
+  cough: svg('<circle cx="8" cy="16" r="2.6"/><path d="M13 16 H17"/><path d="M19 9 a9 9 0 0 1 0 14"/><path d="M24 5 a15 15 0 0 1 0 22"/>'),
+  adrenaline: svg('<path d="M18 3 L8 18 H15 L13 29 L24 13 H17 z"/>'),
   present: svg('<path d="M16 16 L16 4 M16 16 L26 22 M16 16 L6 22"/><circle cx="16" cy="16" r="3"/><circle cx="16" cy="4" r="2"/><circle cx="26" cy="22" r="2"/><circle cx="6" cy="22" r="2"/>'),
   cytokine: svg('<path d="M9 21 a6 6 0 0 1 1 -11 a7 7 0 0 1 13 2 a5 5 0 0 1 0 9 z"/><path d="M17 13 l-4 6 h5 l-3 6"/>'),
   cortisol: svg('<path d="M16 4 C21 11 25 15 25 20 a9 9 0 0 1 -18 0 C7 15 11 11 16 4 z"/><path d="M12 20 a4 4 0 0 0 4 4"/>'),
@@ -81,6 +84,9 @@ const DUTIES: Record<DutyId, { title: string; body: string }> = {
   summon: { title: '細胞激素召援', body: '細胞激素是免疫細胞求援的訊號。定時召來白血球協防約 10 秒，自動追擊附近的病原體。' },
   plug: { title: '血小板栓', body: '血小板會聚集成栓塞住破口。定時在前進方向設一道短暫的屏障，敵人無法穿過。' },
   present: { title: '抗原呈現', body: '樹突細胞把病原體的特徵展示給其他免疫細胞。定時標記附近所有敵人。' },
+  fever: { title: '發燒', body: '體溫升高會減緩許多病原體的繁殖。定時讓附近所有敵人減速數秒。' },
+  cough: { title: '咳嗽反射', body: '咳嗽能把呼吸道裡的異物排出去。定時向外噴出一股氣流，推開並擊傷附近的敵人。' },
+  adrenaline: { title: '腎上腺素', body: '遇到威脅時腎上腺素讓人心跳加快、反應變快。被三隻以上敵人貼身時自動施放，短暫加速並無敵。' },
 };
 
 /** Lines for the leftover-medicine boss, adapted from the predecessor's chapter design. */
@@ -90,7 +96,7 @@ export const BOSS_LINES = {
   down: '阿剩改行，當了藥品回收站站長：「醫生開的抗生素是針對細菌感染的，照指示吃完是對的；我只是賣錯了地方。」',
 } as const;
 
-export const DUTY_NAMES: Record<DutyId, string> = { summon: DUTIES.summon.title, plug: DUTIES.plug.title, present: DUTIES.present.title };
+export const DUTY_NAMES = Object.fromEntries(Object.entries(DUTIES).map(([id, d]) => [id, d.title])) as Record<DutyId, string>;
 
 const PERKS: Record<PerkId, { title: string; body: string }> = {
   speed: { title: '循環加速', body: '移動速度 +8%。' },

@@ -10,7 +10,7 @@ export function backlashSize(debt: number): number {
   return debt <= 0 ? 0 : Math.ceil(debt * 1.6);
 }
 
-const COUNTDOWN_KEYS = ['disarm', 'shield', 'cloak', 'overdrive', 'xpBoost', 'stress', 'suppress'] as const;
+const COUNTDOWN_KEYS = ['disarm', 'shield', 'cloak', 'overdrive', 'xpBoost', 'stress', 'suppress', 'rush'] as const;
 
 /** Counts temporary effects down; the end of the all-nighter calls in every backlash at once. */
 export function updateTimers(w: World, dt: number): void {

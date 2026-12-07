@@ -7,6 +7,11 @@ const LIGHT_SLOTS = 6;
 
 export type Rgb = readonly [number, number, number];
 
+/** Ring colours by pulse tone: storm, cortisol, antigen presentation, fever, cough, adrenaline. */
+const PULSE_COLORS: readonly Rgb[] = [
+  [1.0, 0.2, 0.65], [0.75, 0.85, 1.0], [1.0, 0.9, 0.45], [1.0, 0.45, 0.2], [0.9, 1.0, 0.9], [0.5, 1.0, 0.5],
+];
+
 export const ENEMY_COLORS: readonly Rgb[] = [
   [1.0, 0.28, 0.52],
   [1.0, 0.72, 0.2],
@@ -141,7 +146,7 @@ export class Fx {
           this.shake = Math.max(this.shake, 0.12 * rf);
           break;
         case 'pulse': {
-          const c: Rgb = e.tone === 0 ? [1.0, 0.2, 0.65] : e.tone === 1 ? [0.75, 0.85, 1.0] : [1.0, 0.9, 0.45];
+          const c: Rgb = PULSE_COLORS[e.tone] ?? PULSE_COLORS[2]!;
           this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: e.tone === 0 ? 0.6 : 0.9, follow: true, color: c });
           this.flashLight(e.x, e.z, c, 14, 0.35);
           this.shake = Math.max(this.shake, (e.tone === 0 ? 0.1 : e.tone === 1 ? 0.4 : 0) * rf);

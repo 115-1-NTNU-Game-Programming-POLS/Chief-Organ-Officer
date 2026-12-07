@@ -23,7 +23,7 @@ export type SimEvent =
   | { t: 'boss'; variant: number }
   | { t: 'bossDown'; x: number; z: number }
   | { t: 'blast'; x: number; z: number; radius: number }
-  | { t: 'pulse'; x: number; z: number; radius: number; tone: 0 | 1 | 2 }
+  | { t: 'pulse'; x: number; z: number; radius: number; tone: 0 | 1 | 2 | 3 | 4 | 5 }
   | { t: 'summon'; x: number; z: number }
   | { t: 'spit'; x: number; z: number }
   | { t: 'backlash'; n: number }
@@ -165,6 +165,7 @@ export interface Timers {
   stressMul: number;
   suppress: number;
   suppressCd: number;
+  rush: number;
 }
 
 export interface RestPoint {
@@ -303,7 +304,7 @@ export function createWorld(seed: number): World {
     rerolls: 0,
     timers: {
       disarm: 0, shield: 0, cloak: 0, overdrive: 0, xpBoost: 0, triple: 0, sick: 0, sickSlow: 1, sickDrain: 0,
-      stress: 0, stressMul: 1, suppress: 0, suppressCd: 1,
+      stress: 0, stressMul: 1, suppress: 0, suppressCd: 1, rush: 0,
     },
     mods: { precise: 0, resist: 0, skipBacklash: 0 },
     backlashAt: BACKLASH_EVERY,

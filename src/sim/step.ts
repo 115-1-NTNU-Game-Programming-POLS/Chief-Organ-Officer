@@ -25,7 +25,7 @@ export function stepWorld(w: World, input: Input): void {
   if (len > 0) {
     ix /= len; iz /= len;
     p.dirX = ix; p.dirZ = iz;
-    const speed = w.stats.speed * (w.timers.stress > 0 ? 1.2 : 1) * (w.timers.sick > 0 ? w.timers.sickSlow : 1);
+    const speed = w.stats.speed * (w.timers.stress > 0 ? 1.2 : 1) * (w.timers.rush > 0 ? 1.5 : 1) * (w.timers.sick > 0 ? w.timers.sickSlow : 1);
     p.x = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, p.x + ix * speed * DT));
     p.z = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, p.z + iz * speed * DT));
   }

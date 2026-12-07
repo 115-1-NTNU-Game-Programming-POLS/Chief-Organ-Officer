@@ -174,6 +174,7 @@ export class Hud {
       [true, '免疫抑制：標記失效、武器變慢', t.suppress],
       [true, '起身走走：武器停火', t.disarm],
       [false, '壓力爆發：加速並增傷', t.stress],
+      [false, '腎上腺素：加速並短暫無敵', t.rush],
       [false, '通宵：所有傷害 ×3', t.triple],
       [false, '硬撐：傷害 +40%，部分武器變慢', t.overdrive],
       [false, '熬夜：經驗 ×2', t.xpBoost],

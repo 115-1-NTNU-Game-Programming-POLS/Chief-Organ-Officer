@@ -189,7 +189,10 @@ export class Sound {
           if (!this.ready_('pulse', 150)) break;
           if (e.tone === 0) { this.tone('sawtooth', 90, 40, 0.35, 0.1); this.burst('lowpass', 1200, 200, 0.3, 0.07); }
           else if (e.tone === 1) { this.tone('sine', 420, 90, 0.6, 0.16); this.burst('highpass', 2500, 600, 0.4, 0.06); }
-          else for (const [i, f] of [1175, 1568].entries()) this.tone('sine', f, f * 1.02, 0.35, 0.05, i * 0.06);
+          else if (e.tone === 2) for (const [i, f] of [1175, 1568].entries()) this.tone('sine', f, f * 1.02, 0.35, 0.05, i * 0.06);
+          else if (e.tone === 3) { this.tone('sine', 180, 330, 0.6, 0.09); this.burst('lowpass', 700, 250, 0.4, 0.05); }
+          else if (e.tone === 4) { this.burst('highpass', 1200, 3500, 0.18, 0.16); this.tone('sine', 220, 110, 0.18, 0.1); }
+          else this.tone('sawtooth', 200, 760, 0.3, 0.07);
           break;
         case 'summon':
           if (this.ready_('summon', 200)) for (const [i, f] of [660, 880, 990].entries()) this.tone('triangle', f, f * 1.5, 0.18, 0.05, i * 0.05);

@@ -56,7 +56,7 @@ export const ADAPT = {
 } as const;
 
 /** Skills the captain casts by himself on a cooldown, drawn from the same upgrade cards as weapons. */
-export const DUTY_IDS = ['summon', 'plug', 'present'] as const;
+export const DUTY_IDS = ['summon', 'plug', 'present', 'fever', 'cough', 'adrenaline'] as const;
 export type DutyId = (typeof DUTY_IDS)[number];
 export const MAX_DUTIES = 3;
 export const MAX_DUTY_LEVEL = 4;
@@ -64,6 +64,9 @@ export const MAX_DUTY_LEVEL = 4;
 export interface SummonStats { cd: number; count: number; life: number; dmg: number; speed: number }
 export interface PlugStats { cd: number; radius: number; life: number; ahead: number }
 export interface PresentStats { cd: number; radius: number; mark: number }
+export interface FeverStats { cd: number; radius: number; slow: number }
+export interface CoughStats { cd: number; radius: number; dmg: number; knock: number }
+export interface AdrenalineStats { cd: number; dur: number; guard: number }
 
 /** Cytokines call white cells over to help for a while. */
 export const summon = (lv: number): SummonStats => ({ cd: 22 - 2 * (lv - 1), count: 2 + lv, life: 10, dmg: 4 + 1.5 * (lv - 1), speed: 7 });
@@ -71,6 +74,15 @@ export const summon = (lv: number): SummonStats => ({ cd: 22 - 2 * (lv - 1), cou
 export const plug = (lv: number): PlugStats => ({ cd: 15 - 1.5 * (lv - 1), radius: 2.2 + 0.4 * (lv - 1), life: 3.5 + 0.7 * (lv - 1), ahead: 3.6 });
 /** A dendritic cell shows the pathogen to the others, so every enemy near is marked. */
 export const present = (lv: number): PresentStats => ({ cd: 16 - 1.5 * (lv - 1), radius: 14, mark: 3 + 0.6 * (lv - 1) });
+
+/** A fever slows the growth of many germs, so everything near the captain crawls for a few seconds. */
+export const fever = (lv: number): FeverStats => ({ cd: 26 - 2 * (lv - 1), radius: 11 + (lv - 1), slow: 4 + 0.6 * (lv - 1) });
+/** The cough reflex clears the airway: a short burst that shoves everything nearby outward. */
+export const cough = (lv: number): CoughStats => ({ cd: 14 - 1.5 * (lv - 1), radius: 6 + 0.6 * (lv - 1), dmg: 3 + 1.2 * (lv - 1), knock: 55 });
+/** Adrenaline speeds the captain up and gives a moment of grace, but only fires when enemies crowd in. */
+export const adrenaline = (lv: number): AdrenalineStats => ({ cd: 30 - 3 * (lv - 1), dur: 3 + 0.5 * (lv - 1), guard: 0.8 + 0.2 * (lv - 1) });
+/** Enemies this close, and at least this many of them, trigger adrenaline. */
+export const ADRENALINE_TRIGGER = { radius: 4.5, count: 3 } as const;
 
 export const PERK_IDS = ['speed', 'magnet', 'damage', 'cooldown', 'area', 'maxhp', 'xp', 'regen', 'mark'] as const;
 export type PerkId = (typeof PERK_IDS)[number];

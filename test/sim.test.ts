@@ -526,7 +526,7 @@ describe('boss', () => {
 });
 
 describe('duties', () => {
-  const give = (w: ReturnType<typeof running>, id: 'summon' | 'plug' | 'present', level = 1) => {
+  const give = (w: ReturnType<typeof running>, id: (typeof DUTY_IDS)[number], level = 1) => {
     w.weapons.length = 0;
     applyCard(w, { kind: 'duty', id, isNew: true });
     w.duties[0]!.level = level;
@@ -943,5 +943,79 @@ describe('declining a decision', () => {
     applyCard(w, { kind: 'decline' });
     expect(w.player.hp).toBe(w.stats.maxHp);
     expect(w.debt).toBe(0);
+  });
+});
+
+describe('fever, cough and adrenaline', () => {
+  const setup = (id: (typeof DUTY_IDS)[number], level = 1) => {
+    const w = running(71);
+    w.spawnAcc = -1e9; w.burstAcc = 1e9;
+    w.weapons.length = 0;
+    w.player.hp = w.stats.maxHp = 1e6;
+    applyCard(w, { kind: 'duty', id, isNew: true });
+    w.duties[0]!.level = level;
+    w.duties[0]!.cd = 0;
+    return w;
+  };
+  const dist = (w: ReturnType<typeof running>, i: number) => Math.hypot(w.enemies.x[i]! - w.player.x, w.enemies.z[i]! - w.player.z);
+
+  it('fever slows every enemy in range and leaves the far ones alone', () => {
+    const w = setup('fever');
+    spawnEnemy(w, EnemyType.Salesman, 5, 0);
+    spawnEnemy(w, EnemyType.Virus, -4, 4);
+    spawnEnemy(w, EnemyType.Salesman, 30, 0);
+    for (let k = 0; k < 3; k++) stepWorld(w, idle);
+    expect(w.enemies.slow[0]!).toBeGreaterThan(1);
+    expect(w.enemies.slow[1]!).toBeGreaterThan(1);
+    expect(w.enemies.slow[2]!).toBe(0);
+    expect(w.duties[0]!.cd).toBeGreaterThan(20);
+  });
+
+  it('fever waits for something to slow instead of wasting its cooldown', () => {
+    const w = setup('fever');
+    for (let k = 0; k < 5; k++) stepWorld(w, idle);
+    expect(w.duties[0]!.cd).toBeLessThan(1);
+  });
+
+  it('cough shoves enemies outward and hurts them, only inside its radius', () => {
+    const w = setup('cough');
+    spawnEnemy(w, EnemyType.Collector, 2.5, 0);
+    spawnEnemy(w, EnemyType.Collector, 40, 0);
+    w.enemies.hp[0] = w.enemies.hp[1] = 5000;
+    const before = dist(w, 0);
+    for (let k = 0; k < 30; k++) { w.player.invuln = 1; stepWorld(w, idle); }
+    expect(dist(w, 0)).toBeGreaterThan(before + 1.2);
+    expect(w.enemies.hp[0]!).toBeLessThan(5000);
+    expect(w.enemies.hp[1]!).toBe(5000);
+  });
+
+  it('adrenaline fires only when three enemies are close, then speeds the captain and shields them briefly', () => {
+    const few = setup('adrenaline');
+    spawnEnemy(few, EnemyType.Salesman, 2, 0);
+    spawnEnemy(few, EnemyType.Salesman, -2, 0);
+    for (let k = 0; k < 5; k++) stepWorld(few, idle);
+    expect(few.timers.rush).toBe(0);
+
+    const w = setup('adrenaline');
+    for (const [x, z] of [[2, 0], [-2, 0], [0, 2]] as const) spawnEnemy(w, EnemyType.Salesman, x, z);
+    stepWorld(w, idle);
+    expect(w.timers.rush).toBeGreaterThan(2);
+    expect(w.player.invuln).toBeGreaterThan(0.5);
+    const x0 = w.player.x;
+    for (let k = 0; k < 30; k++) stepWorld(w, { x: 1, z: 0 });
+    const boosted = w.player.x - x0;
+    const base = setup('adrenaline');
+    base.duties.length = 0;
+    const b0 = base.player.x;
+    for (let k = 0; k < 30; k++) stepWorld(base, { x: 1, z: 0 });
+    expect(boosted).toBeGreaterThan((base.player.x - b0) * 1.3);
+  });
+
+  it('all three show up on pause summaries and card text', () => {
+    const w = started(72);
+    for (const id of ['fever', 'cough', 'adrenaline'] as const) applyCard(w, { kind: 'duty', id, isNew: true });
+    const names = buildSummary(w).map((i) => i.name);
+    expect(names).toEqual(expect.arrayContaining(['發燒', '咳嗽反射', '腎上腺素']));
+    expect(buildSummary(w).every((i) => i.icon.startsWith('<svg'))).toBe(true);
   });
 });

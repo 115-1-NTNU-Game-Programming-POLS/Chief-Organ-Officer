@@ -1,6 +1,6 @@
 import { MAX_PROJECTILES, MAX_ZONES } from './config.ts';
 import {
-  antibody, complement, cortisol, cytokine, inflammation, isStrong, macrophage, nets, plug, present, summon,
+  ADRENALINE_TRIGGER, adrenaline, antibody, complement, cortisol, cough, cytokine, fever, inflammation, isStrong, macrophage, nets, plug, present, summon,
   type BaseWeaponId, type StrongWeaponId,
 } from './data.ts';
 import { damageEnemy, pushEvent } from './combat.ts';
@@ -210,6 +210,54 @@ export function updateDuties(w: World, dt: number): void {
         z.kind[k] = 1;
         z.x[k] = p.x + p.dirX * s.ahead; z.z[k] = p.z + p.dirZ * s.ahead;
         z.r[k] = s.radius * w.stats.area; z.life[k] = s.life; z.delay[k] = 0; z.tick[k] = 0;
+        fired = true;
+        break;
+      }
+      case 'fever': {
+        const s = fever(d.level);
+        cd = s.cd;
+        const r2 = s.radius * s.radius;
+        let n = 0;
+        for (let i = 0; i < e.n; i++) {
+          if (!e.alive[i]) continue;
+          const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z;
+          if (dx * dx + dz * dz > r2) continue;
+          e.slow[i] = Math.max(e.slow[i]!, s.slow);
+          n++;
+        }
+        if (n > 0) { fired = true; pushEvent(w, { t: 'pulse', x: p.x, z: p.z, radius: s.radius, tone: 3 }); }
+        break;
+      }
+      case 'cough': {
+        const s = cough(d.level);
+        cd = s.cd;
+        const r = s.radius * w.stats.area, r2 = r * r;
+        let n = 0;
+        for (let i = 0; i < e.n; i++) {
+          if (!e.alive[i]) continue;
+          const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z, q = dx * dx + dz * dz;
+          if (q > r2) continue;
+          const dist = Math.sqrt(q) || 1;
+          damageEnemy(w, i, s.dmg, { area: true, knock: s.knock, kx: dx / dist, kz: dz / dist });
+          n++;
+        }
+        if (n > 0) { fired = true; pushEvent(w, { t: 'pulse', x: p.x, z: p.z, radius: r, tone: 4 }); }
+        break;
+      }
+      case 'adrenaline': {
+        const s = adrenaline(d.level);
+        cd = s.cd;
+        const r2 = ADRENALINE_TRIGGER.radius * ADRENALINE_TRIGGER.radius;
+        let near = 0;
+        for (let i = 0; i < e.n && near < ADRENALINE_TRIGGER.count; i++) {
+          if (!e.alive[i]) continue;
+          const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z;
+          if (dx * dx + dz * dz <= r2) near++;
+        }
+        if (near < ADRENALINE_TRIGGER.count) break;
+        w.timers.rush = s.dur;
+        p.invuln = Math.max(p.invuln, s.guard);
+        pushEvent(w, { t: 'pulse', x: p.x, z: p.z, radius: 3, tone: 5 });
         fired = true;
         break;
       }
