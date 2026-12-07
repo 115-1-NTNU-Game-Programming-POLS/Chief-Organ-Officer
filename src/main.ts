@@ -11,7 +11,8 @@ type Phase = 'title' | 'playing' | 'paused' | 'over';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
-const debug = params.has('debug');
+// Dev server only: the production build drops the debug hooks (window.__coo and the stats overlay).
+const debug = import.meta.env.DEV && params.has('debug');
 
 /** Probes a throwaway canvas so the game canvas keeps the context attributes the renderer asks for. */
 function webgl2Available(): boolean {
