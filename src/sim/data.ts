@@ -237,9 +237,52 @@ export const modCount = (wp: { mods: number }): number => {
   return n;
 };
 
+/**
+ * Modifications a duty can take, drawn like weapon mods but capped at MAX_MODS_PER_DUTY because each duty has only three.
+ * `skin` recolours the duty's pulse ring; 0 keeps its own colour.
+ */
+export const DUTY_MODS = [
+  { id: 'summon.swarm', duty: 'summon', axis: 'count', skin: 3 },
+  { id: 'summon.durable', duty: 'summon', axis: 'effect', skin: 4 },
+  { id: 'summon.heavy', duty: 'summon', axis: 'damage', skin: 6 },
+  { id: 'plug.twin', duty: 'plug', axis: 'count', skin: 3 },
+  { id: 'plug.broad', duty: 'plug', axis: 'range', skin: 1 },
+  { id: 'plug.lasting', duty: 'plug', axis: 'effect', skin: 5 },
+  { id: 'present.wide', duty: 'present', axis: 'range', skin: 4 },
+  { id: 'present.long', duty: 'present', axis: 'effect', skin: 2 },
+  { id: 'present.rapid', duty: 'present', axis: 'speed', skin: 8 },
+  { id: 'fever.wide', duty: 'fever', axis: 'range', skin: 1 },
+  { id: 'fever.deep', duty: 'fever', axis: 'effect', skin: 5 },
+  { id: 'fever.rapid', duty: 'fever', axis: 'speed', skin: 8 },
+  { id: 'cough.wide', duty: 'cough', axis: 'range', skin: 4 },
+  { id: 'cough.heavy', duty: 'cough', axis: 'damage', skin: 6 },
+  { id: 'cough.surge', duty: 'cough', axis: 'effect', skin: 2 },
+  { id: 'adrenaline.long', duty: 'adrenaline', axis: 'effect', skin: 5 },
+  { id: 'adrenaline.eager', duty: 'adrenaline', axis: 'shape', skin: 7 },
+  { id: 'adrenaline.rapid', duty: 'adrenaline', axis: 'speed', skin: 8 },
+] as const;
+export type DutyModId = (typeof DUTY_MODS)[number]['id'];
+export type DutyModDef = (typeof DUTY_MODS)[number];
+export const MAX_MODS_PER_DUTY = 2;
+export const DUTY_MOD_MIN_LEVEL = 2;
+
+export const DUTY_MOD_BIT: Record<DutyModId, number> = (() => {
+  const seen: Partial<Record<DutyId, number>> = {};
+  const out = {} as Record<DutyModId, number>;
+  for (const m of DUTY_MODS) {
+    const n = seen[m.duty] ?? 0;
+    seen[m.duty] = n + 1;
+    out[m.id] = 1 << n;
+  }
+  return out;
+})();
+
+export const hasDutyMod = (d: { mods: number }, id: DutyModId): boolean => (d.mods & DUTY_MOD_BIT[id]) !== 0;
+
 export type Card =
   | { kind: 'weapon'; id: WeaponId; isNew: boolean }
   | { kind: 'mod'; id: ModId }
+  | { kind: 'dutymod'; id: DutyModId }
   | { kind: 'advance'; id: AdvanceId; tier: 1 | 2 }
   | { kind: 'perk'; id: PerkId }
   | { kind: 'heal' }

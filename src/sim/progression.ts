@@ -1,6 +1,6 @@
 import { DECLINE_HEAL, MAX_DEBT, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, UPGRADES_PER_DECISION } from './config.ts';
 import {
-  ADAPT, ADVANCE_AT, ADVANCE_DEF, ADVANCE_DEFS, BASE_WEAPON_IDS, CHARACTER_DEFS, resolveAdvance, cortisol, MAX_MODS_PER_WEAPON, MOD_BIT, MOD_MIN_LEVEL, modCount, MODS, DECISION_DEF, DECISION_TIER_WEIGHT, DECISIONS, DUTY_IDS, EnemyType, isCharacter, isStrong, MARK_WEAPONS,
+  ADAPT, ADVANCE_AT, ADVANCE_DEF, ADVANCE_DEFS, BASE_WEAPON_IDS, CHARACTER_DEFS, resolveAdvance, cortisol, DUTY_MOD_BIT, DUTY_MOD_MIN_LEVEL, DUTY_MODS, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MOD_BIT, MOD_MIN_LEVEL, modCount, MODS, DECISION_DEF, DECISION_TIER_WEIGHT, DECISIONS, DUTY_IDS, EnemyType, isCharacter, isStrong, MARK_WEAPONS,
   MAX_DUTIES, MAX_DUTY_LEVEL, PERK_IDS, WEAPON_IDS, type Card, type DecisionId, type PerkId, type Stats, type WeaponId,
 } from './data.ts';
 import { damageEnemy, pushEvent, xpMul } from './combat.ts';
@@ -75,6 +75,11 @@ export function drawCards(w: World): Card[] {
     if (isStrong(wp.id) || wp.level < MOD_MIN_LEVEL || modCount(wp) >= MAX_MODS_PER_WEAPON) continue;
     const open = MODS.filter((m) => m.weapon === wp.id && (wp.mods & MOD_BIT[m.id]) === 0);
     if (open.length > 0) pool.push({ card: { kind: 'mod', id: w.rng.pick(open).id }, weight: 2.2 });
+  }
+  for (const d of w.duties) {
+    if (d.level < DUTY_MOD_MIN_LEVEL || modCount(d) >= MAX_MODS_PER_DUTY) continue;
+    const open = DUTY_MODS.filter((m) => m.duty === d.id && (d.mods & DUTY_MOD_BIT[m.id]) === 0);
+    if (open.length > 0) pool.push({ card: { kind: 'dutymod', id: w.rng.pick(open).id }, weight: 2 });
   }
   for (const id of DUTY_IDS) {
     const owned = w.duties.find((x) => x.id === id);
@@ -277,7 +282,7 @@ export function applyCard(w: World, card: Card): void {
       w.player.hp = Math.min(w.stats.maxHp, w.player.hp + w.stats.maxHp * DECLINE_HEAL);
       break;
     case 'duty': {
-      if (card.isNew) w.duties.push({ id: card.id, level: 1, cd: 3 });
+      if (card.isNew) w.duties.push({ id: card.id, level: 1, cd: 3, mods: 0, skin: 0 });
       else {
         const d = w.duties.find((x) => x.id === card.id);
         if (d) d.level = Math.min(MAX_DUTY_LEVEL, d.level + 1);
@@ -290,6 +295,12 @@ export function applyCard(w: World, card: Card): void {
         const wp = w.weapons.find((x) => x.id === card.id);
         if (wp) wp.level = Math.min(MAX_WEAPON_LEVEL, wp.level + 1);
       }
+      break;
+    }
+    case 'dutymod': {
+      const def = DUTY_MODS.find((m) => m.id === card.id)!;
+      const d = w.duties.find((x) => x.id === def.duty);
+      if (d) { d.mods |= DUTY_MOD_BIT[def.id]; d.skin = def.skin; }
       break;
     }
     case 'mod': {

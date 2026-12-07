@@ -23,7 +23,7 @@ export type SimEvent =
   | { t: 'boss'; variant: number }
   | { t: 'bossDown'; x: number; z: number }
   | { t: 'blast'; x: number; z: number; radius: number }
-  | { t: 'pulse'; x: number; z: number; radius: number; tone: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 }
+  | { t: 'pulse'; x: number; z: number; radius: number; tone: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7; skin?: number }
   | { t: 'advance'; x: number; z: number; skin: number }
   | { t: 'summon'; x: number; z: number }
   | { t: 'terrain'; kind: number; x: number; z: number }
@@ -143,6 +143,10 @@ export interface DutyState {
   id: DutyId;
   level: number;
   cd: number;
+  /** Bit set of the mods taken, see DUTY_MOD_BIT. */
+  mods: number;
+  /** Colour skin of the latest mod; 0 keeps the duty's own colour. */
+  skin: number;
 }
 
 export interface WeaponState {

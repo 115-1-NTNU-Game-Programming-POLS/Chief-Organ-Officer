@@ -1,4 +1,4 @@
-import { ADRENALINE_TRIGGER, BACKLASH_EVERY, CHARACTER_DEFS, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, hasMod, modCount, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
+import { ADRENALINE_TRIGGER, BACKLASH_EVERY, CHARACTER_DEFS, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -143,7 +143,10 @@ export function buildSummary(w: World): BuildItem[] {
     const taken = MODS.filter((m) => m.weapon === x.id && hasMod(x, m.id)).map((m) => MOD_TEXT[m.id].title);
     items.push({ icon: ICONS[x.id] ?? '', name: WEAPONS[x.id].title, level: x.level, body: taken.length > 0 ? `改造：${taken.join('、')}` : WEAPONS[x.id].body, kind: 'weapon' });
   }
-  for (const x of w.duties) items.push({ icon: ICONS[x.id] ?? '', name: DUTIES[x.id].title, level: x.level, body: DUTIES[x.id].body, kind: 'duty' });
+  for (const x of w.duties) {
+    const taken = DUTY_MODS.filter((m) => m.duty === x.id && hasDutyMod(x, m.id)).map((m) => DUTY_MOD_TEXT[m.id].title);
+    items.push({ icon: ICONS[x.id] ?? '', name: DUTIES[x.id].title, level: x.level, body: taken.length > 0 ? `改造：${taken.join('、')}` : DUTIES[x.id].body, kind: 'duty' });
+  }
   for (const [id, lv] of Object.entries(w.perkLevels)) {
     const p = PERKS[id as PerkId];
     if (p && lv > 0) items.push({ icon: ICONS[id] ?? '', name: p.title, level: lv, body: `每級：${p.body}`, kind: 'perk' });
@@ -239,6 +242,27 @@ export const ADVANCE_TEXT: Record<AdvanceId, { title: string; first: string; sec
   },
 };
 
+const DUTY_MOD_TEXT: Record<DutyModId, { title: string; body: string }> = {
+  'summon.swarm': { title: '囊泡群', body: '每次多召來 3 個囊泡。' },
+  'summon.durable': { title: '長效囊泡', body: '協防時間 +60%。' },
+  'summon.heavy': { title: '滿載貨物', body: '囊泡的傷害 +60%。' },
+  'plug.twin': { title: '雙面織網', body: '在前進方向的前後各織出一道屏障。' },
+  'plug.broad': { title: '寬幅織網', body: '屏障半徑 +50%。' },
+  'plug.lasting': { title: '穩定纖維', body: '屏障持續時間 +70%。' },
+  'present.wide': { title: '廣域呈現', body: '標記範圍的半徑 +50%。' },
+  'present.long': { title: '持久展示', body: '標記時間 +80%。' },
+  'present.rapid': { title: '快速循環', body: '冷卻時間縮短 25%。' },
+  'fever.wide': { title: '擴散訊號', body: '範圍的半徑 +40%。' },
+  'fever.deep': { title: '持續抑制', body: '減速時間 +60%。' },
+  'fever.rapid': { title: '快速循環', body: '冷卻時間縮短 25%。' },
+  'cough.wide': { title: '大量釋放', body: '範圍的半徑 +40%。' },
+  'cough.heavy': { title: '濃縮內容物', body: '傷害 +60%。' },
+  'cough.surge': { title: '高壓噴出', body: '擊退 +80%。' },
+  'adrenaline.long': { title: '持續供能', body: '加速時間 +60%。' },
+  'adrenaline.eager': { title: '提早反應', body: `只要 ${ADRENALINE_TRIGGER.count - 1} 隻敵人貼近就施放。` },
+  'adrenaline.rapid': { title: '快速循環', body: '冷卻時間縮短 25%。' },
+};
+
 export const modTitle = (id: ModId): string => MOD_TEXT[id].title;
 
 const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '蛋白質聚集體', '巨型病毒', '出芽病毒', '病毒工廠', '出芽顆粒', '巨型病毒的囊泡炸彈', '氧化壓力區'];
@@ -302,6 +326,19 @@ export function describeCard(card: Card, w: World): CardView {
         body: `${WEAPONS[def.weapon].title}：${MOD_TEXT[card.id].body}`,
         level: `改造 ${have} → ${have + 1} / ${MAX_MODS_PER_WEAPON}`,
         icon: ICONS[def.weapon]!,
+        tone: 'weapon',
+      };
+    }
+    case 'dutymod': {
+      const def = DUTY_MODS.find((m) => m.id === card.id)!;
+      const own = w.duties.find((x) => x.id === def.duty);
+      const have = own ? modCount(own) : 0;
+      return {
+        title: DUTY_MOD_TEXT[card.id].title,
+        tag: `改造・${MOD_AXIS[def.axis]}`,
+        body: `${DUTIES[def.duty].title}：${DUTY_MOD_TEXT[card.id].body}`,
+        level: `改造 ${have} → ${have + 1} / ${MAX_MODS_PER_DUTY}`,
+        icon: ICONS[def.duty]!,
         tone: 'weapon',
       };
     }

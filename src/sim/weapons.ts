@@ -1,12 +1,12 @@
 import { BILE_ENEMY_DAMAGE, BILE_PLAYER_DAMAGE, BILE_TICK, MAX_PROJECTILES, MAX_ZONES } from './config.ts';
 import { contactScale, hpScale } from './difficulty.ts';
 import {
-  ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, complement, cortisol, cough, cytokine, fever, hasMod, inflammation, isStrong, macrophage, nets, plug, present, summon,
-  type BaseWeaponId, type StrongWeaponId,
+  ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, complement, cortisol, cough, cytokine, fever, hasDutyMod, hasMod, inflammation, isStrong, macrophage, nets, plug, present, summon,
+  type BaseWeaponId, type DutyModId, type StrongWeaponId,
 } from './data.ts';
 import { damageEnemy, hurtPlayer, pushEvent } from './combat.ts';
 import { queryGrid } from './spatial.ts';
-import type { WeaponState, World } from './world.ts';
+import type { DutyState, WeaponState, World } from './world.ts';
 
 function nearestEnemy(w: World, x: number, z: number, r: number): number {
   const e = w.enemies;
@@ -222,6 +222,8 @@ function dutyCooldownMul(w: World): number {
   return w.timers.suppress > 0 ? w.timers.suppressCd : 1;
 }
 
+const mod = (d: DutyState, id: DutyModId): boolean => hasDutyMod(d, id);
+
 export function updateDuties(w: World, dt: number): void {
   if (w.timers.disarm > 0) return;
   const p = w.player, e = w.enemies;
@@ -233,76 +235,87 @@ export function updateDuties(w: World, dt: number): void {
     switch (d.id) {
       case 'present': {
         const s = present(d.level);
-        cd = s.cd;
-        const r2 = s.radius * s.radius;
+        const radius = s.radius * (mod(d, 'present.wide') ? 1.5 : 1);
+        cd = s.cd * (mod(d, 'present.rapid') ? 0.75 : 1);
+        const markFor = s.mark * (mod(d, 'present.long') ? 1.8 : 1);
+        const r2 = radius * radius;
         let n = 0;
         for (let i = 0; i < e.n; i++) {
           if (!e.alive[i]) continue;
           const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z;
           if (dx * dx + dz * dz > r2) continue;
-          if (w.timers.suppress <= 0) e.mark[i] = Math.max(e.mark[i]!, s.mark * w.stats.markDuration);
+          if (w.timers.suppress <= 0) e.mark[i] = Math.max(e.mark[i]!, markFor * w.stats.markDuration);
           n++;
         }
-        if (n > 0) { fired = true; pushEvent(w, { t: 'pulse', x: p.x, z: p.z, radius: s.radius, tone: 2 }); }
+        if (n > 0) { fired = true; pushEvent(w, { t: 'pulse', x: p.x, z: p.z, radius, tone: 2, skin: d.skin }); }
         break;
       }
       case 'plug': {
         const s = plug(d.level);
         cd = s.cd;
         if (w.zones.n >= MAX_ZONES || w.enemies.n === 0) break;
-        const z = w.zones, k = z.n++;
-        z.kind[k] = 1;
         const reach = s.ahead * w.stats.area;
-        z.x[k] = p.x + p.dirX * reach; z.z[k] = p.z + p.dirZ * reach;
-        z.r[k] = s.radius * w.stats.area; z.life[k] = s.life; z.delay[k] = 0; z.tick[k] = 0;
+        const radius = s.radius * w.stats.area * (mod(d, 'plug.broad') ? 1.5 : 1);
+        const life = s.life * (mod(d, 'plug.lasting') ? 1.7 : 1);
+        for (const side of mod(d, 'plug.twin') ? [1, -1] : [1]) {
+          if (w.zones.n >= MAX_ZONES) break;
+          const z = w.zones, k = z.n++;
+          z.kind[k] = 1;
+          z.x[k] = p.x + p.dirX * reach * side; z.z[k] = p.z + p.dirZ * reach * side;
+          z.r[k] = radius; z.life[k] = life; z.delay[k] = 0; z.tick[k] = 0;
+        }
         fired = true;
         break;
       }
       case 'fever': {
         const s = fever(d.level);
-        cd = s.cd;
-        const r2 = s.radius * s.radius;
+        const radius = s.radius * (mod(d, 'fever.wide') ? 1.4 : 1);
+        cd = s.cd * (mod(d, 'fever.rapid') ? 0.75 : 1);
+        const slow = s.slow * (mod(d, 'fever.deep') ? 1.6 : 1);
+        const r2 = radius * radius;
         let n = 0;
         for (let i = 0; i < e.n; i++) {
           if (!e.alive[i]) continue;
           const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z;
           if (dx * dx + dz * dz > r2) continue;
-          e.slow[i] = Math.max(e.slow[i]!, s.slow);
+          e.slow[i] = Math.max(e.slow[i]!, slow);
           n++;
         }
-        if (n > 0) { fired = true; pushEvent(w, { t: 'pulse', x: p.x, z: p.z, radius: s.radius, tone: 3 }); }
+        if (n > 0) { fired = true; pushEvent(w, { t: 'pulse', x: p.x, z: p.z, radius, tone: 3, skin: d.skin }); }
         break;
       }
       case 'cough': {
         const s = cough(d.level);
         cd = s.cd;
-        const r = s.radius * w.stats.area, r2 = r * r;
+        const r = s.radius * w.stats.area * (mod(d, 'cough.wide') ? 1.4 : 1), r2 = r * r;
+        const dmg = s.dmg * (mod(d, 'cough.heavy') ? 1.6 : 1), knock = s.knock * (mod(d, 'cough.surge') ? 1.8 : 1);
         let n = 0;
         for (let i = 0; i < e.n; i++) {
           if (!e.alive[i]) continue;
           const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z, q = dx * dx + dz * dz;
           if (q > r2) continue;
           const dist = Math.sqrt(q) || 1;
-          damageEnemy(w, i, s.dmg, { area: true, knock: s.knock, kx: dx / dist, kz: dz / dist });
+          damageEnemy(w, i, dmg, { area: true, knock, kx: dx / dist, kz: dz / dist });
           n++;
         }
-        if (n > 0) { fired = true; pushEvent(w, { t: 'pulse', x: p.x, z: p.z, radius: r, tone: 4 }); }
+        if (n > 0) { fired = true; pushEvent(w, { t: 'pulse', x: p.x, z: p.z, radius: r, tone: 4, skin: d.skin }); }
         break;
       }
       case 'adrenaline': {
         const s = adrenaline(d.level);
-        cd = s.cd;
+        cd = s.cd * (mod(d, 'adrenaline.rapid') ? 0.75 : 1);
+        const need = mod(d, 'adrenaline.eager') ? ADRENALINE_TRIGGER.count - 1 : ADRENALINE_TRIGGER.count;
         const r2 = ADRENALINE_TRIGGER.radius * ADRENALINE_TRIGGER.radius;
         let near = 0;
-        for (let i = 0; i < e.n && near < ADRENALINE_TRIGGER.count; i++) {
+        for (let i = 0; i < e.n && near < need; i++) {
           if (!e.alive[i]) continue;
           const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z;
           if (dx * dx + dz * dz <= r2) near++;
         }
-        if (near < ADRENALINE_TRIGGER.count) break;
-        w.timers.rush = s.dur;
+        if (near < need) break;
+        w.timers.rush = s.dur * (mod(d, 'adrenaline.long') ? 1.6 : 1);
         p.invuln = Math.max(p.invuln, s.guard);
-        pushEvent(w, { t: 'pulse', x: p.x, z: p.z, radius: 3, tone: 5 });
+        pushEvent(w, { t: 'pulse', x: p.x, z: p.z, radius: 3, tone: 5, skin: d.skin });
         fired = true;
         break;
       }
@@ -311,12 +324,14 @@ export function updateDuties(w: World, dt: number): void {
         cd = s.cd;
         if (w.enemies.n === 0) break;
         const pr = w.projectiles;
-        for (let c = 0; c < s.count && pr.n < MAX_PROJECTILES; c++) {
-          const a = (c / s.count) * Math.PI * 2, j = pr.n++;
+        const count = s.count + (mod(d, 'summon.swarm') ? 3 : 0);
+        const life = s.life * (mod(d, 'summon.durable') ? 1.6 : 1), dmg = s.dmg * (mod(d, 'summon.heavy') ? 1.6 : 1);
+        for (let c = 0; c < count && pr.n < MAX_PROJECTILES; c++) {
+          const a = (c / count) * Math.PI * 2, j = pr.n++;
           pr.kind[j] = 1;
           pr.x[j] = p.x + Math.cos(a) * 1.2; pr.z[j] = p.z + Math.sin(a) * 1.2;
           pr.vx[j] = Math.cos(a) * s.speed; pr.vz[j] = Math.sin(a) * s.speed;
-          pr.life[j] = s.life; pr.dmg[j] = s.dmg; pr.pierce[j] = 99; pr.mark[j] = 0;
+          pr.life[j] = life; pr.dmg[j] = dmg; pr.pierce[j] = 99; pr.mark[j] = 0;
           pr.targetUid[j] = 0; pr.lastUid[j] = 0;
         }
         pushEvent(w, { t: 'summon', x: p.x, z: p.z });

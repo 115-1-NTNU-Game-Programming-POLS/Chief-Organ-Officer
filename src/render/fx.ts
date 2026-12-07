@@ -155,7 +155,7 @@ export class Fx {
           this.shake = Math.max(this.shake, 0.12 * rf);
           break;
         case 'pulse': {
-          const c: Rgb = PULSE_COLORS[e.tone] ?? PULSE_COLORS[2]!;
+          const c: Rgb = skinColor(e.skin ?? 0, PULSE_COLORS[e.tone] ?? PULSE_COLORS[2]!);
           this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: e.tone === 0 ? 0.6 : 0.9, follow: true, color: c });
           this.flashLight(e.x, e.z, c, 14, 0.35);
           this.shake = Math.max(this.shake, (e.tone === 0 ? 0.1 : e.tone === 1 ? 0.4 : 0) * rf);
