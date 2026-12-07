@@ -80,7 +80,7 @@ tools/sim/    在 Node 中以種子重複跑整局的無頭平衡模擬
 
 ## 部署
 
-前作的 Vite 設定使用相對路徑 `base: './'`，並已在 GitHub Pages 上運作，因此本作沿用，避免倉庫名稱大小寫造成的路徑問題。部署流程沿用前作 `.github/workflows/ci.yml` 的結構：驗證工作完成後，把 `dist` 以 `upload-pages-artifact` 上傳，再由獨立的部署工作發布，且在主分支上不取消進行中的部署。前作另有建置體積預算檢查（`tools/check-perf-budget.ts`），本作的對應是 `tools/check-budget.ts`：建置後把每種檔案類型的壓縮後大小加總，超過預算（JavaScript 260 kB、CSS 與 HTML 各 20 kB，目前約 162、3、2 kB）或出現沒有預算的檔案類型時失敗，並已加入 CI。目前 `.github/workflows/ci.yml` 只做驗證（型別檢查、測試、模擬層邊界檢查、建置）；`.github/workflows/pages.yml` 是手動觸發的部署流程，需要先在倉庫設定的 Pages 中把來源設為 GitHub Actions 才能執行，確認可以運作後再把觸發條件改成推送到主分支。本作沒有圖檔，體積主要來自程式、字型與音訊，預算用來防止之後失控。
+前作的 Vite 設定使用相對路徑 `base: './'`，並已在 GitHub Pages 上運作，因此本作沿用，避免倉庫名稱大小寫造成的路徑問題。部署流程沿用前作 `.github/workflows/ci.yml` 的結構：驗證工作完成後，把 `dist` 以 `upload-pages-artifact` 上傳，再由獨立的部署工作發布，且在主分支上不取消進行中的部署。前作另有建置體積預算檢查（`tools/check-perf-budget.ts`），本作的對應是 `tools/check-budget.ts`：建置後把每種檔案類型的壓縮後大小加總，超過預算（JavaScript 260 kB、CSS 與 HTML 各 20 kB，目前約 162、3、2 kB）或出現沒有預算的檔案類型時失敗，並已加入 CI。目前 `.github/workflows/ci.yml` 只做驗證（型別檢查、測試、模擬層邊界檢查、建置）；`.github/workflows/pages.yml` 是部署流程：倉庫的 Pages 來源已設為 GitHub Actions，每次推送到主分支都會重新執行驗證並發布，也保留手動觸發。網址是 https://115-1-ntnu-game-programming-pols.github.io/Chief-Organ-Officer/ 。本作沒有圖檔，體積主要來自程式、字型與音訊，預算用來防止之後失控。
 
 版本需在建立專案時鎖定。2026-12-07 查詢 npm，`three` 的最新版為 0.187.0，`vite` 為 8.4.1，`typescript` 為 7.0.2；前作使用 TypeScript 5.9.3 與 Vite 8.3.4。TypeScript 7 與前作工具鏈的相容性尚未驗證，建立專案時應以型別檢查與測試實測後再決定。Three.js 的 API 變動快，AI 輔助撰寫時容易套用舊版寫法，開發時應以安裝版本的型別定義與官方文件為準。
 

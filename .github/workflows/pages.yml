@@ -1,8 +1,10 @@
 name: Deploy to GitHub Pages
 
-# Manual on purpose: it needs Settings > Pages > Source set to "GitHub Actions" first. Once that is on, change the
-# trigger to `push` on main to deploy every merge.
+# Pages is set to the "GitHub Actions" source, so every push to main is verified and published. The manual trigger
+# stays for redeploying without a new commit.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
