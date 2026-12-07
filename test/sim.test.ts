@@ -847,9 +847,9 @@ describe('fall report', () => {
     w.hurtBy[EnemyType.Salesman] = 20;
     w.lastCause = CAUSE.Droplet;
     const r = investigate(w);
-    expect(r.main).toContain('機會菌');
+    expect(r.main).toContain('入侵細菌');
     expect(r.main).toContain('60%');
-    expect(r.last).toContain('飛沫');
+    expect(r.last).toContain('出芽顆粒');
     expect(r.tip).toContain('發炎反應');
     w.hurtBy.fill(0);
     expect(investigate(w).main).toContain('沒有');

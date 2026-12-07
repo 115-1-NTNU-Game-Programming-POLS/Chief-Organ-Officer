@@ -12,6 +12,11 @@ export interface EnemyDef {
   reforms: boolean;
 }
 
+/**
+ * The keys come from the predecessor's names; the cell version calls them: salesman = reactive oxygen,
+ * flyer = virion, opportunist = invading bacterium, virus = latent virus, collector = backlash (renamed in a later
+ * phase), boss = giant virus, sneezer = budding virus, colony = virus factory.
+ */
 export const ENEMY_DEFS: readonly EnemyDef[] = [
   { key: 'salesman', hp: 5, speed: 2.2, radius: 0.45, contact: 4, xp: 1, immune: false, reforms: false },
   { key: 'flyer', hp: 3, speed: 3.3, radius: 0.35, contact: 3, xp: 1, immune: false, reforms: false },

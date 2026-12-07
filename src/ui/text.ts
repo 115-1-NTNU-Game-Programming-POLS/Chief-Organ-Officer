@@ -76,7 +76,7 @@ const DECISION_TEXT: Record<DecisionId, DecisionText> = {
   friend: { title: '找朋友聊聊', body: '透支 -1，回復 20% ATP，並解除免疫抑制與發炎副作用。', fact: '情緒低落時可以找朋友聊，或找諮商、打 1925 安心專線（24 小時免付費）；有立即危險請打 119 或 110。', icon: 'chat' },
   coffee: { title: '午後咖啡', body: '25 秒內敵人的移動速度降為 20%，仍會靠近，碰到仍會受傷。', fact: '咖啡因讓人暫時比較不睏，但不能取代睡眠。', icon: 'cup' },
   pushthrough: { title: '硬撐不休息', body: '90 秒內所有傷害 +40%，但抗體與發炎反應的冷卻延長 50%。', fact: '感冒主要靠休息與補水，硬撐不會好得比較快。', icon: 'bed' },
-  leftover: { title: '吃室友剩的抗生素', body: '立刻清除場上所有機會菌；之後出現的機會菌血量 +50%。', fact: '抗生素只對細菌有效；別人的剩藥不一定對你的病，亂吃可能拉肚子，也會讓細菌更容易產生抗藥性。', icon: 'pill' },
+  leftover: { title: '吃室友剩的抗生素', body: '立刻清除場上所有入侵細菌；之後出現的入侵細菌血量 +50%。', fact: '抗生素只對細菌有效；別人的剩藥不一定對你的病，亂吃可能拉肚子，也會讓細菌更容易產生抗藥性。', icon: 'pill' },
   allnighter: { title: '熬夜再衝一波', body: '40 秒內獲得的經驗加倍。', fact: '睡眠不足會讓學習、專心和反應都變差，也更容易出現人為失誤。', icon: 'moon' },
   cytokine: { title: '細胞激素風暴', body: '獲得強力武器：大範圍持續傷害，但每輪之後有發炎副作用，等級越高越重。', fact: '免疫反應過頭時，大量釋放的細胞激素可能連自己的組織一起傷到。', icon: 'cytokine' },
   cortisol: { title: '皮質醇', body: '獲得強力武器：定時大範圍爆發，但爆發時就會進入免疫抑制期，讓標記失效、其他武器變慢。', fact: '短暫的壓力反應讓身體進入戒備；壓力長期不退，免疫功能會下降。', icon: 'cortisol' },
@@ -103,11 +103,11 @@ export const TERRAIN_LINES = [
   `發酵產氣：腸內菌群大量發酵，${GAS_WARNING} 秒後一波敵人湧入，準備好走位。`,
 ] as const;
 
-/** Lines for the leftover-medicine boss, adapted from the predecessor's chapter design. */
+/** Lines for the giant virus. The tip in `guards` is a game rule, not a medical claim. */
 export const BOSS_LINES = {
-  intro: '阿剩：「上次你室友吃三天就好了，剩的還很新喔！」',
-  guards: '阿剩：「怎麼打不掉？」（病毒要先被標記，才會受到大部分武器的傷害）',
-  down: '阿剩改行，當了藥品回收站站長：「醫生開的抗生素是針對細菌感染的，照指示吃完是對的，別人的藥不要吃；我只是賣錯了地方。」',
+  intro: '偵測到巨型病毒，它已經在細胞裡搭起病毒工廠。',
+  guards: '潛伏病毒趕來護衛：它們會躲過偵測，要先被標記，才會受到大部分武器的傷害。',
+  down: '巨型病毒被清除了。',
 } as const;
 
 export const DUTY_NAMES = Object.fromEntries(Object.entries(DUTIES).map(([id, d]) => [id, d.title])) as Record<DutyId, string>;
@@ -149,15 +149,15 @@ export const WEAPON_NAMES: Record<WeaponId, string> = {
   nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title, cytokine: WEAPONS.cytokine.title, cortisol: WEAPONS.cortisol.title,
 };
 
-const CAUSE_NAMES = ['剩藥推銷員', '傳單手', '機會菌', '感冒病毒', '後遺症', '阿剩', '飛沫帶原者', '菌落', '飛沫', '阿剩的清潔炸彈', '膽汁池'];
+const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '後遺症', '巨型病毒', '出芽病毒', '病毒工廠', '出芽顆粒', '巨型病毒的囊泡炸彈', '膽汁池'];
 
 /** Fixed advice for causes where the counter table says nothing useful; the rest is built from `COUNTER`. */
 const CAUSE_TIPS: Record<number, string> = {
-  3: '感冒病毒對大部分武器免疫，要先被補體、抗體或抗原呈現標記，標記期間才會受到一般傷害。',
+  3: '潛伏病毒會躲過偵測，對大部分武器免疫，要先被補體、抗體或抗原呈現標記，標記期間才會受到一般傷害。',
   4: '後遺症是透支引來的。少選會增加透支的生活抉擇；粒線體、起身走走與找朋友聊聊都能降低透支。',
-  5: '阿剩的身體撞上去很痛，與他保持距離，專心躲預警圈。',
-  6: '飛沫帶原者會保持距離吐飛沫，優先清掉它。',
-  [CAUSE.Droplet]: '飛沫瞄準發射當下的位置，橫向移動就能躲開；直線後退通常躲不掉。',
+  5: '巨型病毒的身體撞上去很痛，與它保持距離，專心躲預警圈。',
+  6: '出芽病毒會保持距離射出顆粒，優先清掉它。',
+  [CAUSE.Droplet]: '出芽顆粒瞄準發射當下的位置，橫向移動就能躲開；直線後退通常躲不掉。',
   [CAUSE.Bomb]: `預警圈亮起 ${BLAST_WARNING} 秒後爆炸，只有圈內會受傷，看到圈就走出去。`,
   [CAUSE.Bile]: `膽汁池會在出現 ${BILE_WARNING} 秒後生效，預警期間就要走出去；敵人踩進去也會受傷，可以把敵人引進去。`,
 };

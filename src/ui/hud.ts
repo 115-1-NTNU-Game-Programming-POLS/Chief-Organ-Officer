@@ -2,7 +2,7 @@ import { BACKLASH_EVERY, BACKLASH_WARNING, backlashSize, MAX_DEBT, OVERTIME_AT, 
 import { BOSS_LINES, buildSummary, describeCard, DUTY_NAMES, formatTime, ICONS, WEAPON_NAMES } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
-const BOSS_PHASES = ['地毯式清潔', '病毒保鑣', '抗藥大軍'];
+const BOSS_PHASES = ['囊泡轟炸', '潛伏病毒護衛', '病毒大軍'];
 
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -140,7 +140,7 @@ export class Hud {
       if (b.phase === 0 && b.variant === 0) this.say(w, BOSS_LINES.intro);
       else if (b.phase === 1 && b.variant === 0) this.say(w, BOSS_LINES.guards);
     }
-    this.bossName.textContent = `剩藥襄理阿剩${b.variant > 0 ? `　改良 ${b.variant + 1} 號` : ''}`;
+    this.bossName.textContent = `巨型病毒${b.variant > 0 ? `　變異 ${b.variant + 1} 號` : ''}`;
     this.bossPhase.textContent = BOSS_PHASES[b.phase] ?? '';
     this.bossFill.style.width = `${Math.max(0, Math.min(100, (b.hp / b.maxHp) * 100))}%`;
   }
