@@ -104,6 +104,26 @@ const PERKS: Record<PerkId, { title: string; body: string }> = {
   mark: { title: '識別強化', body: '標記持續時間 +30%，標記增傷 +5%。' },
 };
 
+export interface BuildItem {
+  icon: string;
+  name: string;
+  level: number;
+  body: string;
+  kind: 'weapon' | 'duty' | 'perk';
+}
+
+/** Everything the captain carries, for the pause screen: weapons, duties, then passive perks. */
+export function buildSummary(w: World): BuildItem[] {
+  const items: BuildItem[] = [];
+  for (const x of w.weapons) items.push({ icon: ICONS[x.id] ?? '', name: WEAPONS[x.id].title, level: x.level, body: WEAPONS[x.id].body, kind: 'weapon' });
+  for (const x of w.duties) items.push({ icon: ICONS[x.id] ?? '', name: DUTIES[x.id].title, level: x.level, body: DUTIES[x.id].body, kind: 'duty' });
+  for (const [id, lv] of Object.entries(w.perkLevels)) {
+    const p = PERKS[id as PerkId];
+    if (p && lv > 0) items.push({ icon: ICONS[id] ?? '', name: p.title, level: lv, body: `每級：${p.body}`, kind: 'perk' });
+  }
+  return items;
+}
+
 export const WEAPON_NAMES: Record<WeaponId, string> = {
   macrophage: WEAPONS.macrophage.title, complement: WEAPONS.complement.title, inflammation: WEAPONS.inflammation.title,
   nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title, cytokine: WEAPONS.cytokine.title, cortisol: WEAPONS.cortisol.title,

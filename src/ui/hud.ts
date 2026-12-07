@@ -1,5 +1,5 @@
 import { BACKLASH_WARNING, backlashSize, MAX_DEBT, OVERTIME_AT, REST_RADIUS, REST_STAND, xpNeeded, type World } from '../sim/index.ts';
-import { BOSS_LINES, describeCard, DUTY_NAMES, formatTime, ICONS, WEAPON_NAMES } from './text.ts';
+import { BOSS_LINES, buildSummary, describeCard, DUTY_NAMES, formatTime, ICONS, WEAPON_NAMES } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
 const BOSS_PHASES = ['地毯式清潔', '病毒保鑣', '抗藥大軍'];
@@ -64,6 +64,27 @@ export class Hud {
   flashHurt(): void {
     this.vignette.classList.add('hit');
     requestAnimationFrame(() => requestAnimationFrame(() => this.vignette.classList.remove('hit')));
+  }
+
+  showBuild(w: World): void {
+    const box = el('build');
+    box.replaceChildren();
+    for (const it of buildSummary(w)) {
+      const row = document.createElement('div');
+      row.className = `item ${it.kind}`;
+      const icon = document.createElement('div');
+      icon.innerHTML = it.icon;
+      const text = document.createElement('div');
+      const name = document.createElement('b');
+      name.textContent = it.name;
+      const body = document.createElement('span');
+      body.textContent = it.body;
+      text.append(name, body);
+      const lv = document.createElement('em');
+      lv.textContent = `Lv ${it.level}`;
+      row.append(icon, text, lv);
+      box.append(row);
+    }
   }
 
   /** Clears what a finished run left on screen. */

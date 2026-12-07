@@ -91,6 +91,7 @@ function begin(): void {
 function pause(): void {
   if (phase !== 'playing' || hud.cardsOpen) return;
   phase = 'paused';
+  hud.showBuild(world);
   show('pause', true);
   sound.setPaused(true);
 }

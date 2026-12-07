@@ -111,6 +111,14 @@ button.ghost:hover, button.ghost:focus-visible { background: rgba(51, 255, 224, 
 .metaRow .mb { font-size: 13px; color: #b9e5de; }
 .metaRow .mc { color: var(--gold); font-size: 13px; white-space: nowrap; }
 @media (max-width: 760px) { .metaRow { grid-template-columns: 1fr auto; } .metaRow .mb { grid-column: 1 / -1; order: 3; } }
+#build { display: grid; gap: 6px; margin: 10px 0 4px; max-height: 56vh; overflow-y: auto; text-align: left; }
+#build .item { display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center; padding: 6px 12px; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; }
+#build .item svg { width: 28px; height: 28px; color: var(--teal); }
+#build .item.duty svg { color: var(--gold); }
+#build .item.perk svg { color: var(--pink); }
+#build .item b { display: block; font-size: 15px; font-weight: 600; }
+#build .item span { display: block; font-size: 12px; line-height: 1.5; color: var(--dim); }
+#build .item em { font-style: normal; font-size: 13px; color: var(--gold); }
 button.primary:hover, button.primary:focus-visible { filter: brightness(1.12); outline: 2px solid #fff; outline-offset: 3px; }
 .keys { color: var(--dim); font-size: 13px; margin: 0 0 8px; }
 .opt { color: var(--dim); font-size: 13px; cursor: pointer; }

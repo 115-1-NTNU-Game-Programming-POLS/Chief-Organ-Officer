@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findViolations } from '../tools/check-boundaries.ts';
 import { BUDGET, overBudget } from '../tools/check-budget.ts';
-import { investigate } from '../src/ui/text.ts';
+import { buildSummary, investigate } from '../src/ui/text.ts';
 import { runBot } from '../tools/sim/bot.ts';
 import {
   BACKLASH_EVERY, BLAST_WARNING, BOSS_EVERY, BOSS_FIRST_AT, COLONY_CELLS, COLONY_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
@@ -918,5 +918,17 @@ describe('colonies', () => {
     };
     expect(colonies(COLONY_FIRST_AT - 1)).toBe(0);
     expect(colonies(600)).toBeGreaterThan(100);
+  });
+});
+
+describe('pause summary', () => {
+  it('lists weapons, duties and perks with their levels, and nothing the captain lacks', () => {
+    const w = started(51);
+    applyCard(w, { kind: 'duty', id: 'plug', isNew: true } as never);
+    applyCard(w, { kind: 'perk', id: 'speed' } as never);
+    const items = buildSummary(w);
+    expect(items.map((i) => i.kind)).toEqual(['weapon', 'duty', 'perk']);
+    expect(items.every((i) => i.name.length > 0 && i.body.length > 0 && i.level >= 1)).toBe(true);
+    expect(items.some((i) => i.name === '血小板栓')).toBe(true);
   });
 });
