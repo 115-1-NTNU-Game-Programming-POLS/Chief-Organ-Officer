@@ -131,11 +131,26 @@ button.primary:hover, button.primary:focus-visible { filter: brightness(1.12); o
 .weaponsLine { color: var(--dim); font-size: 14px; margin: 0 0 8px; }
 .newbest { color: var(--gold); letter-spacing: 0.2em; margin: 0; }
 
+.chars { display: flex; gap: 14px; justify-content: center; margin: 0 0 18px; }
+.char { flex: 1 1 0; max-width: 240px; padding: 12px 12px 10px; text-align: center; color: var(--ink); font: inherit; cursor: pointer; background: linear-gradient(180deg, rgba(7, 38, 46, 0.7), rgba(3, 17, 22, 0.7)); border: 1px solid var(--edge); border-radius: 14px; transition: transform 0.15s, box-shadow 0.15s; }
+.char .cicon { display: block; color: var(--teal); height: 72px; }
+.char[data-id="dynein"] .cicon { color: var(--gold); }
+.char b { display: block; font-size: 19px; margin-top: 4px; }
+.char em { display: block; font-style: normal; font-size: 11px; letter-spacing: 0.3em; color: var(--dim); }
+.char p { margin: 6px 0 4px; font-size: 13px; line-height: 1.5; color: #b9e5de; }
+.char small { display: block; font-size: 12px; line-height: 1.6; color: var(--dim); }
+.char[aria-checked="true"] { border-color: var(--teal); box-shadow: 0 0 24px rgba(51, 255, 224, 0.4); transform: translateY(-3px); }
+.char[data-id="dynein"][aria-checked="true"] { border-color: var(--gold); box-shadow: 0 0 24px rgba(255, 208, 90, 0.4); }
+.char:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
 @media (max-width: 760px) {
   .card { width: min(92vw, 360px); }
+  .chars { flex-direction: column; align-items: center; }
+  .char { width: min(92vw, 320px); max-width: none; }
   #clock b { font-size: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #clock em { animation: none; }
   .card { transition: none; }
+  .char { transition: none; }
 }

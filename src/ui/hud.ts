@@ -172,7 +172,7 @@ export class Hud {
 
     const t = w.timers;
     const items: Array<[boolean, string, number]> = [
-      [true, '發炎副作用：移動變慢、持續損失體力', t.sick],
+      [true, '發炎副作用：移動變慢、持續損失 ATP', t.sick],
       [true, '免疫抑制：標記失效、武器變慢', t.suppress],
       [true, '起身走走：武器停火', t.disarm],
       [false, '壓力爆發：加速並增傷', t.stress],
@@ -200,10 +200,10 @@ export class Hud {
     this.rerollBtn.onclick = canReroll && reroll ? reroll : null;
     if (w.choiceKind === 'opening') {
       this.cardsTitle.textContent = '選擇起始武器';
-      this.cardsHint.textContent = '這是隊長的第一件武器，之後還會遇到更多。按 1、2、3 也可以。';
+      this.cardsHint.textContent = '這是你搬運的第一件武器，之後還會遇到更多。按 1、2、3 也可以。';
     } else if (w.choiceKind === 'decision') {
       this.cardsTitle.textContent = '生活抉擇';
-      this.cardsHint.textContent = `好處越強，代價越大。透支越高，每 ${BACKLASH_EVERY} 秒來襲的後遺症越多。「擅長」是隊長熟悉的領域，出現機率較高。也可以婉拒。按 1 到 4 也可以。`;
+      this.cardsHint.textContent = `好處越強，代價越大。透支越高，每 ${BACKLASH_EVERY} 秒來襲的後遺症越多。標示「擅長」的決策出現機率較高。也可以婉拒。按 1 到 4 也可以。`;
     } else {
       this.cardsTitle.textContent = '升級';
       this.cardsHint.textContent = '選擇一項。按 1、2、3 也可以。';

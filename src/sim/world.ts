@@ -2,7 +2,7 @@ import {
   BACKLASH_EVERY, BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_SHOTS, MAX_ZONES, REFORM_CAPACITY, TERRAIN_FIRST_AT, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
   REST_FIRST_AT,
 } from './config.ts';
-import { CAUSE_COUNT, PERK_IDS, WEAPON_IDS, type Card, type DutyId, type PerkId, type Stats, type WeaponId } from './data.ts';
+import { CAUSE_COUNT, PERK_IDS, WEAPON_IDS, type Card, type CharacterId, type DutyId, type PerkId, type Stats, type WeaponId } from './data.ts';
 import { emptyMeta, type MetaLevels } from './meta.ts';
 import { createRng, type Rng } from './rng.ts';
 import { createGrid, type Grid } from './spatial.ts';
@@ -214,6 +214,7 @@ export interface World {
   /** Hit points lost per cause, indexed as in `CAUSE_COUNT`, and the cause of the latest hit (-1 before any). */
   hurtBy: Float32Array;
   lastCause: number;
+  character: CharacterId;
   meta: MetaLevels;
   rerolls: number;
   timers: Timers;
@@ -262,7 +263,7 @@ function zeroByWeapon(): Record<WeaponId, number> {
 
 export function baseStats(): Stats {
   return {
-    speed: PLAYER_SPEED, magnet: PLAYER_MAGNET, damage: 1, cooldown: 1, area: 1, xpGain: 1, regen: 0,
+    speed: PLAYER_SPEED, magnet: PLAYER_MAGNET, knock: 1, damage: 1, cooldown: 1, area: 1, xpGain: 1, regen: 0,
     markDuration: 1, markDamage: 1.15, maxHp: PLAYER_MAX_HP,
   };
 }
@@ -304,6 +305,7 @@ export function createWorld(seed: number): World {
     debt: 0,
     hurtBy: new Float32Array(CAUSE_COUNT),
     lastCause: -1,
+    character: 'kinesin',
     meta: emptyMeta(),
     rerolls: 0,
     timers: {

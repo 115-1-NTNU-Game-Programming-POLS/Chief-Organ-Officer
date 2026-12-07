@@ -13,7 +13,7 @@ import {
 import { damageEnemy, hurtPlayer } from '../src/sim/combat.ts';
 import { backlashSize } from '../src/sim/debt.ts';
 import { bossHpFactor } from '../src/sim/boss.ts';
-import { CAUSE, CAUSE_COUNT, cytokine, DECISION_DEF, DUTY_IDS, DECISIONS, EnemyType, MARK_WEAPONS, type DecisionId } from '../src/sim/data.ts';
+import { CAUSE, CAUSE_COUNT, CHARACTER_DEFS, CHARACTER_IDS, cytokine, DECISION_DEF, DUTY_IDS, DECISIONS, EnemyType, MARK_WEAPONS, type DecisionId } from '../src/sim/data.ts';
 import { spawnEnemy, updateSpawner } from '../src/sim/enemies.ts';
 import { addXp, applyCard, drawCards, drawDecisions, updateAdaptation, xpNeeded } from '../src/sim/progression.ts';
 import { createGrid, queryGrid, rebuildGrid } from '../src/sim/spatial.ts';
@@ -621,7 +621,7 @@ describe('permanent upgrades', () => {
     const w = createGame(5, { ...emptyMeta(), maxhp: 5 });
     chooseCard(w, 0);
     applyCard(w, { kind: 'perk', id: 'damage' });
-    expect(w.stats.maxHp).toBe(140);
+    expect(w.stats.maxHp).toBe(Math.round(100 * CHARACTER_DEFS.kinesin.hp) + 40);
   });
 
   it('cost more at each level, pay out more for longer and braver runs, and ignore corrupt storage', () => {
@@ -1277,5 +1277,59 @@ describe('fixes from the adversarial review', () => {
       if (drawDecisions(low).some((c) => c.kind === 'decision' && c.id === 'rollover')) seenLow++;
     }
     expect(seenLow).toBeGreaterThan(0);
+  });
+});
+
+describe('characters', () => {
+  const stand = (id: 'kinesin' | 'dynein') => {
+    const w = createGame(7, emptyMeta(), id);
+    chooseCard(w, 0);
+    return w;
+  };
+
+  it('start with their own speed, hit points, pickup range and knockback', () => {
+    const k = stand('kinesin'), d = stand('dynein');
+    expect(k.character).toBe('kinesin');
+    expect(d.character).toBe('dynein');
+    expect(k.stats.speed).toBeGreaterThan(d.stats.speed);
+    expect(d.stats.maxHp).toBeGreaterThan(k.stats.maxHp);
+    expect(d.stats.magnet).toBeGreaterThan(k.stats.magnet);
+    expect(k.stats.knock).toBeGreaterThan(d.stats.knock);
+    for (const id of CHARACTER_IDS) {
+      const w = stand(id);
+      expect(w.player.hp).toBe(w.stats.maxHp);
+      expect(w.stats.maxHp).toBe(Math.round(100 * CHARACTER_DEFS[id].hp));
+    }
+  });
+
+  it('keep the difference after a perk card recalculates the stats', () => {
+    const d = stand('dynein');
+    applyCard(d, { kind: 'perk', id: 'maxhp' });
+    expect(d.stats.maxHp).toBe(Math.round(100 * CHARACTER_DEFS.dynein.hp) + 15);
+    expect(d.stats.magnet).toBeCloseTo(2.6 * 1.4, 5);
+  });
+
+  it('fall back to kinesin when the stored choice is not a character', () => {
+    for (const bad of [undefined, null, 'macrophage', 3, {}, '__proto__']) {
+      expect(createGame(3, emptyMeta(), bad).character).toBe('kinesin');
+    }
+  });
+
+  it('push a hit enemy back further as kinesin than as dynein', () => {
+    const speedAfterHit = (id: 'kinesin' | 'dynein') => {
+      const w = stand(id);
+      expect(spawnEnemy(w, EnemyType.Salesman, 6, 0)).toBe(true);
+      expect(w.enemies.n).toBe(1);
+      w.enemies.vx[0] = 0; w.enemies.vz[0] = 0;
+      damageEnemy(w, 0, 1, { knock: 10, kx: 1, kz: 0 });
+      return w.enemies.vx[0]!;
+    };
+    expect(speedAfterHit('kinesin')).toBeGreaterThan(speedAfterHit('dynein') * 1.2);
+  });
+
+  it('give the same run twice for the same character and a different one for the other', () => {
+    const run = (id: 'kinesin' | 'dynein') => runBot(21, 60, undefined, { character: id });
+    expect(run('dynein')).toEqual(run('dynein'));
+    expect(run('dynein')).not.toEqual(run('kinesin'));
   });
 });

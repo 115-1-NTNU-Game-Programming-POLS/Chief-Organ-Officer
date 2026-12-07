@@ -1,4 +1,4 @@
-import { ADRENALINE_TRIGGER, BACKLASH_EVERY, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, MEAL_DURATION, type Card, type DecisionId, type DutyId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
+import { ADRENALINE_TRIGGER, BACKLASH_EVERY, CHARACTER_DEFS, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, MEAL_DURATION, type Card, type CharacterId, type DecisionId, type DutyId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -13,6 +13,12 @@ export interface CardView {
 
 const stroke = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const svg = (inner: string): string => `<svg viewBox="0 0 32 32" width="34" height="34" ${stroke}>${inner}</svg>`;
+
+const bigSvg = (inner: string): string => `<svg viewBox="0 0 48 64" width="54" height="72" ${stroke}>${inner}</svg>`;
+const CHARACTER_ICONS: Record<string, string> = {
+  kinesin: bigSvg('<circle cx="24" cy="12" r="9"/><path d="M24 21 V40"/><path d="M24 40 L15 54 M24 40 L33 54"/><ellipse cx="13" cy="57" rx="6" ry="3.5"/><ellipse cx="35" cy="57" rx="6" ry="3.5"/><path d="M20 27 h8 M20 33 h8"/>'),
+  dynein: bigSvg('<circle cx="24" cy="14" r="8"/><path d="M24 22 V42"/><path d="M24 42 L12 54 M24 42 L36 54"/><ellipse cx="11" cy="57" rx="7" ry="4"/><ellipse cx="37" cy="57" rx="7" ry="4"/><ellipse cx="11" cy="57" rx="2.5" ry="1.4"/><ellipse cx="37" cy="57" rx="2.5" ry="1.4"/><path d="M16 30 h16"/>'),
+};
 
 export const ICONS: Record<string, string> = {
   macrophage: svg('<path d="M7 19 C3 14 7 8 12 9 C14 4 21 5 22 10 C28 10 29 18 24 21 C23 27 14 28 11 24 C9 24 8 22 7 19 z"/><circle cx="15" cy="16" r="3.2"/>'),
@@ -56,18 +62,18 @@ const WEAPONS: Record<WeaponId, { title: string; body: string }> = {
   inflammation: { title: '發炎反應', body: '定時向四周擴散紅熱的炎症波，傷害周圍所有敵人並將其推開。' },
   nets: { title: '嗜中性球網', body: '拋出由 DNA 纖維織成的捕捉網，網內敵人持續受傷並大幅減速。' },
   antibody: { title: '抗體', body: '發射 Y 形抗體，會飛向附近的敵人，命中時留下標記。' },
-  cytokine: { title: '細胞激素風暴', body: '每輪先對大範圍內的敵人持續造成傷害，之後進入發炎副作用：隊長變慢並持續損失體力。等級越高，風暴與副作用都越強。' },
-  cortisol: { title: '皮質醇', body: '定時對大範圍內的敵人爆發壓力反應。隊長短暫加速並增傷，但免疫抑制從爆發當下就開始、持續得更久：標記失效，其他武器變慢。等級越高，兩邊都越強。' },
+  cytokine: { title: '細胞激素風暴', body: '每輪先對大範圍內的敵人持續造成傷害，之後進入發炎副作用：你變慢並持續損失 ATP。等級越高，風暴與副作用都越強。' },
+  cortisol: { title: '皮質醇', body: '定時對大範圍內的敵人爆發壓力反應。你短暫加速並增傷，但免疫抑制從爆發當下就開始、持續得更久：標記失效，其他武器變慢。等級越高，兩邊都越強。' },
 };
 
 interface DecisionText { title: string; body: string; fact: string; icon: string; /** Replaces the cost line when the debt number alone would mislead. */ cost?: string }
 
 const DECISION_TEXT: Record<DecisionId, DecisionText> = {
-  electrolyte: { title: '口服電解質液', body: '立即回復 40% 體力，並清除發炎副作用。', fact: '脫水時口服電解質液比運動飲料合適；有脫水徵兆、血便、高燒，或腹瀉超過 2 天（兒童 1 天）要就醫。', icon: 'drop' },
+  electrolyte: { title: '口服電解質液', body: '立即回復 40% ATP，並清除發炎副作用。', fact: '脫水時口服電解質液比運動飲料合適；有脫水徵兆、血便、高燒，或腹瀉超過 2 天（兒童 1 天）要就醫。', icon: 'drop' },
   walk: { title: '起身走走', body: '透支 -1，但 3 秒內武器與勤務都停止出手。', fact: '規律運動有助於心理健康與睡眠。', icon: 'walk' },
-  sickleave: { title: '請假在家休息', body: '回復 30% 體力，之後 60 秒內受到的傷害 -20%。', fact: '感冒通常 1 到 2 週內自己好轉，期間多休息、多喝水。', icon: 'bed' },
+  sickleave: { title: '請假在家休息', body: '回復 30% ATP，之後 60 秒內受到的傷害 -20%。', fact: '感冒通常 1 到 2 週內自己好轉，期間多休息、多喝水。', icon: 'bed' },
   doctor: { title: '看醫生，不要求抗生素', body: '標記持續時間 +50%；若沒有抗體，獲得抗體 1 級。', fact: '抗生素只對細菌有效，對感冒病毒無效。抗體是身體自己製造的蛋白質，不是藥。', icon: 'doctor' },
-  friend: { title: '找朋友聊聊', body: '透支 -1，回復 20% 體力，並解除免疫抑制與發炎副作用。', fact: '情緒低落時可以找朋友聊，或找諮商、打 1925 安心專線（24 小時免付費）；有立即危險請打 119 或 110。', icon: 'chat' },
+  friend: { title: '找朋友聊聊', body: '透支 -1，回復 20% ATP，並解除免疫抑制與發炎副作用。', fact: '情緒低落時可以找朋友聊，或找諮商、打 1925 安心專線（24 小時免付費）；有立即危險請打 119 或 110。', icon: 'chat' },
   coffee: { title: '午後咖啡', body: '25 秒內敵人的移動速度降為 20%，仍會靠近，碰到仍會受傷。', fact: '咖啡因讓人暫時比較不睏，但不能取代睡眠。', icon: 'cup' },
   pushthrough: { title: '硬撐不休息', body: '90 秒內所有傷害 +40%，但抗體與發炎反應的冷卻延長 50%。', fact: '感冒主要靠休息與補水，硬撐不會好得比較快。', icon: 'bed' },
   leftover: { title: '吃室友剩的抗生素', body: '立刻清除場上所有機會菌；之後出現的機會菌血量 +50%。', fact: '抗生素只對細菌有效；別人的剩藥不一定對你的病，亂吃可能拉肚子，也會讓細菌更容易產生抗藥性。', icon: 'pill' },
@@ -93,7 +99,7 @@ const DUTIES: Record<DutyId, { title: string; body: string }> = {
 export const TERRAIN_LINES = [
   `用餐時間：食物抵達腸道，經驗值加倍 ${MEAL_DURATION} 秒，周圍多了一圈經驗結晶。`,
   `腸液湧動：腸壁變得滑溜，移動速度 +${Math.round((FLOW_SPEED - 1) * 100)}%，持續 ${FLOW_DURATION} 秒。`,
-  `膽汁湧出：地上出現膽汁池，${BILE_WARNING} 秒後生效，隊長與敵人踩進去都會受傷。`,
+  `膽汁湧出：地上出現膽汁池，${BILE_WARNING} 秒後生效，你與敵人踩進去都會受傷。`,
   `發酵產氣：腸內菌群大量發酵，${GAS_WARNING} 秒後一波敵人湧入，準備好走位。`,
 ] as const;
 
@@ -112,9 +118,9 @@ const PERKS: Record<PerkId, { title: string; body: string }> = {
   damage: { title: '免疫記憶', body: '所有武器傷害 +10%。遊戲簡化：真實的免疫記憶只對曾遇過的病原體有效。' },
   cooldown: { title: '神經反射', body: '武器冷卻時間縮短 7%。' },
   area: { title: '淋巴巡航', body: '武器範圍 +10%。' },
-  maxhp: { title: '強健體魄', body: '最大體力 +15，並同時回復相同數值。' },
+  maxhp: { title: '強健體魄', body: '最大 ATP +15，並同時回復相同數值。' },
   xp: { title: '胸腺教育', body: '獲得的經驗值 +12%。' },
-  regen: { title: '新陳代謝', body: '每秒回復 0.35 點體力。' },
+  regen: { title: '新陳代謝', body: '每秒回復 0.35 點 ATP。' },
   mark: { title: '識別強化', body: '標記持續時間 +30%，標記增傷 +5%。' },
 };
 
@@ -224,12 +230,32 @@ export function describeCard(card: Card, w: World): CardView {
       };
     }
     case 'decline':
-      return { title: '婉拒', body: `不做任何決定，深呼吸一下，回復 ${Math.round(DECLINE_HEAL * 100)}% 體力。`, tag: '不選', level: '', icon: ICONS.decline!, tone: 'util' };
+      return { title: '婉拒', body: `不做任何決定，深呼吸一下，回復 ${Math.round(DECLINE_HEAL * 100)}% ATP。`, tag: '不選', level: '', icon: ICONS.decline!, tone: 'util' };
     case 'heal':
-      return { title: '急救包', body: '立即回復 40 點體力。', tag: '補給', level: '', icon: ICONS.heal!, tone: 'util' };
+      return { title: '急救包', body: '立即回復 40 點 ATP。', tag: '補給', level: '', icon: ICONS.heal!, tone: 'util' };
     case 'bonus':
       return { title: '額外養分', body: '立即獲得相當於 30% 升級所需的經驗。', tag: '補給', level: '', icon: ICONS.bonus!, tone: 'util' };
   }
+}
+
+const delta = (m: number): string => {
+  const p = Math.round((m - 1) * 100);
+  return p >= 0 ? `+${p}%` : `${p}%`;
+};
+
+/** The numbers come from `CHARACTER_DEFS`, so the card cannot drift from the simulation. */
+export function characterView(id: CharacterId): { name: string; latin: string; blurb: string; traits: string[]; icon: string } {
+  const d = CHARACTER_DEFS[id];
+  if (id === 'dynein') {
+    return {
+      name: '動力蛋白', latin: 'Dynein', blurb: '沿微管朝細胞中心走，把貨往內拉。',
+      traits: [`移動 ${delta(d.speed)}`, `ATP 上限 ${delta(d.hp)}`, `拾取範圍 ${delta(d.magnet)}`], icon: CHARACTER_ICONS.dynein!,
+    };
+  }
+  return {
+    name: '驅動蛋白', latin: 'Kinesin', blurb: '沿微管朝細胞外圍走，把貨往外送。',
+    traits: [`移動 ${delta(d.speed)}`, `ATP 上限 ${delta(d.hp)}`, `武器擊退 ${delta(d.knock)}`], icon: CHARACTER_ICONS.kinesin!,
+  };
 }
 
 export function formatTime(seconds: number): string {

@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { BLAST_WARNING, REST_STAND, WORLD_HALF, type SimEvent, type World } from '../sim/index.ts';
+import { BLAST_WARNING, CHARACTER_IDS, REST_STAND, WORLD_HALF, type CharacterId, type SimEvent, type World } from '../sim/index.ts';
+import { createAvatar, type Avatar } from './avatar.ts';
 import { DualBloomPass } from './dualbloom.ts';
 import { Fx } from './fx.ts';
 import { createInstancedLayer, type InstancedLayer } from './instanced.ts';
@@ -81,7 +82,12 @@ export class GameRenderer {
   private readonly veinMat = createVeinMaterial();
   private readonly player = new THREE.Group();
   private readonly playerLight: THREE.PointLight;
-  private readonly visor: THREE.MeshStandardMaterial;
+  private readonly avatars = {} as Record<CharacterId, Avatar>;
+  private shown: CharacterId = 'kinesin';
+  private phase = 0;
+  private stride = 0;
+  private lastX = NaN;
+  private lastZ = NaN;
   private readonly cam = new THREE.Vector3();
   private bloomBase = 0.55;
   private scale = 1;
@@ -149,22 +155,15 @@ export class GameRenderer {
     this.spriteLayer.mesh.renderOrder = 6;
     this.scene.add(this.spriteLayer.mesh);
 
-    this.visor = new THREE.MeshStandardMaterial({ color: 0x0a2530, emissive: new THREE.Color(0.2, 1.0, 0.95), emissiveIntensity: 2.2, roughness: 0.2, transparent: true });
-    const suit = new THREE.MeshStandardMaterial({ color: 0x1f5a78, roughness: 0.4, metalness: 0.35, transparent: true });
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.55, 6, 12), suit);
-    body.position.y = 0.7;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), suit);
-    head.position.y = 1.35;
-    const visorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.2), this.visor);
-    visorMesh.position.set(0, 1.38, 0.2);
-    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.05, 8, 20), this.visor);
-    belt.rotation.x = Math.PI / 2;
-    belt.position.y = 0.72;
-    this.player.add(body, head, visorMesh, belt);
-    for (const c of this.player.children) c.renderOrder = 10;
+    for (const id of CHARACTER_IDS) {
+      const a = createAvatar(id);
+      a.group.visible = id === this.shown;
+      this.avatars[id] = a;
+      this.player.add(a.group);
+    }
     this.scene.add(this.player);
 
-    this.playerLight = new THREE.PointLight(0x55ffe8, 16, 13, 1.6);
+    this.playerLight = new THREE.PointLight(this.avatars[this.shown].light, 16, 13, 1.6);
     this.playerLight.position.set(0, 2.2, 0);
     this.scene.add(this.playerLight);
 
@@ -228,11 +227,23 @@ export class GameRenderer {
       d = Math.atan2(Math.sin(d), Math.cos(d));
       this.facing += d * Math.min(1, dt * 14);
     }
-    this.player.position.set(ix, moving ? Math.abs(Math.sin(time * 14)) * 0.07 : 0, iz);
+    if (w.character !== this.shown) {
+      this.avatars[this.shown].group.visible = false;
+      this.shown = w.character;
+      this.avatars[this.shown].group.visible = true;
+      this.playerLight.color.setHex(this.avatars[this.shown].light);
+    }
+    const avatar = this.avatars[this.shown];
+    if (Number.isNaN(this.lastX)) { this.lastX = ix; this.lastZ = iz; }
+    this.phase += Math.hypot(ix - this.lastX, iz - this.lastZ) * avatar.cadence;
+    this.lastX = ix; this.lastZ = iz;
+    this.stride += ((moving ? 1 : 0) - this.stride) * Math.min(1, dt * 10);
+    avatar.pose(this.phase, this.stride, time);
+    this.player.position.set(ix, 0, iz);
     this.player.rotation.y = this.facing;
     this.playerLight.position.set(ix, 2.4, iz);
     const flick = p.invuln > 0 && !this.fx.reduceFlash ? 0.65 + 0.35 * Math.sin(time * 15) : 1;
-    this.visor.emissiveIntensity = 2.2 * flick;
+    for (const g of avatar.glow) g.mat.emissiveIntensity = g.base * flick;
 
     this.veinMat.uniforms.uTime!.value = time;
     (this.veinMat.uniforms.uCenter!.value as THREE.Vector2).set(ix, iz);

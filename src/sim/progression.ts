@@ -1,6 +1,6 @@
 import { DECLINE_HEAL, MAX_DEBT, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, UPGRADES_PER_DECISION } from './config.ts';
 import {
-  ADAPT, BASE_WEAPON_IDS, cortisol, DECISION_DEF, DECISION_TIER_WEIGHT, DECISIONS, DUTY_IDS, EnemyType, isStrong, MARK_WEAPONS,
+  ADAPT, BASE_WEAPON_IDS, CHARACTER_DEFS, cortisol, DECISION_DEF, DECISION_TIER_WEIGHT, DECISIONS, DUTY_IDS, EnemyType, isCharacter, isStrong, MARK_WEAPONS,
   MAX_DUTIES, MAX_DUTY_LEVEL, PERK_IDS, WEAPON_IDS, type Card, type DecisionId, type PerkId, type Stats, type WeaponId,
 } from './data.ts';
 import { damageEnemy, pushEvent, xpMul } from './combat.ts';
@@ -14,6 +14,11 @@ export function xpNeeded(level: number): number {
 
 export function deriveStats(w: World): Stats {
   const s = baseStats();
+  const c = CHARACTER_DEFS[w.character];
+  s.speed *= c.speed;
+  s.magnet *= c.magnet;
+  s.knock *= c.knock;
+  s.maxHp = Math.round(s.maxHp * c.hp);
   const l = w.perkLevels;
   s.speed *= 1 + 0.08 * l.speed;
   s.magnet *= 1 + 0.3 * l.magnet;
@@ -86,14 +91,15 @@ export function drawOpening(w: World): Card[] {
   return picks.map((id) => ({ kind: 'weapon', id, isNew: true }));
 }
 
-export function createGame(seed: number, meta?: MetaLevels): World {
+export function createGame(seed: number, meta?: MetaLevels, character?: unknown): World {
   const w = createWorld(seed);
+  if (isCharacter(character)) w.character = character;
   if (meta) {
     w.meta = sanitizeMeta(meta);
-    w.stats = deriveStats(w);
-    w.player.hp = w.stats.maxHp;
     w.rerolls = w.meta.reroll;
   }
+  w.stats = deriveStats(w);
+  w.player.hp = w.stats.maxHp;
   w.choices = drawOpening(w);
   w.choiceKind = 'opening';
   return w;

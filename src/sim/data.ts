@@ -87,9 +87,24 @@ export const ADRENALINE_TRIGGER = { radius: 4.5, count: 3 } as const;
 export const PERK_IDS = ['speed', 'magnet', 'damage', 'cooldown', 'area', 'maxhp', 'xp', 'regen', 'mark'] as const;
 export type PerkId = (typeof PERK_IDS)[number];
 
+export const CHARACTER_IDS = ['kinesin', 'dynein'] as const;
+export type CharacterId = (typeof CHARACTER_IDS)[number];
+
+/** Multipliers on the base stats. Kinesin runs outward and hits harder; dynein is heavier and pulls crystals in. */
+export const CHARACTER_DEFS: Record<CharacterId, { speed: number; hp: number; magnet: number; knock: number }> = {
+  kinesin: { speed: 1.08, hp: 0.9, magnet: 1, knock: 1.35 },
+  dynein: { speed: 0.94, hp: 1.2, magnet: 1.4, knock: 1 },
+};
+
+export function isCharacter(id: unknown): id is CharacterId {
+  return typeof id === 'string' && (CHARACTER_IDS as readonly string[]).includes(id);
+}
+
 export interface Stats {
   speed: number;
   magnet: number;
+  /** Scales every knockback a weapon or duty applies. */
+  knock: number;
   damage: number;
   cooldown: number;
   area: number;

@@ -1,11 +1,11 @@
 import './ui/style.css';
 import { GameRenderer } from './render/renderer.ts';
-import { chooseCard, createGame, crystalsFor, DT, rerollChoices, stepWorld, type World } from './sim/index.ts';
+import { CHARACTER_IDS, chooseCard, createGame, crystalsFor, DT, isCharacter, rerollChoices, stepWorld, type CharacterId, type World } from './sim/index.ts';
 import { spawnEnemy } from './sim/enemies.ts';
 import { Sound, type AudioLike } from './audio/sound.ts';
 import { Hud } from './ui/hud.ts';
 import { MetaStore } from './ui/meta.ts';
-import { BOSS_LINES, DUTY_NAMES, formatTime, investigate, TERRAIN_LINES, WEAPON_NAMES } from './ui/text.ts';
+import { BOSS_LINES, characterView, DUTY_NAMES, formatTime, investigate, TERRAIN_LINES, WEAPON_NAMES } from './ui/text.ts';
 
 type Phase = 'title' | 'playing' | 'paused' | 'over';
 
@@ -59,7 +59,9 @@ function newSeed(): number {
 }
 
 const meta = new MetaStore();
-let world: World = createGame(newSeed(), meta.levels);
+const storedCharacter = store.get('coo.character');
+let character: CharacterId = isCharacter(storedCharacter) ? storedCharacter : 'kinesin';
+let world: World = createGame(newSeed(), meta.levels, character);
 let phase: Phase = 'title';
 let deadAt = 0;
 let acc = 0;
@@ -73,8 +75,28 @@ function refreshBest(): void {
 }
 refreshBest();
 
+const charBox = $('chars');
+function chooseCharacter(id: CharacterId): void {
+  character = id;
+  store.set('coo.character', id);
+  for (const b of Array.from(charBox.children)) b.setAttribute('aria-checked', String((b as HTMLElement).dataset.id === id));
+  if (phase === 'title') world = createGame(newSeed(), meta.levels, id);
+}
+for (const id of CHARACTER_IDS) {
+  const v = characterView(id);
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'char';
+  b.dataset.id = id;
+  b.setAttribute('role', 'radio');
+  b.innerHTML = `<span class="cicon">${v.icon}</span><b>${v.name}</b><em>${v.latin}</em><p>${v.blurb}</p><small>${v.traits.join('<br />')}</small>`;
+  b.addEventListener('click', () => chooseCharacter(id));
+  charBox.append(b);
+}
+chooseCharacter(character);
+
 function begin(): void {
-  world = createGame(newSeed(), meta.levels);
+  world = createGame(newSeed(), meta.levels, character);
   acc = 0;
   alpha = 1;
   phase = 'playing';
@@ -119,6 +141,7 @@ function finish(): void {
   $('oLevel').textContent = String(world.level);
   $('oBoss').textContent = String(world.boss.defeated);
   $('oBest').textContent = formatTime(best);
+  $('oWho').textContent = characterView(world.character).name;
   $('oWeapons').textContent = [...world.weapons.map((x) => `${WEAPON_NAMES[x.id]} Lv${x.level}`), ...world.duties.map((x) => `${DUTY_NAMES[x.id]} Lv${x.level}`)].join('　');
   const found = investigate(world);
   $('oCause').textContent = [found.last, found.main].filter(Boolean).join('　');
@@ -186,6 +209,8 @@ addEventListener('keydown', (ev) => {
     rerollCards();
   } else if (phase === 'playing' && hud.cardsOpen && (k === '1' || k === '2' || k === '3' || k === '4')) {
     pickCard(Number(k) - 1);
+  } else if (phase === 'title' && $('meta').hidden && (k === '1' || k === '2')) {
+    chooseCharacter(CHARACTER_IDS[Number(k) - 1]!);
   } else if ((k === 'enter' || k === ' ') && phase === 'title' && document.activeElement === document.body && $('meta').hidden) {
     begin();
   }

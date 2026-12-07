@@ -13,7 +13,7 @@ const TEXT: Record<MetaId, { title: string; body: (lv: number) => string }> = {
   area: { title: '擴大巡邏範圍', body: (lv) => `武器範圍 +${3 * lv}%` },
   xp: { title: '勤於學習', body: (lv) => `獲得的經驗值 +${4 * lv}%` },
   cooldown: { title: '反應訓練', body: (lv) => `武器與勤務冷卻 -${100 - Math.round(Math.pow(0.98, lv) * 100)}%` },
-  maxhp: { title: '增強體質', body: (lv) => `最大體力 +${8 * lv}` },
+  maxhp: { title: '增強體質', body: (lv) => `最大 ATP +${8 * lv}` },
   speed: { title: '耐力跑', body: (lv) => `移動速度 +${2 * lv}%` },
   reroll: { title: '多想一想', body: (lv) => `每局可重抽 ${lv} 次升級或生活抉擇的卡` },
   warning: { title: '留意身體訊號', body: (lv) => `反撲倒數提早 ${3 * lv} 秒轉為醒目警示` },

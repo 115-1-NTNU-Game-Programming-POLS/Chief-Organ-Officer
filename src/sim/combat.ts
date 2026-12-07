@@ -51,7 +51,7 @@ export function damageEnemy(w: World, i: number, amount: number, opts: HitOpts):
   e.hp[i] = e.hp[i]! - dealt;
   e.flash[i] = 0.12;
   if (opts.knock) {
-    const k = opts.knock / (1 + def.radius * 2);
+    const k = (opts.knock * w.stats.knock) / (1 + def.radius * 2);
     e.vx[i] = e.vx[i]! + (opts.kx ?? 0) * k;
     e.vz[i] = e.vz[i]! + (opts.kz ?? 0) * k;
   }
