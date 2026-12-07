@@ -1,5 +1,5 @@
 import {
-  BACKLASH_EVERY, BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_REFORMS, MAX_SHOTS, MAX_ZONES, TERRAIN_FIRST_AT, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
+  BACKLASH_EVERY, BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_SHOTS, MAX_ZONES, REFORM_CAPACITY, TERRAIN_FIRST_AT, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
   REST_FIRST_AT,
 } from './config.ts';
 import { CAUSE_COUNT, PERK_IDS, WEAPON_IDS, type Card, type DutyId, type PerkId, type Stats, type WeaponId } from './data.ts';
@@ -270,7 +270,7 @@ export function baseStats(): Stats {
 export function createWorld(seed: number): World {
   const perkLevels = {} as Record<PerkId, number>;
   for (const id of PERK_IDS) perkLevels[id] = 0;
-  const p = MAX_PROJECTILES, g = MAX_GEMS, z = MAX_ZONES, r = MAX_REFORMS;
+  const p = MAX_PROJECTILES, g = MAX_GEMS, z = MAX_ZONES, r = REFORM_CAPACITY;
   return {
     seed,
     rng: createRng(seed),

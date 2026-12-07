@@ -7,6 +7,8 @@ export const MAX_GEMS = 700;
 export const MAX_PROJECTILES = 96;
 export const MAX_ZONES = 18;
 export const MAX_REFORMS = 64;
+/** Colony cells may use slots beyond `MAX_REFORMS`, so a long reform queue cannot swallow them. */
+export const REFORM_CAPACITY = MAX_REFORMS + 24;
 export const MAX_EVENTS_PER_TICK = 256;
 
 export const WORLD_HALF = 58;
@@ -73,5 +75,7 @@ export const BILE_RADIUS = 3.2;
 export const BILE_WARNING = 2;
 export const BILE_LIFE = 10;
 export const BILE_PLAYER_DAMAGE = 4;
-/** Hit points removed from each enemy in a pool every half second, as a share of that moment's enemy hit points. */
+/** Longer than `PLAYER_HURT_INVULN`, so every bile tick can land instead of every other one. */
+export const BILE_TICK = 0.6;
+/** Hit points removed from each enemy in a pool on every bile tick, scaled by the enemy hit point growth. */
 export const BILE_ENEMY_DAMAGE = 2.5;

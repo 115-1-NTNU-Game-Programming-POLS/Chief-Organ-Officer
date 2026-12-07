@@ -1,4 +1,4 @@
-import { BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, type Card, type DecisionId, type DutyId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
+import { ADRENALINE_TRIGGER, BACKLASH_EVERY, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, MEAL_DURATION, type Card, type DecisionId, type DutyId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -52,56 +52,56 @@ export const ICONS: Record<string, string> = {
 
 const WEAPONS: Record<WeaponId, { title: string; body: string }> = {
   macrophage: { title: '巨噬細胞', body: '伸出偽足橫掃最近敵人所在的扇形範圍，吞噬並推開病原體。' },
-  complement: { title: '補體', body: '向前方錐形範圍噴出補體蛋白，附著並標記病原體。被標記的敵人受到的傷害增加。' },
+  complement: { title: '補體', body: '朝最近的敵人噴出錐形的補體蛋白，附著並標記病原體。被標記的敵人受到的傷害增加。' },
   inflammation: { title: '發炎反應', body: '定時向四周擴散紅熱的炎症波，傷害周圍所有敵人並將其推開。' },
   nets: { title: '嗜中性球網', body: '拋出由 DNA 纖維織成的捕捉網，網內敵人持續受傷並大幅減速。' },
-  antibody: { title: '抗體', body: '發射 Y 形抗體，會追蹤病原體，命中時留下標記。' },
-  cytokine: { title: '細胞激素風暴', body: '每輪先對全場敵人持續造成傷害，之後進入發炎副作用：隊長變慢並持續損失體力。等級越高，風暴與副作用都越強。' },
-  cortisol: { title: '皮質醇', body: '定時對全場敵人爆發壓力反應，隊長短暫加速並增傷，隨後進入免疫抑制期：標記失效，其他武器變慢。等級越高，兩邊都越強。' },
+  antibody: { title: '抗體', body: '發射 Y 形抗體，會飛向附近的敵人，命中時留下標記。' },
+  cytokine: { title: '細胞激素風暴', body: '每輪先對大範圍內的敵人持續造成傷害，之後進入發炎副作用：隊長變慢並持續損失體力。等級越高，風暴與副作用都越強。' },
+  cortisol: { title: '皮質醇', body: '定時對大範圍內的敵人爆發壓力反應。隊長短暫加速並增傷，但免疫抑制從爆發當下就開始、持續得更久：標記失效，其他武器變慢。等級越高，兩邊都越強。' },
 };
 
-interface DecisionText { title: string; body: string; fact: string; icon: string }
+interface DecisionText { title: string; body: string; fact: string; icon: string; /** Replaces the cost line when the debt number alone would mislead. */ cost?: string }
 
 const DECISION_TEXT: Record<DecisionId, DecisionText> = {
-  electrolyte: { title: '口服電解質液', body: '立即回復 40% 體力，並清除發炎副作用。', fact: '腹瀉時口服電解質液比運動飲料合適（後者糖偏高、鈉不夠）；出現脫水徵兆或腹瀉超過 2 天要就醫。', icon: 'drop' },
-  walk: { title: '起身走走', body: '透支 -1，但 3 秒內武器停火。', fact: '規律運動有助於紓壓與睡眠。', icon: 'walk' },
-  sickleave: { title: '請假在家休息', body: '回復 30% 體力，之後 60 秒內受到的傷害 -20%。', fact: '感冒大多靠休息與補充水分，沒有能治癒的藥。', icon: 'bed' },
-  doctor: { title: '看醫生，不要求抗生素', body: '標記持續時間 +50%；若沒有抗體，獲得抗體 1 級。', fact: '抗生素只對細菌有效，對感冒病毒無效。', icon: 'doctor' },
-  friend: { title: '找朋友聊聊', body: '透支 -1，回復 20% 體力，並解除免疫抑制與發炎副作用。', fact: '情緒低落時可以找朋友聊，或找諮商、打 1925 安心專線（24 小時免付費）。', icon: 'chat' },
-  coffee: { title: '午後咖啡', body: '25 秒內敵人幾乎不再追向隊長。', fact: '咖啡因只是擋住腺苷受體，睡眠不足仍要靠睡覺補。', icon: 'cup' },
-  pushthrough: { title: '硬撐不休息', body: '90 秒內所有傷害 +40%，但抗體與發炎反應的冷卻延長 50%。', fact: '長期壓力會壓抑免疫功能。', icon: 'bed' },
-  leftover: { title: '吃室友剩的抗生素', body: '立刻清除場上所有機會菌；之後出現的機會菌血量 +50%。', fact: '抗生素只對細菌有效，亂吃會拉肚子並讓細菌練出抗藥性。', icon: 'pill' },
-  allnighter: { title: '熬夜再衝一波', body: '40 秒內獲得的經驗加倍。', fact: '睡眠不足影響注意力與判斷。', icon: 'moon' },
-  cytokine: { title: '細胞激素風暴', body: '獲得強力武器：全場持續傷害，但每輪之後有發炎副作用，等級越高越重。', fact: '', icon: 'cytokine' },
-  cortisol: { title: '皮質醇', body: '獲得強力武器：定時全場爆發，但之後的免疫抑制期會讓標記失效、其他武器變慢。', fact: '長期壓力會壓抑免疫功能。', icon: 'cortisol' },
-  triple: { title: '通宵三倍火力', body: '60 秒內所有傷害 ×3，結束時所有後遺症一次來襲。', fact: '睡眠不足影響注意力與判斷。', icon: 'moon' },
-  rollover: { title: '借新還舊', body: '取消下一次反撲，但透支變成 1.5 倍。', fact: '', icon: 'pill' },
+  electrolyte: { title: '口服電解質液', body: '立即回復 40% 體力，並清除發炎副作用。', fact: '脫水時口服電解質液比運動飲料合適；有脫水徵兆、血便、高燒，或腹瀉超過 2 天（兒童 1 天）要就醫。', icon: 'drop' },
+  walk: { title: '起身走走', body: '透支 -1，但 3 秒內武器與勤務都停止出手。', fact: '規律運動有助於心理健康與睡眠。', icon: 'walk' },
+  sickleave: { title: '請假在家休息', body: '回復 30% 體力，之後 60 秒內受到的傷害 -20%。', fact: '感冒通常 1 到 2 週內自己好轉，期間多休息、多喝水。', icon: 'bed' },
+  doctor: { title: '看醫生，不要求抗生素', body: '標記持續時間 +50%；若沒有抗體，獲得抗體 1 級。', fact: '抗生素只對細菌有效，對感冒病毒無效。抗體是身體自己製造的蛋白質，不是藥。', icon: 'doctor' },
+  friend: { title: '找朋友聊聊', body: '透支 -1，回復 20% 體力，並解除免疫抑制與發炎副作用。', fact: '情緒低落時可以找朋友聊，或找諮商、打 1925 安心專線（24 小時免付費）；有立即危險請打 119 或 110。', icon: 'chat' },
+  coffee: { title: '午後咖啡', body: '25 秒內敵人的移動速度降為 20%，仍會靠近，碰到仍會受傷。', fact: '咖啡因讓人暫時比較不睏，但不能取代睡眠。', icon: 'cup' },
+  pushthrough: { title: '硬撐不休息', body: '90 秒內所有傷害 +40%，但抗體與發炎反應的冷卻延長 50%。', fact: '感冒主要靠休息與補水，硬撐不會好得比較快。', icon: 'bed' },
+  leftover: { title: '吃室友剩的抗生素', body: '立刻清除場上所有機會菌；之後出現的機會菌血量 +50%。', fact: '抗生素只對細菌有效；別人的剩藥不一定對你的病，亂吃可能拉肚子，也會讓細菌更容易產生抗藥性。', icon: 'pill' },
+  allnighter: { title: '熬夜再衝一波', body: '40 秒內獲得的經驗加倍。', fact: '睡眠不足會讓學習、專心和反應都變差，也更容易出現人為失誤。', icon: 'moon' },
+  cytokine: { title: '細胞激素風暴', body: '獲得強力武器：大範圍持續傷害，但每輪之後有發炎副作用，等級越高越重。', fact: '免疫反應過頭時，大量釋放的細胞激素可能連自己的組織一起傷到。', icon: 'cytokine' },
+  cortisol: { title: '皮質醇', body: '獲得強力武器：定時大範圍爆發，但爆發時就會進入免疫抑制期，讓標記失效、其他武器變慢。', fact: '短暫的壓力反應讓身體進入戒備；壓力長期不退，免疫功能會下降。', icon: 'cortisol' },
+  triple: { title: '通宵三倍火力', body: '60 秒內所有傷害 ×3；結束時額外來襲一波後遺症，原本每 90 秒的反撲照常。', fact: '睡眠不足會讓學習、專心和反應都變差，也更容易出現人為失誤。', icon: 'moon' },
+  rollover: { title: '借新還舊', body: '取消下一次反撲，但透支變成 1.5 倍（無條件進位）。', fact: '', icon: 'pill', cost: '透支 ×1.5' },
 };
 
 const TIER_NAMES = ['一般', '重大', '極端'] as const;
 
 const DUTIES: Record<DutyId, { title: string; body: string }> = {
   summon: { title: '細胞激素召援', body: '細胞激素是免疫細胞求援的訊號。定時召來白血球協防約 10 秒，自動追擊附近的病原體。' },
-  plug: { title: '血小板栓', body: '血小板會聚集成栓塞住破口。定時在前進方向設一道短暫的屏障，敵人無法穿過。' },
+  plug: { title: '血小板栓', body: '血小板會聚集成團堵住傷口。定時在前進方向設一道短暫的屏障，敵人無法穿過。' },
   present: { title: '抗原呈現', body: '樹突細胞把病原體的特徵展示給其他免疫細胞。定時標記附近所有敵人。' },
-  fever: { title: '發燒', body: '體溫升高會減緩許多病原體的繁殖。定時讓附近所有敵人減速數秒。' },
+  fever: { title: '發燒', body: '體溫升高可能讓部分病原體較難繁殖。定時讓附近所有敵人減速數秒。' },
   cough: { title: '咳嗽反射', body: '咳嗽能把呼吸道裡的異物排出去。定時向外噴出一股氣流，推開並擊傷附近的敵人。' },
-  adrenaline: { title: '腎上腺素', body: '遇到威脅時腎上腺素讓人心跳加快、反應變快。被三隻以上敵人貼身時自動施放，短暫加速並無敵。' },
+  adrenaline: { title: '腎上腺素', body: `遇到威脅時腎上腺素讓心跳與呼吸加快，身體進入戒備。${ADRENALINE_TRIGGER.radius} 公尺內有 ${ADRENALINE_TRIGGER.count} 隻以上敵人時自動施放：加速數秒，其中一小段時間無敵，施放後要等冷卻。` },
 };
 
 /** Banner text for each gut event, in the order of `TERRAIN_KINDS`. */
 export const TERRAIN_LINES = [
-  '用餐時間：食物抵達腸道，經驗值加倍 20 秒，周圍多了一圈經驗結晶。',
-  '腸液湧動：腸壁變得滑溜，移動速度 +25%，持續 20 秒。',
-  '膽汁湧出：地上出現膽汁池，2 秒後生效，隊長與敵人踩進去都會受傷。',
-  '發酵產氣：菌群 3 秒後暴增，準備好走位。',
+  `用餐時間：食物抵達腸道，經驗值加倍 ${MEAL_DURATION} 秒，周圍多了一圈經驗結晶。`,
+  `腸液湧動：腸壁變得滑溜，移動速度 +${Math.round((FLOW_SPEED - 1) * 100)}%，持續 ${FLOW_DURATION} 秒。`,
+  `膽汁湧出：地上出現膽汁池，${BILE_WARNING} 秒後生效，隊長與敵人踩進去都會受傷。`,
+  `發酵產氣：腸內菌群大量發酵，${GAS_WARNING} 秒後一波敵人湧入，準備好走位。`,
 ] as const;
 
 /** Lines for the leftover-medicine boss, adapted from the predecessor's chapter design. */
 export const BOSS_LINES = {
   intro: '阿剩：「上次你室友吃三天就好了，剩的還很新喔！」',
-  guards: '阿剩：「怎麼打不掉？」（病毒要先被補體或抗體標記，才會受傷）',
-  down: '阿剩改行，當了藥品回收站站長：「醫生開的抗生素是針對細菌感染的，照指示吃完是對的；我只是賣錯了地方。」',
+  guards: '阿剩：「怎麼打不掉？」（病毒要先被標記，才會受到大部分武器的傷害）',
+  down: '阿剩改行，當了藥品回收站站長：「醫生開的抗生素是針對細菌感染的，照指示吃完是對的，別人的藥不要吃；我只是賣錯了地方。」',
 } as const;
 
 export const DUTY_NAMES = Object.fromEntries(Object.entries(DUTIES).map(([id, d]) => [id, d.title])) as Record<DutyId, string>;
@@ -109,12 +109,12 @@ export const DUTY_NAMES = Object.fromEntries(Object.entries(DUTIES).map(([id, d]
 const PERKS: Record<PerkId, { title: string; body: string }> = {
   speed: { title: '循環加速', body: '移動速度 +8%。' },
   magnet: { title: '趨化因子', body: '經驗結晶的吸附範圍 +30%。' },
-  damage: { title: '免疫記憶', body: '所有武器傷害 +10%。' },
+  damage: { title: '免疫記憶', body: '所有武器傷害 +10%。遊戲簡化：真實的免疫記憶只對曾遇過的病原體有效。' },
   cooldown: { title: '神經反射', body: '武器冷卻時間縮短 7%。' },
   area: { title: '淋巴巡航', body: '武器範圍 +10%。' },
-  maxhp: { title: '強健體魄', body: '最大生命 +15，並同時回復相同數值。' },
+  maxhp: { title: '強健體魄', body: '最大體力 +15，並同時回復相同數值。' },
   xp: { title: '胸腺教育', body: '獲得的經驗值 +12%。' },
-  regen: { title: '新陳代謝', body: '每秒回復 0.35 點生命。' },
+  regen: { title: '新陳代謝', body: '每秒回復 0.35 點體力。' },
   mark: { title: '識別強化', body: '標記持續時間 +30%，標記增傷 +5%。' },
 };
 
@@ -147,13 +147,13 @@ const CAUSE_NAMES = ['剩藥推銷員', '傳單手', '機會菌', '感冒病毒'
 
 /** Fixed advice for causes where the counter table says nothing useful; the rest is built from `COUNTER`. */
 const CAUSE_TIPS: Record<number, string> = {
-  3: '感冒病毒免疫一般傷害，要先用補體或抗體標記，標記期間才會受傷。',
-  4: '後遺症是透支引來的。少選代價高的生活抉擇，或到休息點站滿幾秒把透支還掉。',
+  3: '感冒病毒對大部分武器免疫，要先被補體、抗體或抗原呈現標記，標記期間才會受到一般傷害。',
+  4: '後遺症是透支引來的。少選會增加透支的生活抉擇；休息點、起身走走與找朋友聊聊都能降低透支。',
   5: '阿剩的身體撞上去很痛，與他保持距離，專心躲預警圈。',
-  6: '飛沫帶原者會保持距離，優先清掉它，或讓補體與抗體鎖定它。',
-  [CAUSE.Droplet]: '飛沫速度很慢，朝橫向走位就能躲開，不要直線後退。',
+  6: '飛沫帶原者會保持距離吐飛沫，優先清掉它。',
+  [CAUSE.Droplet]: '飛沫瞄準發射當下的位置，橫向移動就能躲開；直線後退通常躲不掉。',
   [CAUSE.Bomb]: `預警圈亮起 ${BLAST_WARNING} 秒後爆炸，只有圈內會受傷，看到圈就走出去。`,
-  [CAUSE.Bile]: '膽汁池會在出現 2 秒後生效，敵人踩進去也會受傷，可以把敵人引進去。',
+  [CAUSE.Bile]: `膽汁池會在出現 ${BILE_WARNING} 秒後生效，預警期間就要走出去；敵人踩進去也會受傷，可以把敵人引進去。`,
 };
 
 export interface Investigation {
@@ -172,11 +172,11 @@ export function investigate(w: World): Investigation {
   if (total <= 0 || top < 0) return { last: '', main: '沒有留下明確的受傷紀錄。', tip: '' };
   const share = Math.round((w.hurtBy[top]! / total) * 100);
   const counters = Object.entries(COUNTER[top] ?? {}).filter(([, k]) => (k ?? 1) > 1).map(([id]) => WEAPON_NAMES[id as WeaponId]);
-  const tip = CAUSE_TIPS[top] ?? (counters.length > 0 ? `${CAUSE_NAMES[top]}怕 ${counters.join('、')}，多帶一件。` : '');
+  const tip = CAUSE_TIPS[top] ?? (counters.length > 0 ? `${CAUSE_NAMES[top]}怕 ${counters.join('、')}，下一局可以優先選擇或升級它們。` : '');
   return {
     last: w.lastCause >= 0 ? `最後一擊：${CAUSE_NAMES[w.lastCause]}` : '',
     main: `受傷最多：${CAUSE_NAMES[top]}（${share}%）${w.debt > 0 ? `　倒下時透支 ${w.debt}` : ''}`,
-    tip,
+    tip: tip ? `建議：${tip}` : '',
   };
 }
 
@@ -212,21 +212,21 @@ export function describeCard(card: Card, w: World): CardView {
     }
     case 'decision': {
       const d = DECISION_DEF[card.id], t = DECISION_TEXT[card.id];
-      const cost = d.debt > 0 ? `透支 +${d.debt}` : d.debt < 0 ? `透支 ${d.debt}` : '不增加透支';
+      const cost = t.cost ?? (d.debt > 0 ? `透支 +${d.debt}` : d.debt < 0 ? `透支 ${d.debt}` : '不增加透支');
       return {
         title: t.title,
         tag: `${TIER_NAMES[d.tier]}${d.field ? '・擅長' : ''}`,
         body: t.body,
         level: cost,
         icon: ICONS[t.icon]!,
-        tone: d.debt > 0 ? 'risk' : 'util',
+        tone: d.debt > 0 || t.cost ? 'risk' : 'util',
         fact: t.fact,
       };
     }
     case 'decline':
-      return { title: '婉拒', body: `不做任何決定，深呼吸一下，回復 ${Math.round(DECLINE_HEAL * 100)}% 體力。`, tag: '略過', level: '', icon: ICONS.decline!, tone: 'util' };
+      return { title: '婉拒', body: `不做任何決定，深呼吸一下，回復 ${Math.round(DECLINE_HEAL * 100)}% 體力。`, tag: '不選', level: '', icon: ICONS.decline!, tone: 'util' };
     case 'heal':
-      return { title: '急救包', body: '立即回復 40 點生命。', tag: '補給', level: '', icon: ICONS.heal!, tone: 'util' };
+      return { title: '急救包', body: '立即回復 40 點體力。', tag: '補給', level: '', icon: ICONS.heal!, tone: 'util' };
     case 'bonus':
       return { title: '額外養分', body: '立即獲得相當於 30% 升級所需的經驗。', tag: '補給', level: '', icon: ICONS.bonus!, tone: 'util' };
   }

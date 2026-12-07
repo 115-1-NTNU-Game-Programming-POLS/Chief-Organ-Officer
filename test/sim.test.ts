@@ -8,9 +8,9 @@ import { pickTerrain, TERRAIN_KINDS, updateTerrain } from '../src/sim/terrain.ts
 import { buildSummary, investigate } from '../src/ui/text.ts';
 import { runBot } from '../tools/sim/bot.ts';
 import {
-  BACKLASH_EVERY, BILE_LIFE, BILE_WARNING, BLAST_WARNING, DECLINE_HEAL, FLOW_SPEED, GAS_FIRST_AT, GAS_WARNING, TERRAIN_FIRST_AT, TERRAIN_GAP_MAX, TERRAIN_GAP_MIN, BOSS_EVERY, BOSS_FIRST_AT, COLONY_CELLS, COLONY_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
+  BACKLASH_EVERY, BILE_LIFE, BILE_TICK, MAX_DEBT, WORLD_HALF, BILE_WARNING, BLAST_WARNING, DECLINE_HEAL, FLOW_SPEED, GAS_FIRST_AT, GAS_WARNING, TERRAIN_FIRST_AT, TERRAIN_GAP_MAX, TERRAIN_GAP_MIN, MAX_REFORMS, BOSS_EVERY, BOSS_FIRST_AT, COLONY_CELLS, COLONY_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
 } from '../src/sim/config.ts';
-import { damageEnemy } from '../src/sim/combat.ts';
+import { damageEnemy, hurtPlayer } from '../src/sim/combat.ts';
 import { backlashSize } from '../src/sim/debt.ts';
 import { bossHpFactor } from '../src/sim/boss.ts';
 import { CAUSE, CAUSE_COUNT, cytokine, DECISION_DEF, DUTY_IDS, DECISIONS, EnemyType, MARK_WEAPONS, type DecisionId } from '../src/sim/data.ts';
@@ -609,6 +609,9 @@ describe('permanent upgrades', () => {
     expect(boosted.stats.maxHp).toBe(base.stats.maxHp + 40);
     expect(boosted.player.hp).toBe(boosted.stats.maxHp);
     expect(boosted.stats.speed).toBeGreaterThan(base.stats.speed);
+    expect(boosted.stats.area).toBeGreaterThan(base.stats.area);
+    expect(boosted.stats.xpGain).toBeGreaterThan(base.stats.xpGain);
+    expect(boosted.rerolls).toBe(0);
     expect(boosted.stats.cooldown).toBeLessThan(base.stats.cooldown);
     expect(boosted.debt).toBe(0);
     expect(boosted.timers).toEqual(base.timers);
@@ -644,7 +647,7 @@ describe('permanent upgrades', () => {
     expect(rerollChoices(w)).toBe(true);
     expect(rerollChoices(w)).toBe(false);
     expect(w.rerolls).toBe(0);
-    expect(first).toBeTypeOf('string');
+    expect(JSON.stringify(w.choices)).not.toBe(first);
     const opening = createGame(8, { ...emptyMeta(), reroll: 3 });
     expect(rerollChoices(opening)).toBe(false);
   });
@@ -1129,5 +1132,150 @@ describe('gut events', () => {
     expect(w.enemies.n).toBeGreaterThan(before + 10);
     expect(w.terrain.gasAt).toBe(-1);
     void updateTerrain;
+  });
+});
+
+describe('fixes from the adversarial review', () => {
+  const calm = (seed: number) => {
+    const w = running(seed);
+    w.spawnAcc = -1e9; w.burstAcc = 1e9;
+    w.weapons.length = 0;
+    w.player.hp = w.stats.maxHp = 1e6;
+    w.rest.active = false; w.nextRestAt = 1e9;
+    w.terrain.nextAt = 1e9;
+    return w;
+  };
+  const hurtEvents = (w: ReturnType<typeof calm>, ticks: number) => {
+    let hurt = 0;
+    for (let k = 0; k < ticks; k++) {
+      stepWorld(w, idle);
+      for (const e of w.events) if (e.t === 'hurt') hurt++;
+      w.events.length = 0;
+    }
+    return hurt;
+  };
+
+  it('a captain standing in bile is hurt on every tick of the pool, not on every other one', () => {
+    const w = calm(91);
+    const z = w.zones, k = z.n++;
+    z.kind[k] = 2; z.x[k] = w.player.x; z.z[k] = w.player.z; z.r[k] = 3.2; z.delay[k] = 0; z.life[k] = BILE_LIFE; z.tick[k] = 0;
+    const hits = hurtEvents(w, Math.floor(BILE_LIFE * 60) - 2);
+    expect(hits).toBeGreaterThanOrEqual(Math.floor(BILE_LIFE / BILE_TICK) - 1);
+    expect(hits).toBeLessThanOrEqual(Math.ceil(BILE_LIFE / BILE_TICK));
+  });
+
+  it('a platelet plug never forms around the captain, however large the weapon area grows', () => {
+    const w = calm(92);
+    w.stats.area = 1.6;
+    applyCard(w, { kind: 'duty', id: 'plug', isNew: true });
+    w.duties[0]!.level = 4;
+    w.duties[0]!.cd = 0;
+    spawnEnemy(w, EnemyType.Salesman, 20, 0);
+    w.player.dirX = 1; w.player.dirZ = 0;
+    stepWorld(w, idle);
+    const plugs: number[] = [];
+    for (let k = 0; k < w.zones.n; k++) if (w.zones.kind[k] === 1) plugs.push(k);
+    expect(plugs.length).toBe(1);
+    const k = plugs[0]!;
+    const gap = Math.hypot(w.zones.x[k]! - w.player.x, w.zones.z[k]! - w.player.z) - w.zones.r[k]!;
+    expect(gap).toBeGreaterThan(0.3);
+  });
+
+  it('a net does not cut short a slowdown from a fever', () => {
+    const w = calm(93);
+    spawnEnemy(w, EnemyType.Salesman, 10, 0);
+    w.enemies.slow[0] = 4;
+    const z = w.zones, k = z.n++;
+    z.kind[k] = 0; z.x[k] = w.enemies.x[0]!; z.z[k] = w.enemies.z[0]!; z.r[k] = 4; z.delay[k] = 0; z.life[k] = 5; z.tick[k] = 1;
+    stepWorld(w, idle);
+    expect(w.enemies.slow[0]!).toBeGreaterThan(3);
+  });
+
+  it('spitters that waited out a cloak do not all spit on the same tick', () => {
+    const w = calm(94);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      spawnEnemy(w, EnemyType.Sneezer, w.player.x + Math.cos(a) * 8, w.player.z + Math.sin(a) * 8);
+      w.enemies.cd[i] = 1 + i * 0.4;
+    }
+    w.timers.cloak = 6;
+    let worst = 0, total = 0;
+    for (let k = 0; k < 60 * 12; k++) {
+      for (let i = 0; i < w.enemies.n; i++) { const a = (i / 12) * Math.PI * 2; w.enemies.x[i] = w.player.x + Math.cos(a) * 8; w.enemies.z[i] = w.player.z + Math.sin(a) * 8; }
+      w.player.invuln = 1;
+      stepWorld(w, idle);
+      let spits = 0;
+      for (const e of w.events) if (e.t === 'spit') spits++;
+      w.events.length = 0;
+      worst = Math.max(worst, spits);
+      total += spits;
+    }
+    expect(total).toBeGreaterThan(12);
+    expect(worst).toBeLessThanOrEqual(3);
+  });
+
+  it('records only the hit points a blow actually removed, shield and overkill included', () => {
+    const w = calm(95);
+    w.player.hp = 5;
+    hurtPlayer(w, 14, CAUSE.Bile);
+    expect(w.hurtBy[CAUSE.Bile]).toBe(5);
+    const s = calm(96);
+    s.timers.shield = 30;
+    hurtPlayer(s, 10, EnemyType.Salesman);
+    expect(s.hurtBy[EnemyType.Salesman]).toBeCloseTo(8, 5);
+    expect(s.player.hp).toBeCloseTo(s.stats.maxHp - 8, 3);
+  });
+
+  it('a meal near the edge of the map keeps its crystals inside the map', () => {
+    const w = calm(97);
+    w.player.x = WORLD_HALF - 1; w.player.z = WORLD_HALF - 1;
+    w.terrain.nextAt = 0;
+    const orig = w.rng.next;
+    w.rng.next = () => 0.01;
+    stepWorld(w, idle);
+    w.rng.next = orig;
+    w.stats.magnet = 0;
+    expect(w.gems.n).toBeGreaterThan(0);
+    for (let g = 0; g < w.gems.n; g++) {
+      expect(Math.abs(w.gems.x[g]!)).toBeLessThanOrEqual(WORLD_HALF);
+      expect(Math.abs(w.gems.z[g]!)).toBeLessThanOrEqual(WORLD_HALF);
+    }
+  });
+
+  it('colony cells are queued even when the reform queue is nearly full, and survive the leftover antibiotics', () => {
+    const w = calm(98);
+    const r = w.reforms;
+    for (let k = 0; k < MAX_REFORMS - 1; k++) { r.time[k] = 50; r.x[k] = 0; r.z[k] = 0; r.type[k] = EnemyType.Opportunist; }
+    r.n = MAX_REFORMS - 1;
+    spawnEnemy(w, EnemyType.Colony, 15, 0);
+    damageEnemy(w, 0, 1e9, {});
+    const cells = () => { let n = 0; for (let k = 0; k < r.n; k++) if (r.type[k] === EnemyType.Flyer) n++; return n; };
+    expect(cells()).toBe(COLONY_CELLS);
+    applyCard(w, { kind: 'decision', id: 'leftover' });
+    expect(cells()).toBe(COLONY_CELLS);
+    expect(r.n).toBe(COLONY_CELLS);
+  });
+
+  it('keeps a run sane when handed incomplete or hostile upgrade levels', () => {
+    const odd = createGame(3, { damage: 2 } as never);
+    expect(Number.isFinite(odd.stats.maxHp)).toBe(true);
+    expect(odd.rerolls).toBe(0);
+    const wild = createGame(3, { ...emptyMeta(), cooldown: 500, reroll: 999 });
+    expect(wild.stats.cooldown).toBeGreaterThan(0.5);
+    expect(wild.rerolls).toBeLessThanOrEqual(3);
+  });
+
+  it('never offers borrowing from tomorrow when the overdraft is already full, but does at a lower debt', () => {
+    let seenLow = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const full = started(seed);
+      full.lifeChoices = 2; full.debt = MAX_DEBT;
+      const ids = drawDecisions(full).flatMap((c) => (c.kind === 'decision' ? [c.id] : []));
+      expect(ids).not.toContain('rollover');
+      const low = started(seed);
+      low.lifeChoices = 2; low.debt = 6;
+      if (drawDecisions(low).some((c) => c.kind === 'decision' && c.id === 'rollover')) seenLow++;
+    }
+    expect(seenLow).toBeGreaterThan(0);
   });
 });

@@ -26,9 +26,11 @@ const store = {
   },
 };
 
-let best = Number(store.get('coo.best') ?? 0) || 0;
+const storedBest = Number(store.get('coo.best') ?? 0);
+let best = Number.isFinite(storedBest) && storedBest > 0 ? storedBest : 0;
 const reduceBox = $<HTMLInputElement>('reduce');
-reduceBox.checked = store.get('coo.reduce') === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const storedReduce = store.get('coo.reduce');
+reduceBox.checked = storedReduce !== null ? storedReduce === '1' : matchMedia('(prefers-reduced-motion: reduce)').matches;
 renderer.setReduceFlash(reduceBox.checked);
 reduceBox.addEventListener('change', () => {
   store.set('coo.reduce', reduceBox.checked ? '1' : '0');
@@ -67,7 +69,7 @@ const show = (id: string, visible: boolean): void => { $(id).hidden = !visible; 
 
 function refreshBest(): void {
   $('best').textContent = best > 0 ? `最佳紀錄：${formatTime(best)}` : '';
-  $('crystals').textContent = meta.crystals > 0 ? `經驗結晶：${meta.crystals}` : '';
+  $('crystals').textContent = meta.crystals > 0 ? `養成點數：${meta.crystals}` : '';
 }
 refreshBest();
 
@@ -105,6 +107,8 @@ function resume(): void {
 
 function finish(): void {
   phase = 'over';
+  hud.clearTint();
+  const hadBest = best > 0;
   const isNew = world.time > best;
   if (isNew) {
     best = world.time;
@@ -119,10 +123,10 @@ function finish(): void {
   const found = investigate(world);
   $('oCause').textContent = [found.last, found.main].filter(Boolean).join('　');
   $('oTip').textContent = found.tip;
-  $('oNew').hidden = !isNew;
+  $('oNew').hidden = !(isNew && hadBest);
   const earned = crystalsFor(world);
   meta.award(earned);
-  $('oCrystals').textContent = `獲得 ${earned} 經驗結晶（累計 ${meta.crystals}）`;
+  $('oCrystals').textContent = `獲得 ${earned} 養成點數（累計 ${meta.crystals}）`;
   refreshBest();
   hud.show(false);
   sound.cue('over');
@@ -139,7 +143,7 @@ function openMeta(): void {
   show('title', false);
   show('meta', true);
   const draw = (): void => {
-    $('metaCrystals').textContent = `經驗結晶：${meta.crystals}`;
+    $('metaCrystals').textContent = `養成點數：${meta.crystals}`;
     meta.render($('metaRows'), draw);
   };
   draw();
@@ -165,6 +169,7 @@ $('resume').addEventListener('click', resume);
 const keys = new Set<string>();
 const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
 addEventListener('keydown', (ev) => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const k = ev.key.toLowerCase();
   if (MOVE_KEYS.has(k)) {
     keys.add(k);
@@ -172,8 +177,11 @@ addEventListener('keydown', (ev) => {
   } else if (k === 'escape') {
     if (phase === 'playing') pause();
     else if (phase === 'paused') resume();
+    else if (phase === 'title' && !$('meta').hidden) closeMeta();
   } else if (k === 'm' && (phase === 'playing' || phase === 'paused')) {
     setMuted(!sound.muted);
+  } else if (ev.repeat && (k === 'r' || k === '1' || k === '2' || k === '3' || k === '4')) {
+    // Holding a key must not skip through several card choices.
   } else if (phase === 'playing' && hud.cardsOpen && k === 'r') {
     rerollCards();
   } else if (phase === 'playing' && hud.cardsOpen && (k === '1' || k === '2' || k === '3' || k === '4')) {
@@ -212,6 +220,8 @@ let fpsAvg = 16.7;
 let slowFor = 0;
 let fastFor = 0;
 let hudClock = 0;
+let upDelay = 8;
+let lastUpAt = -1e9;
 
 function frame(now: number): void {
   const realDt = Math.min(0.1, Math.max(0.0005, (now - last) / 1000));
@@ -230,7 +240,7 @@ function frame(now: number): void {
           for (const e of world.events) {
             if (e.t === 'hurt' && !reduceBox.checked) hud.flashHurt();
             else if (e.t === 'bossDown' && world.boss.defeated === 1) hud.say(world, BOSS_LINES.down, 9);
-            else if (e.t === 'terrain') hud.say(world, TERRAIN_LINES[e.kind] ?? '', 7);
+            else if (e.t === 'terrain') hud.say(world, TERRAIN_LINES[e.kind] ?? '', 7, true);
           }
           renderer.handleEvents(world.events);
           sound.handle(world.events);
@@ -254,12 +264,19 @@ function frame(now: number): void {
     alpha = 1;
   }
 
-  renderer.render(world, alpha, realDt, now / 1000);
+  renderer.render(world, alpha, phase === 'paused' || world.status === 'choosing' ? 0 : realDt, now / 1000);
 
   if (phase === 'playing') {
-    if (fpsAvg > 23) { slowFor += realDt; fastFor = 0; } else if (fpsAvg < 14.5) { fastFor += realDt; slowFor = 0; } else { slowFor = 0; fastFor = 0; }
-    if (slowFor > 2.5 && renderer.getScale() > 0.55) { renderer.setScale(Math.max(0.55, renderer.getScale() - 0.15)); slowFor = 0; fpsAvg = 16.7; }
-    else if (fastFor > 8 && renderer.getScale() < 1) { renderer.setScale(Math.min(1, renderer.getScale() + 0.15)); fastFor = 0; }
+    if (fpsAvg > 23) { slowFor += realDt; fastFor = 0; } else if (fpsAvg < 17.5) { fastFor += realDt; slowFor = 0; } else { slowFor = 0; fastFor = 0; }
+    if (slowFor > 2.5 && renderer.getScale() > 0.55) {
+      renderer.setScale(Math.max(0.55, renderer.getScale() - 0.15));
+      slowFor = 0; fpsAvg = 16.7;
+      // Going back up right after a raise means the higher scale does not fit: wait longer before trying again.
+      if (now - lastUpAt < 20000) upDelay = Math.min(120, upDelay * 2);
+    } else if (fastFor > upDelay && renderer.getScale() < 1) {
+      renderer.setScale(Math.min(1, renderer.getScale() + 0.15));
+      fastFor = 0; lastUpAt = now;
+    }
   }
   if (debug) {
     const i = renderer.info;

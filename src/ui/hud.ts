@@ -1,4 +1,4 @@
-import { BACKLASH_WARNING, backlashSize, MAX_DEBT, OVERTIME_AT, REST_RADIUS, REST_STAND, xpNeeded, type World } from '../sim/index.ts';
+import { BACKLASH_EVERY, BACKLASH_WARNING, backlashSize, MAX_DEBT, OVERTIME_AT, REST_RADIUS, REST_STAND, xpNeeded, type World } from '../sim/index.ts';
 import { BOSS_LINES, buildSummary, describeCard, DUTY_NAMES, formatTime, ICONS, WEAPON_NAMES } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
@@ -89,13 +89,15 @@ export class Hud {
 
   /** Clears what a finished run left on screen. */
   reset(): void {
+    this.tint.className = '';
     this.line.hidden = true;
     this.lineUntil = 0;
     this.phaseShown = -1;
   }
 
   /** Shows a line of dialogue for a while; the clock is game time, so pausing holds it. */
-  say(w: World, text: string, seconds = 6): void {
+  say(w: World, text: string, seconds = 6, soft = false): void {
+    if (soft && !this.line.hidden && w.time < this.lineUntil) return;
     this.line.textContent = text;
     this.line.hidden = false;
     this.lineUntil = w.time + seconds;
@@ -115,7 +117,7 @@ export class Hud {
     let worstId: WeaponId = 'macrophage';
     for (const id of WEAPON_IDS) if (w.adapt[id] > worst) { worst = w.adapt[id]; worstId = id; }
     this.adapt.hidden = worst < 0.04;
-    if (!this.adapt.hidden) this.adapt.textContent = `病原體正在適應「${WEAPON_NAMES[worstId]}」，傷害 -${Math.round(worst * 100)}%。換用或加入其他武器。`;
+    if (!this.adapt.hidden) this.adapt.textContent = `敵人對「${WEAPON_NAMES[worstId]}」的抵抗力上升，傷害 -${Math.round(worst * 100)}%。多用幾種不同的武器。`;
     this.updateDebt(w);
     this.updateBoss(w);
     const key = w.weapons.map((x) => `${x.id}${x.level}`).join() + '|' + w.duties.map((x) => `${x.id}${x.level}`).join() + '|' + Object.entries(w.perkLevels).map(([k, v]) => `${k}${v}`).join();
@@ -174,12 +176,12 @@ export class Hud {
       [true, '免疫抑制：標記失效、武器變慢', t.suppress],
       [true, '起身走走：武器停火', t.disarm],
       [false, '壓力爆發：加速並增傷', t.stress],
-      [false, '腎上腺素：加速並短暫無敵', t.rush],
-      [false, '通宵：所有傷害 ×3', t.triple],
-      [false, '硬撐：傷害 +40%，部分武器變慢', t.overdrive],
+      [false, '腎上腺素：加速，前一小段時間無敵', t.rush],
+      [false, '通宵：所有傷害 ×3，結束時後遺症來襲', t.triple],
+      [false, '硬撐：傷害 +40%，抗體與發炎反應變慢', t.overdrive],
       [false, '經驗加倍', t.xpBoost],
       [false, '腸液湧動：移動 +25%', t.flow],
-      [false, '咖啡：敵人幾乎不再追向隊長', t.cloak],
+      [false, '咖啡：敵人移動速度降為 20%', t.cloak],
       [false, '休養：受到的傷害 -20%', t.shield],
     ];
     const live = items.filter((x) => x[2] > 0);
@@ -201,7 +203,7 @@ export class Hud {
       this.cardsHint.textContent = '這是隊長的第一件武器，之後還會遇到更多。按 1、2、3 也可以。';
     } else if (w.choiceKind === 'decision') {
       this.cardsTitle.textContent = '生活抉擇';
-      this.cardsHint.textContent = '好處越強，代價越大。也可以婉拒。按 1 到 4 也可以。';
+      this.cardsHint.textContent = `好處越強，代價越大。透支越高，每 ${BACKLASH_EVERY} 秒來襲的後遺症越多。「擅長」是隊長熟悉的領域，出現機率較高。也可以婉拒。按 1 到 4 也可以。`;
     } else {
       this.cardsTitle.textContent = '升級';
       this.cardsHint.textContent = '選擇一項。按 1、2、3 也可以。';
@@ -217,6 +219,10 @@ export class Hud {
     });
     this.cards.hidden = false;
     this.cardRow.querySelector<HTMLElement>('.card')?.focus({ preventScroll: true });
+  }
+
+  clearTint(): void {
+    this.tint.className = '';
   }
 
   hideCards(): void {

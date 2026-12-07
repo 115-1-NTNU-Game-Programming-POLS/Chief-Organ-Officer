@@ -1,4 +1,4 @@
-import { COLONY_CELLS, MAX_GEMS, MAX_REFORMS, PLAYER_HURT_INVULN } from './config.ts';
+import { COLONY_CELLS, MAX_GEMS, MAX_REFORMS, PLAYER_HURT_INVULN, REFORM_CAPACITY } from './config.ts';
 import { COUNTER, ENEMY_DEFS, EnemyType, type WeaponId } from './data.ts';
 import type { SimEvent, World } from './world.ts';
 
@@ -78,7 +78,7 @@ function killEnemy(w: World, i: number, byArea: boolean): void {
     // The cells come out through the reform queue, a moment after the colony pops.
     const r = w.reforms;
     const turn = w.rng.next() * Math.PI * 2;
-    for (let k = 0; k < COLONY_CELLS && r.n < MAX_REFORMS; k++) {
+    for (let k = 0; k < COLONY_CELLS && r.n < REFORM_CAPACITY; k++) {
       const a = turn + (k / COLONY_CELLS) * Math.PI * 2;
       r.time[r.n] = 0.3; r.x[r.n] = x + Math.cos(a) * 0.9; r.z[r.n] = z + Math.sin(a) * 0.9; r.type[r.n] = EnemyType.Flyer;
       r.n++;
@@ -95,8 +95,9 @@ export function hurtPlayer(w: World, amount: number, cause: number): void {
   const p = w.player;
   if (p.invuln > 0) return;
   const dealt = amount * (w.timers.shield > 0 ? 0.8 : 1);
+  const lost = Math.min(dealt, Math.max(0, p.hp));
   p.hp -= dealt;
-  w.hurtBy[cause] = w.hurtBy[cause]! + dealt;
+  w.hurtBy[cause] = w.hurtBy[cause]! + lost;
   w.lastCause = cause;
   p.invuln = PLAYER_HURT_INVULN;
   pushEvent(w, { t: 'hurt', x: p.x, z: p.z });

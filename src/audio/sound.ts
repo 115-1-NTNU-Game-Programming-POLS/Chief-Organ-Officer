@@ -28,6 +28,8 @@ export class Sound {
   private voices = 0;
   private lastAt: Record<string, number> = {};
   private ambientOn = false;
+  /** A pause must stay silent even when a key press or click calls `unlock`. */
+  private paused = false;
   private readonly makeContext: () => AudioLike | undefined;
   private readonly now: () => number;
   muted: boolean;
@@ -58,7 +60,7 @@ export class Sound {
         data[i] = s / 2147483648 - 1;
       }
     }
-    void this.ctx.resume();
+    if (!this.paused) void this.ctx.resume();
   }
 
   setMuted(muted: boolean): void {
@@ -67,6 +69,7 @@ export class Sound {
   }
 
   setPaused(paused: boolean): void {
+    this.paused = paused;
     if (!this.ctx) return;
     void (paused ? this.ctx.suspend() : this.ctx.resume());
   }

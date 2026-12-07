@@ -1,4 +1,4 @@
-import { BILE_ENEMY_DAMAGE, BILE_PLAYER_DAMAGE, MAX_PROJECTILES, MAX_ZONES } from './config.ts';
+import { BILE_ENEMY_DAMAGE, BILE_PLAYER_DAMAGE, BILE_TICK, MAX_PROJECTILES, MAX_ZONES } from './config.ts';
 import { contactScale, hpScale } from './difficulty.ts';
 import {
   ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, complement, cortisol, cough, cytokine, fever, inflammation, isStrong, macrophage, nets, plug, present, summon,
@@ -209,7 +209,8 @@ export function updateDuties(w: World, dt: number): void {
         if (w.zones.n >= MAX_ZONES || w.enemies.n === 0) break;
         const z = w.zones, k = z.n++;
         z.kind[k] = 1;
-        z.x[k] = p.x + p.dirX * s.ahead; z.z[k] = p.z + p.dirZ * s.ahead;
+        const reach = s.ahead * w.stats.area;
+        z.x[k] = p.x + p.dirX * reach; z.z[k] = p.z + p.dirZ * reach;
         z.r[k] = s.radius * w.stats.area; z.life[k] = s.life; z.delay[k] = 0; z.tick[k] = 0;
         fired = true;
         break;
@@ -368,9 +369,9 @@ export function updateZones(w: World, dt: number): void {
       z.life[k] = z.life[k]! - dt;
       z.tick[k] = z.tick[k]! - dt;
       const strike = z.tick[k]! <= 0;
-      if (strike) z.tick[k] = 0.5;
       const plugged = z.kind[k] === 1;
       const bile = z.kind[k] === 2;
+      if (strike) z.tick[k] = bile ? BILE_TICK : 0.5;
       if (bile && strike) {
         const dx = w.player.x - z.x[k]!, dz = w.player.z - z.z[k]!;
         if (dx * dx + dz * dz < z.r[k]! * z.r[k]!) hurtPlayer(w, BILE_PLAYER_DAMAGE * contactScale(w.time), CAUSE.Bile);
@@ -391,7 +392,7 @@ export function updateZones(w: World, dt: number): void {
           if (d < z.r[k]!) { e.x[i] = z.x[k]! + (dx / d) * z.r[k]!; e.z[i] = z.z[k]! + (dz / d) * z.r[k]!; }
           continue;
         }
-        e.slow[i] = 0.25;
+        e.slow[i] = Math.max(e.slow[i]!, 0.25);
         if (strike) damageEnemy(w, i, nets(1).dmg, { src: 'nets', area: true });
       }
     }

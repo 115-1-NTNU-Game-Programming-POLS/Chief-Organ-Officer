@@ -16,7 +16,7 @@ const TEXT: Record<MetaId, { title: string; body: (lv: number) => string }> = {
   maxhp: { title: '增強體質', body: (lv) => `最大體力 +${8 * lv}` },
   speed: { title: '耐力跑', body: (lv) => `移動速度 +${2 * lv}%` },
   reroll: { title: '多想一想', body: (lv) => `每局可重抽 ${lv} 次升級或生活抉擇的卡` },
-  warning: { title: '留意身體訊號', body: (lv) => `反撲預警提早 ${3 * lv} 秒顯示` },
+  warning: { title: '留意身體訊號', body: (lv) => `反撲倒數提早 ${3 * lv} 秒轉為醒目警示` },
 };
 
 interface Stored {
@@ -46,8 +46,12 @@ export class MetaStore {
     return { ...this.state.levels };
   }
 
+  /** Another tab may have saved since this one loaded, so every change starts from what is stored. */
   award(amount: number): void {
-    this.state.crystals += Math.max(0, Math.floor(amount));
+    const n = Math.floor(amount);
+    if (!Number.isFinite(n) || n <= 0) return;
+    this.state = read();
+    this.state.crystals += n;
     this.save();
   }
 
@@ -55,6 +59,7 @@ export class MetaStore {
   buy(id: MetaId): boolean {
     const def = META_DEFS.find((d) => d.id === id);
     if (!def) return false;
+    this.state = read();
     const lv = this.state.levels[id];
     const cost = metaCost(lv);
     if (lv >= def.max || this.state.crystals < cost) return false;
@@ -83,7 +88,7 @@ export class MetaStore {
         row.innerHTML =
           `<span class="mt">${TEXT[def.id].title}<small>Lv ${lv} / ${def.max}</small></span>` +
           `<span class="mb">${body}</span>` +
-          `<span class="mc">${full ? '已滿' : `${cost} 結晶`}</span>`;
+          `<span class="mc">${full ? '已滿' : `${cost} 點`}</span>`;
         row.addEventListener('click', () => {
           if (this.buy(def.id)) {
             this.render(into, onChange);

@@ -136,7 +136,8 @@ export function moveEnemies(w: World, dt: number): void {
       // Keeps its distance: closes in when far, backs away when near, and spits while holding position.
       if (d < SNEEZER_RANGE_MIN) sp = -sp * 0.7;
       else if (d < SNEEZER_RANGE_MAX) sp = 0;
-      e.cd[i] = e.cd[i]! - dt * (e.slow[i]! > 0 ? 0.35 : 1);
+      // The reload pauses while the captain is hidden, so a crowd of spitters does not all fire on the same tick afterwards.
+      if (w.timers.cloak <= 0) e.cd[i] = e.cd[i]! - dt * (e.slow[i]! > 0 ? 0.35 : 1);
       if (e.cd[i]! <= 0 && d < SNEEZER_RANGE_MAX + 2 && w.timers.cloak <= 0) {
         e.cd[i] = SNEEZER_EVERY;
         spawnShot(w, e.x[i]!, e.z[i]!);

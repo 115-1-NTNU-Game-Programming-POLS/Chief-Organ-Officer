@@ -231,7 +231,7 @@ export class GameRenderer {
     this.player.position.set(ix, moving ? Math.abs(Math.sin(time * 14)) * 0.07 : 0, iz);
     this.player.rotation.y = this.facing;
     this.playerLight.position.set(ix, 2.4, iz);
-    const flick = p.invuln > 0 ? 0.5 + 0.5 * Math.sin(time * 60) : 1;
+    const flick = p.invuln > 0 && !this.fx.reduceFlash ? 0.65 + 0.35 * Math.sin(time * 15) : 1;
     this.visor.emissiveIntensity = 2.2 * flick;
 
     this.veinMat.uniforms.uTime!.value = time;
@@ -344,7 +344,7 @@ export class GameRenderer {
     for (let i = 0; i < z.n; i++) {
       const life = z.life[i]!;
       const prog = life > 0.8 ? 0.2 : 0.2 + 0.8 * (1 - life / 0.8);
-      if (z.kind[i] === 2) put(7, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, life < 0.8 ? 1 - life / 0.8 : 0, z.delay[i]! > 0 ? 0.0 : 1.0, [0.75, 0.9, 0.2]);
+      if (z.kind[i] === 2) put(7, z.x[i]!, z.z[i]!, z.r[i]!, 0, z.delay[i]! > 0 ? 0 : 1, life < 0.8 ? 1 - life / 0.8 : 0, 1.0, [0.75, 0.9, 0.2]);
       else if (z.kind[i] === 1) put(6, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, life < 0.6 ? 1 - life / 0.6 : 0, 1.0, [1.0, 0.28, 0.4]);
       else put(3, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, prog, z.delay[i]! > 0 ? 0.5 : 1.0, [0.35, 0.8, 1.0]);
     }

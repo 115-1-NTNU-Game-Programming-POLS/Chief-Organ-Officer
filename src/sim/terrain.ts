@@ -3,6 +3,7 @@ import {
   TERRAIN_FIRST_AT, TERRAIN_GAP_MAX, TERRAIN_GAP_MIN,
 } from './config.ts';
 import { pushEvent } from './combat.ts';
+import { WORLD_HALF } from './config.ts';
 import { spawnBurst } from './enemies.ts';
 import type { World } from './world.ts';
 
@@ -19,6 +20,8 @@ export function pickTerrain(w: World): TerrainKind {
   return pool[pool.length - 1]!;
 }
 
+const clampWorld = (v: number): number => Math.max(-WORLD_HALF + 1, Math.min(WORLD_HALF - 1, v));
+
 function startEvent(w: World, kind: TerrainKind): void {
   const p = w.player;
   switch (kind) {
@@ -27,7 +30,7 @@ function startEvent(w: World, kind: TerrainKind): void {
       const g = w.gems;
       for (let k = 0; k < 10 && g.n < MAX_GEMS; k++) {
         const a = (k / 10) * Math.PI * 2;
-        g.x[g.n] = p.x + Math.cos(a) * 5; g.z[g.n] = p.z + Math.sin(a) * 5; g.value[g.n] = 2; g.pull[g.n] = 0;
+        g.x[g.n] = clampWorld(p.x + Math.cos(a) * 5); g.z[g.n] = clampWorld(p.z + Math.sin(a) * 5); g.value[g.n] = 2; g.pull[g.n] = 0;
         g.n++;
       }
       break;

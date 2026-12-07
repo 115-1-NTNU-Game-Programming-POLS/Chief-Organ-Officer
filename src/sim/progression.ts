@@ -4,7 +4,7 @@ import {
   MAX_DUTIES, MAX_DUTY_LEVEL, PERK_IDS, WEAPON_IDS, type Card, type DecisionId, type PerkId, type Stats, type WeaponId,
 } from './data.ts';
 import { damageEnemy, pushEvent, xpMul } from './combat.ts';
-import type { MetaLevels } from './meta.ts';
+import { sanitizeMeta, type MetaLevels } from './meta.ts';
 import { baseStats, createWorld, type World } from './world.ts';
 
 export function xpNeeded(level: number): number {
@@ -89,10 +89,10 @@ export function drawOpening(w: World): Card[] {
 export function createGame(seed: number, meta?: MetaLevels): World {
   const w = createWorld(seed);
   if (meta) {
-    w.meta = { ...meta };
+    w.meta = sanitizeMeta(meta);
     w.stats = deriveStats(w);
     w.player.hp = w.stats.maxHp;
-    w.rerolls = meta.reroll;
+    w.rerolls = w.meta.reroll;
   }
   w.choices = drawOpening(w);
   w.choiceKind = 'opening';
@@ -119,7 +119,7 @@ function eligible(w: World, id: DecisionId): boolean {
     case 'friend':
       return w.debt >= 1;
     case 'rollover':
-      return w.debt >= 2 && w.mods.skipBacklash === 0;
+      return w.debt >= 2 && w.debt < MAX_DEBT && w.mods.skipBacklash === 0;
     case 'doctor':
       return w.mods.precise === 0;
     case 'pushthrough':
@@ -199,7 +199,17 @@ function applyDecision(w: World, id: DecisionId): void {
     case 'leftover': {
       const e = w.enemies;
       for (let i = 0; i < e.n; i++) if (e.alive[i] && e.type[i] === EnemyType.Opportunist) damageEnemy(w, i, 1e9, { area: true });
-      w.reforms.n = 0;
+      {
+        // Only the opportunists' comebacks are cancelled; colony cells waiting in the queue stay.
+        const r = w.reforms;
+        let keep = 0;
+        for (let k = 0; k < r.n; k++) {
+          if (r.type[k] === EnemyType.Opportunist) continue;
+          r.time[keep] = r.time[k]!; r.x[keep] = r.x[k]!; r.z[keep] = r.z[k]!; r.type[keep] = r.type[k]!;
+          keep++;
+        }
+        r.n = keep;
+      }
       w.mods.resist = 1;
       break;
     }
