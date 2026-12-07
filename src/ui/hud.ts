@@ -70,7 +70,7 @@ export class Hud {
       this.cardsTitle.textContent = '選擇起始武器';
       this.cardsHint.textContent = '這是隊長的第一件武器，之後還會遇到更多。按 1、2、3 也可以。';
     } else if (w.choiceKind === 'proposal') {
-      this.cardsTitle.textContent = '董事會提案';
+      this.cardsTitle.textContent = '生活抉擇';
       this.cardsHint.textContent = '每一項好處都有代價。可以婉拒。';
     } else {
       this.cardsTitle.textContent = '升級';
