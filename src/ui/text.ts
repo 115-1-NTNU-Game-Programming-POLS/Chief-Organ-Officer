@@ -1,4 +1,4 @@
-import { ADRENALINE_TRIGGER, BACKLASH_EVERY, CHARACTER_DEFS, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, MEAL_DURATION, type Card, type CharacterId, type DecisionId, type DutyId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
+import { ADRENALINE_TRIGGER, BACKLASH_EVERY, CHARACTER_DEFS, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, MEAL_DURATION, type Card, type CharacterId, type DecisionId, type DutyId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -154,7 +154,7 @@ const CAUSE_NAMES = ['剩藥推銷員', '傳單手', '機會菌', '感冒病毒'
 /** Fixed advice for causes where the counter table says nothing useful; the rest is built from `COUNTER`. */
 const CAUSE_TIPS: Record<number, string> = {
   3: '感冒病毒對大部分武器免疫，要先被補體、抗體或抗原呈現標記，標記期間才會受到一般傷害。',
-  4: '後遺症是透支引來的。少選會增加透支的生活抉擇；休息點、起身走走與找朋友聊聊都能降低透支。',
+  4: '後遺症是透支引來的。少選會增加透支的生活抉擇；粒線體、起身走走與找朋友聊聊都能降低透支。',
   5: '阿剩的身體撞上去很痛，與他保持距離，專心躲預警圈。',
   6: '飛沫帶原者會保持距離吐飛沫，優先清掉它。',
   [CAUSE.Droplet]: '飛沫瞄準發射當下的位置，橫向移動就能躲開；直線後退通常躲不掉。',
@@ -236,6 +236,12 @@ export function describeCard(card: Card, w: World): CardView {
     case 'bonus':
       return { title: '額外養分', body: '立即獲得相當於 30% 升級所需的經驗。', tag: '補給', level: '', icon: ICONS.bonus!, tone: 'util' };
   }
+}
+
+/** The first hint of a run: what the lanes on the floor do for this character. */
+export function trackLine(id: CharacterId): string {
+  const way = CHARACTER_DEFS[id].track > 0 ? '往細胞外圍' : '往細胞中心';
+  return `地上發亮的細線是微管軌道。沿著軌道${way}走，移動 +${Math.round((MT_BOOST - 1) * 100)}%。`;
 }
 
 const delta = (m: number): string => {

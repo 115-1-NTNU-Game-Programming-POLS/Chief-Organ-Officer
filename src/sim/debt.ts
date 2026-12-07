@@ -1,8 +1,9 @@
 import {
-  BACKLASH_EVERY, REST_EVERY, REST_LIFE, REST_RADIUS, REST_STAND, WORLD_HALF,
+  BACKLASH_EVERY, CELL_RADIUS, REST_EVERY, REST_LIFE, REST_RADIUS, REST_STAND,
 } from './config.ts';
 import { EnemyType } from './data.ts';
 import { pushEvent } from './combat.ts';
+import { discScale } from './geometry.ts';
 import { spawnEnemy } from './enemies.ts';
 import type { World } from './world.ts';
 
@@ -58,9 +59,10 @@ export function updateRest(w: World, dt: number): void {
     w.nextRestAt += REST_EVERY;
     if (w.debt <= 0) return;
     const a = w.rng.next() * Math.PI * 2, d = w.rng.range(6, 8.5);
-    const lim = WORLD_HALF - 3;
-    r.x = Math.max(-lim, Math.min(lim, p.x + Math.cos(a) * d));
-    r.z = Math.max(-lim, Math.min(lim, p.z + Math.sin(a) * d));
+    const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+    const s = discScale(x, z, CELL_RADIUS - 3);
+    r.x = x * s;
+    r.z = z * s;
     r.active = true; r.life = REST_LIFE; r.progress = 0;
     return;
   }

@@ -5,7 +5,7 @@ import { spawnEnemy } from './sim/enemies.ts';
 import { Sound, type AudioLike } from './audio/sound.ts';
 import { Hud } from './ui/hud.ts';
 import { MetaStore } from './ui/meta.ts';
-import { BOSS_LINES, characterView, DUTY_NAMES, formatTime, investigate, TERRAIN_LINES, WEAPON_NAMES } from './ui/text.ts';
+import { BOSS_LINES, characterView, DUTY_NAMES, formatTime, investigate, TERRAIN_LINES, trackLine, WEAPON_NAMES } from './ui/text.ts';
 
 type Phase = 'title' | 'playing' | 'paused' | 'over';
 
@@ -105,6 +105,7 @@ function begin(): void {
   show('pause', false);
   hud.hideCards();
   hud.reset();
+  hud.say(world, trackLine(character), 10);
   hud.show(true);
   sound.unlock();
   sound.startAmbient();

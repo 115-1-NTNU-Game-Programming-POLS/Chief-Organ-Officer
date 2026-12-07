@@ -332,3 +332,92 @@ export function createVeinMaterial(): THREE.ShaderMaterial {
     depthWrite: false,
   });
 }
+
+/**
+ * The cell itself: nucleus, the microtubule lanes with dashes that flow the way the walker is heading, scattered
+ * mitochondria, and the membrane with darkness outside it. Output is premultiplied so one pass can add glow and darken.
+ */
+export function createCellMaterial(radius: number, count: number, offset: number, inner: number, lane: number, mito: Float32Array): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uPlayer: { value: new THREE.Vector2() },
+      uBoost: { value: 0 },
+      uSense: { value: 1 },
+      uRadius: { value: radius },
+      uCount: { value: count },
+      uOffset: { value: offset },
+      uInner: { value: inner },
+      uLane: { value: lane },
+      uMito: { value: Array.from({ length: mito.length / 4 }, (_, i) => new THREE.Vector4(mito[i * 4]!, mito[i * 4 + 1]!, mito[i * 4 + 2]!, mito[i * 4 + 3]!)) },
+    },
+    defines: { MITO_N: mito.length / 4 },
+    vertexShader: /* glsl */ `
+      varying vec2 vWorld;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime, uBoost, uSense, uRadius, uCount, uOffset, uInner, uLane;
+      uniform vec2 uPlayer;
+      uniform vec4 uMito[MITO_N];
+      varying vec2 vWorld;
+      const float TAU = 6.2831853;
+      void main() {
+        vec2 w = vWorld;
+        float r = length(w);
+        vec3 col = vec3(0.0);
+
+        float dark = smoothstep(uRadius - 0.1, uRadius + 0.9, r);
+        float rim = exp(-pow((r - uRadius + 0.35) / 0.5, 2.0));
+        float glowIn = exp(-max(uRadius - r, 0.0) * 0.45) * step(r, uRadius);
+        float glowOut = exp(-max(r - uRadius, 0.0) * 0.6) * step(uRadius, r);
+        col += vec3(0.2, 1.0, 0.85) * (rim * 1.1 + glowIn * 0.12 + glowOut * 0.18);
+
+        float nuc = 1.0 - smoothstep(8.2, 8.9, r);
+        float env = exp(-pow((r - 8.6) / 0.28, 2.0));
+        float nucleolus = 1.0 - smoothstep(1.0, 2.2, length(w - vec2(-2.2, 1.6)));
+        float chrom = 0.5 + 0.5 * sin(w.x * 1.7 + sin(w.y * 1.3) * 1.5);
+        col += vec3(0.42, 0.28, 0.9) * (nuc * (0.07 + 0.05 * chrom) + env * 0.5) + vec3(0.9, 0.55, 1.0) * nucleolus * nuc * 0.14;
+
+        vec3 tc = mix(vec3(0.18, 0.95, 0.85), vec3(1.0, 0.78, 0.3), step(uSense, 0.0));
+        float ang = atan(w.y, w.x) - uOffset;
+        float seg = TAU / uCount;
+        float a = ang - floor(ang / seg + 0.5) * seg;
+        float dist = abs(sin(a)) * r;
+        float live = smoothstep(uInner - 1.0, uInner + 0.6, r) * (1.0 - smoothstep(uRadius - 1.5, uRadius - 0.2, r));
+        float core = exp(-pow(dist / 0.085, 2.0));
+        float band = 1.0 - smoothstep(uLane - 0.5, uLane, dist);
+        float dash = 0.5 + 0.5 * sin(r * 1.1 - uTime * 3.2 * uSense);
+        float near = 1.0 - smoothstep(9.0, 26.0, length(w - uPlayer));
+        float lit = 0.3 + 0.7 * near;
+        float under = uBoost * (1.0 - smoothstep(3.0, 9.0, length(w - uPlayer)));
+        col += tc * live * (core * (0.22 + 0.5 * dash) * lit + band * 0.025 * lit + band * under * 0.22);
+
+        for (int i = 0; i < MITO_N; i++) {
+          vec4 m = uMito[i];
+          vec2 d = w - m.xy;
+          if (dot(d, d) > m.w * m.w * 1.5) continue;
+          float c = cos(m.z), s = sin(m.z);
+          vec2 q = vec2(c * d.x + s * d.y, -s * d.x + c * d.y);
+          float e = length(vec2(q.x / m.w, q.y / (m.w * 0.4)));
+          float body = 1.0 - smoothstep(0.9, 1.0, e);
+          float edge = exp(-pow((e - 0.96) / 0.07, 2.0));
+          float folds = pow(0.5 + 0.5 * sin(q.x * 3.4 + sin(q.y * 2.2) * 0.9), 5.0) * body * (1.0 - smoothstep(0.45, 0.8, abs(q.y) / (m.w * 0.4)));
+          col += vec3(0.95, 0.5, 0.18) * (edge * 0.32 + body * 0.035 + folds * 0.1);
+        }
+        gl_FragColor = vec4(col, dark);
+      }
+    `,
+    transparent: true,
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    depthTest: false,
+    depthWrite: false,
+  });
+}

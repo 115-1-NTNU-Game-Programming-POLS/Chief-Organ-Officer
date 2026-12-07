@@ -8,3 +8,4 @@ export * from './meta.ts';
 export { backlashSize } from './debt.ts';
 export { bossBlastCount, bossHpFactor } from './boss.ts';
 export { OVERTIME_AT } from './difficulty.ts';
+export { discScale, onTrack } from './geometry.ts';

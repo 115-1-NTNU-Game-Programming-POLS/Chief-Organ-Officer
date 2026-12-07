@@ -166,8 +166,8 @@ export class Hud {
       const dx = r.x - w.player.x, dz = r.z - w.player.z, d = Math.hypot(dx, dz);
       this.restArrow.style.transform = `rotate(${Math.atan2(dz, dx)}rad)`;
       this.restText.textContent = d < REST_RADIUS
-        ? `休息中 ${r.progress.toFixed(1)} / ${REST_STAND} 秒，完成後透支 -1`
-        : `休息點 ${Math.round(d)} 公尺　剩 ${Math.ceil(r.life)} 秒　站上去 ${REST_STAND} 秒可透支 -1`;
+        ? `在粒線體旁休息中 ${r.progress.toFixed(1)} / ${REST_STAND} 秒，完成後透支 -1`
+        : `粒線體 ${Math.round(d)} 公尺　剩 ${Math.ceil(r.life)} 秒　站到旁邊 ${REST_STAND} 秒可透支 -1`;
     }
 
     const t = w.timers;

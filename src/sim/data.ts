@@ -90,10 +90,10 @@ export type PerkId = (typeof PERK_IDS)[number];
 export const CHARACTER_IDS = ['kinesin', 'dynein'] as const;
 export type CharacterId = (typeof CHARACTER_IDS)[number];
 
-/** Multipliers on the base stats. Kinesin runs outward and hits harder; dynein is heavier and pulls crystals in. */
-export const CHARACTER_DEFS: Record<CharacterId, { speed: number; hp: number; magnet: number; knock: number }> = {
-  kinesin: { speed: 1.08, hp: 0.9, magnet: 1, knock: 1.35 },
-  dynein: { speed: 0.94, hp: 1.2, magnet: 1.4, knock: 1 },
+/** Multipliers on the base stats. `track` is the microtubule direction that speeds the walker up: +1 outward, -1 inward. */
+export const CHARACTER_DEFS: Record<CharacterId, { speed: number; hp: number; magnet: number; knock: number; track: 1 | -1 }> = {
+  kinesin: { speed: 1.08, hp: 0.9, magnet: 1, knock: 1.35, track: 1 },
+  dynein: { speed: 0.94, hp: 1.2, magnet: 1.4, knock: 1, track: -1 },
 };
 
 export function isCharacter(id: unknown): id is CharacterId {

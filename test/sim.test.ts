@@ -8,7 +8,7 @@ import { pickTerrain, TERRAIN_KINDS, updateTerrain } from '../src/sim/terrain.ts
 import { buildSummary, investigate } from '../src/ui/text.ts';
 import { runBot } from '../tools/sim/bot.ts';
 import {
-  BACKLASH_EVERY, BILE_LIFE, BILE_TICK, MAX_DEBT, WORLD_HALF, BILE_WARNING, BLAST_WARNING, DECLINE_HEAL, FLOW_SPEED, GAS_FIRST_AT, GAS_WARNING, TERRAIN_FIRST_AT, TERRAIN_GAP_MAX, TERRAIN_GAP_MIN, MAX_REFORMS, BOSS_EVERY, BOSS_FIRST_AT, COLONY_CELLS, COLONY_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
+  BACKLASH_EVERY, BILE_LIFE, BILE_TICK, CELL_RADIUS, MAX_DEBT, MT_BOOST, MT_COUNT, MT_INNER, MT_OFFSET, BILE_WARNING, BLAST_WARNING, DECLINE_HEAL, FLOW_SPEED, GAS_FIRST_AT, GAS_WARNING, TERRAIN_FIRST_AT, TERRAIN_GAP_MAX, TERRAIN_GAP_MIN, MAX_REFORMS, BOSS_EVERY, BOSS_FIRST_AT, COLONY_CELLS, COLONY_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
 } from '../src/sim/config.ts';
 import { damageEnemy, hurtPlayer } from '../src/sim/combat.ts';
 import { backlashSize } from '../src/sim/debt.ts';
@@ -19,7 +19,7 @@ import { addXp, applyCard, drawCards, drawDecisions, updateAdaptation, xpNeeded 
 import { createGrid, queryGrid, rebuildGrid } from '../src/sim/spatial.ts';
 import { ADAPT } from '../src/sim/data.ts';
 import {
-  chooseCard, createGame, createWorld, crystalsFor, emptyMeta, META_DEFS, metaCost, rerollChoices, sanitizeMeta, stepWorld,
+  chooseCard, createGame, createWorld, crystalsFor, discScale, emptyMeta, META_DEFS, metaCost, onTrack, rerollChoices, sanitizeMeta, stepWorld,
 } from '../src/sim/index.ts';
 
 function started(seed: number) {
@@ -1228,7 +1228,7 @@ describe('fixes from the adversarial review', () => {
 
   it('a meal near the edge of the map keeps its crystals inside the map', () => {
     const w = calm(97);
-    w.player.x = WORLD_HALF - 1; w.player.z = WORLD_HALF - 1;
+    w.player.x = (CELL_RADIUS - 1) * Math.SQRT1_2; w.player.z = (CELL_RADIUS - 1) * Math.SQRT1_2;
     w.terrain.nextAt = 0;
     const orig = w.rng.next;
     w.rng.next = () => 0.01;
@@ -1237,8 +1237,7 @@ describe('fixes from the adversarial review', () => {
     w.stats.magnet = 0;
     expect(w.gems.n).toBeGreaterThan(0);
     for (let g = 0; g < w.gems.n; g++) {
-      expect(Math.abs(w.gems.x[g]!)).toBeLessThanOrEqual(WORLD_HALF);
-      expect(Math.abs(w.gems.z[g]!)).toBeLessThanOrEqual(WORLD_HALF);
+      expect(Math.hypot(w.gems.x[g]!, w.gems.z[g]!)).toBeLessThanOrEqual(CELL_RADIUS);
     }
   });
 
@@ -1331,5 +1330,89 @@ describe('characters', () => {
     const run = (id: 'kinesin' | 'dynein') => runBot(21, 60, undefined, { character: id });
     expect(run('dynein')).toEqual(run('dynein'));
     expect(run('dynein')).not.toEqual(run('kinesin'));
+  });
+});
+
+describe('the cell', () => {
+  const quiet = (id: 'kinesin' | 'dynein') => {
+    const w = createGame(5, emptyMeta(), id);
+    chooseCard(w, 0);
+    w.weapons.length = 0;
+    w.spawnAcc = -1e9; w.burstAcc = 1e9;
+    w.player.hp = w.stats.maxHp = 1e6;
+    w.rest.active = false; w.nextRestAt = 1e9;
+    w.terrain.nextAt = 1e9;
+    return w;
+  };
+  const laneAngle = MT_OFFSET + (Math.PI * 2 * 3) / MT_COUNT;
+  const gapAngle = laneAngle + Math.PI / MT_COUNT;
+  const at = (w: ReturnType<typeof quiet>, angle: number, r: number) => { w.player.x = Math.cos(angle) * r; w.player.z = Math.sin(angle) * r; };
+  const stepped = (w: ReturnType<typeof quiet>, dx: number, dz: number): number => {
+    const x = w.player.x, z = w.player.z;
+    stepWorld(w, { x: dx, z: dz });
+    return Math.hypot(w.player.x - x, w.player.z - z);
+  };
+
+  it('keeps the walker inside the membrane however long it pushes outward', () => {
+    const w = quiet('kinesin');
+    for (let i = 0; i < 60 * 25; i++) stepWorld(w, { x: 1, z: 1 });
+    expect(Math.hypot(w.player.x, w.player.z)).toBeLessThanOrEqual(CELL_RADIUS + 1e-3);
+    expect(Math.hypot(w.player.x, w.player.z)).toBeGreaterThan(CELL_RADIUS - 1);
+  });
+
+  it('pulls any point back to the edge along its own direction and leaves inside points alone', () => {
+    expect(discScale(3, 4, 10)).toBe(1);
+    expect(discScale(30, 40, 10)).toBeCloseTo(0.2, 6);
+    expect(discScale(0, 0, 10)).toBe(1);
+  });
+
+  it('places spawned enemies inside the membrane even when asked for a point outside it', () => {
+    const w = quiet('kinesin');
+    for (const [x, z] of [[200, 0], [-150, -150], [0, 999]] as const) {
+      w.enemies.n = 0;
+      expect(spawnEnemy(w, EnemyType.Salesman, x, z)).toBe(true);
+      expect(Math.hypot(w.enemies.x[0]!, w.enemies.z[0]!)).toBeLessThanOrEqual(CELL_RADIUS + 1e-3);
+    }
+  });
+
+  it('speeds kinesin up outward along a lane, and not inward, across a lane, or off it', () => {
+    const base = (() => { const w = quiet('kinesin'); at(w, gapAngle, 30); return stepped(w, Math.cos(gapAngle), Math.sin(gapAngle)); })();
+    const out = (() => { const w = quiet('kinesin'); at(w, laneAngle, 30); return stepped(w, Math.cos(laneAngle), Math.sin(laneAngle)); })();
+    const inward = (() => { const w = quiet('kinesin'); at(w, laneAngle, 30); return stepped(w, -Math.cos(laneAngle), -Math.sin(laneAngle)); })();
+    const across = (() => { const w = quiet('kinesin'); at(w, laneAngle, 30); return stepped(w, -Math.sin(laneAngle), Math.cos(laneAngle)); })();
+    expect(out / base).toBeCloseTo(MT_BOOST, 3);
+    expect(inward / base).toBeCloseTo(1, 3);
+    expect(across / base).toBeCloseTo(1, 3);
+  });
+
+  it('speeds dynein up inward along a lane and not outward', () => {
+    const base = (() => { const w = quiet('dynein'); at(w, gapAngle, 30); return stepped(w, -Math.cos(gapAngle), -Math.sin(gapAngle)); })();
+    const inward = (() => { const w = quiet('dynein'); at(w, laneAngle, 30); return stepped(w, -Math.cos(laneAngle), -Math.sin(laneAngle)); })();
+    const outward = (() => { const w = quiet('dynein'); at(w, laneAngle, 30); return stepped(w, Math.cos(laneAngle), Math.sin(laneAngle)); })();
+    expect(inward / base).toBeCloseTo(MT_BOOST, 3);
+    expect(outward / base).toBeCloseTo(1, 3);
+  });
+
+  it('gives no boost near the nucleus, where the lanes have not started, and reports it on the player', () => {
+    const w = quiet('kinesin');
+    at(w, laneAngle, MT_INNER - 3);
+    stepWorld(w, { x: Math.cos(laneAngle), z: Math.sin(laneAngle) });
+    expect(w.player.track).toBe(false);
+    at(w, laneAngle, 30);
+    stepWorld(w, { x: Math.cos(laneAngle), z: Math.sin(laneAngle) });
+    expect(w.player.track).toBe(true);
+    stepWorld(w, { x: 0, z: 0 });
+    expect(w.player.track).toBe(false);
+    expect(onTrack(30 * Math.cos(laneAngle), 30 * Math.sin(laneAngle), 1, 0, 1)).toBe(Math.cos(laneAngle) >= 0.7);
+  });
+
+  it('stays deterministic with the boost in play', () => {
+    const run = () => {
+      const w = quiet('kinesin');
+      at(w, laneAngle, 20);
+      for (let i = 0; i < 300; i++) stepWorld(w, { x: Math.cos(laneAngle), z: Math.sin(laneAngle) });
+      return [w.player.x, w.player.z];
+    };
+    expect(run()).toEqual(run());
   });
 });

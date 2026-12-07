@@ -1,4 +1,6 @@
-import { DT, FLOW_SPEED, WORLD_HALF } from './config.ts';
+import { CELL_RADIUS, DT, FLOW_SPEED, MT_BOOST } from './config.ts';
+import { CHARACTER_DEFS } from './data.ts';
+import { discScale, onTrack } from './geometry.ts';
 import { updateBlasts, updateBoss } from './boss.ts';
 import { updateBacklash, updateRest, updateTimers } from './debt.ts';
 import { compactEnemies, moveEnemies, updateReforms, updateSpawner } from './enemies.ts';
@@ -23,12 +25,16 @@ export function stepWorld(w: World, input: Input): void {
   p.px = p.x; p.pz = p.z;
   let ix = input.x, iz = input.z;
   const len = Math.hypot(ix, iz);
+  p.track = false;
   if (len > 0) {
     ix /= len; iz /= len;
     p.dirX = ix; p.dirZ = iz;
-    const speed = w.stats.speed * (w.timers.stress > 0 ? 1.2 : 1) * (w.timers.rush > 0 ? 1.5 : 1) * (w.timers.flow > 0 ? FLOW_SPEED : 1) * (w.timers.sick > 0 ? w.timers.sickSlow : 1);
-    p.x = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, p.x + ix * speed * DT));
-    p.z = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, p.z + iz * speed * DT));
+    p.track = onTrack(p.x, p.z, ix, iz, CHARACTER_DEFS[w.character].track);
+    const speed = w.stats.speed * (p.track ? MT_BOOST : 1) * (w.timers.stress > 0 ? 1.2 : 1) * (w.timers.rush > 0 ? 1.5 : 1) * (w.timers.flow > 0 ? FLOW_SPEED : 1) * (w.timers.sick > 0 ? w.timers.sickSlow : 1);
+    const nx = p.x + ix * speed * DT, nz = p.z + iz * speed * DT;
+    const s = discScale(nx, nz, CELL_RADIUS);
+    p.x = nx * s;
+    p.z = nz * s;
   }
   if (p.invuln > 0) p.invuln -= DT;
   if (w.stats.regen > 0) p.hp = Math.min(w.stats.maxHp, p.hp + w.stats.regen * DT);

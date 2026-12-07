@@ -41,9 +41,8 @@ export function botInput(w: World, seekRest = false): Input {
     if (d < REST_RADIUS * 0.7 && nearestD > 6) return { x: 0, z: 0 };
     if (d > 0.1) { fx += (dx / d) * 1.6; fz += (dz / d) * 1.6; }
   }
-  const edge = 50;
-  if (Math.abs(p.x) > edge) fx -= Math.sign(p.x) * 2;
-  if (Math.abs(p.z) > edge) fz -= Math.sign(p.z) * 2;
+  const dist = Math.hypot(p.x, p.z);
+  if (dist > 50) { fx -= (p.x / dist) * 2; fz -= (p.z / dist) * 2; }
   return { x: fx, z: fz };
 }
 

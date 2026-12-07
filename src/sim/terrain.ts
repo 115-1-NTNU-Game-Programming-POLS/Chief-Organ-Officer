@@ -3,7 +3,8 @@ import {
   TERRAIN_FIRST_AT, TERRAIN_GAP_MAX, TERRAIN_GAP_MIN,
 } from './config.ts';
 import { pushEvent } from './combat.ts';
-import { WORLD_HALF } from './config.ts';
+import { CELL_RADIUS } from './config.ts';
+import { discScale } from './geometry.ts';
 import { spawnBurst } from './enemies.ts';
 import type { World } from './world.ts';
 
@@ -20,7 +21,11 @@ export function pickTerrain(w: World): TerrainKind {
   return pool[pool.length - 1]!;
 }
 
-const clampWorld = (v: number): number => Math.max(-WORLD_HALF + 1, Math.min(WORLD_HALF - 1, v));
+/** A point at (x, z) pulled one unit inside the membrane. */
+const inside = (x: number, z: number): [number, number] => {
+  const s = discScale(x, z, CELL_RADIUS - 1);
+  return [x * s, z * s];
+};
 
 function startEvent(w: World, kind: TerrainKind): void {
   const p = w.player;
@@ -30,7 +35,8 @@ function startEvent(w: World, kind: TerrainKind): void {
       const g = w.gems;
       for (let k = 0; k < 10 && g.n < MAX_GEMS; k++) {
         const a = (k / 10) * Math.PI * 2;
-        g.x[g.n] = clampWorld(p.x + Math.cos(a) * 5); g.z[g.n] = clampWorld(p.z + Math.sin(a) * 5); g.value[g.n] = 2; g.pull[g.n] = 0;
+        const [gx, gz] = inside(p.x + Math.cos(a) * 5, p.z + Math.sin(a) * 5);
+        g.x[g.n] = gx; g.z[g.n] = gz; g.value[g.n] = 2; g.pull[g.n] = 0;
         g.n++;
       }
       break;
@@ -46,7 +52,7 @@ function startEvent(w: World, kind: TerrainKind): void {
         const d = w.rng.range(6, 13);
         const z = w.zones, i = z.n++;
         z.kind[i] = 2;
-        z.x[i] = p.x + Math.cos(a) * d; z.z[i] = p.z + Math.sin(a) * d;
+        [z.x[i], z.z[i]] = inside(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d);
         z.r[i] = BILE_RADIUS; z.delay[i] = BILE_WARNING; z.life[i] = BILE_LIFE; z.tick[i] = 0;
       }
       break;

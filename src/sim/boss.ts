@@ -1,4 +1,5 @@
-import { BLAST_WARNING, BOSS_EVERY, MAX_BLASTS, WORLD_HALF } from './config.ts';
+import { BLAST_WARNING, BOSS_EVERY, CELL_RADIUS, MAX_BLASTS } from './config.ts';
+import { discScale } from './geometry.ts';
 import { CAUSE, EnemyType } from './data.ts';
 import { pushEvent, hurtPlayer } from './combat.ts';
 import { spawnEnemy } from './enemies.ts';
@@ -18,10 +19,9 @@ export function bossBlastCount(variant: number): number {
 
 function ringPosition(w: World, r: number): [number, number] {
   const a = w.rng.next() * Math.PI * 2;
-  return [
-    Math.max(-WORLD_HALF, Math.min(WORLD_HALF, w.player.x + Math.cos(a) * r)),
-    Math.max(-WORLD_HALF, Math.min(WORLD_HALF, w.player.z + Math.sin(a) * r)),
-  ];
+  const x = w.player.x + Math.cos(a) * r, z = w.player.z + Math.sin(a) * r;
+  const s = discScale(x, z, CELL_RADIUS);
+  return [x * s, z * s];
 }
 
 function findBoss(w: World): number {

@@ -40,6 +40,8 @@ export interface Player {
   dirZ: number;
   hp: number;
   invuln: number;
+  /** Walking along a microtubule in the character's own direction, which speeds it up. */
+  track: boolean;
 }
 
 export interface Shots {
@@ -278,7 +280,7 @@ export function createWorld(seed: number): World {
     tick: 0,
     time: 0,
     status: 'choosing',
-    player: { x: 0, z: 0, px: 0, pz: 0, dirX: 0, dirZ: 1, hp: PLAYER_MAX_HP, invuln: 0 },
+    player: { x: 0, z: 0, px: 0, pz: 0, dirX: 0, dirZ: 1, hp: PLAYER_MAX_HP, invuln: 0, track: false },
     enemies: createEnemies(),
     shots: createShots(),
     gems: { n: 0, x: new Float32Array(g), z: new Float32Array(g), value: new Float32Array(g), pull: new Uint8Array(g) },

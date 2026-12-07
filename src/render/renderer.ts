@@ -2,13 +2,16 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { BLAST_WARNING, CHARACTER_IDS, REST_STAND, WORLD_HALF, type CharacterId, type SimEvent, type World } from '../sim/index.ts';
+import {
+  BLAST_WARNING, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, MT_COUNT, MT_INNER, MT_LANE, MT_OFFSET, REST_STAND, type CharacterId, type SimEvent, type World,
+} from '../sim/index.ts';
+import { createMitochondrion, type Mitochondrion } from './organelle.ts';
 import { createAvatar, type Avatar } from './avatar.ts';
 import { DualBloomPass } from './dualbloom.ts';
 import { Fx } from './fx.ts';
 import { createInstancedLayer, type InstancedLayer } from './instanced.ts';
 import {
-  createEnemyMaterial, createGroundFxMaterial, createSpriteMaterial, createVeinMaterial,
+  createCellMaterial, createEnemyMaterial, createGroundFxMaterial, createSpriteMaterial, createVeinMaterial,
 } from './shaders.ts';
 
 const VIEW_HEIGHT = 19;
@@ -19,6 +22,15 @@ const SPRITE_CAP = 3600;
 const GROUNDFX_CAP = 96;
 const SPORES = 70;
 const hash01 = (n: number): number => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
+/** Static mitochondria for the cell floor: x, z, angle and half length, placed by a fixed hash so every run looks alike. */
+function scatterMitochondria(): Float32Array {
+  const out = new Float32Array(12 * 4);
+  for (let i = 0; i < 12; i++) {
+    const a = hash01(i * 3.1 + 1) * Math.PI * 2, r = 16 + hash01(i * 7.7 + 2) * 36;
+    out.set([Math.cos(a) * r, Math.sin(a) * r, hash01(i * 5.3 + 3) * Math.PI, 2.2 + hash01(i * 2.9 + 4) * 1.6], i * 4);
+  }
+  return out;
+}
 const ENEMY_SIZE = [2.0, 1.7, 1.9, 2.5, 3.0, 7.0, 2.1, 2.7] as const;
 
 function noiseNormalMap(size: number): THREE.DataTexture {
@@ -80,6 +92,9 @@ export class GameRenderer {
   private readonly spriteMat = createSpriteMaterial();
   private readonly groundFxMat = createGroundFxMaterial();
   private readonly veinMat = createVeinMaterial();
+  private readonly cellMat = createCellMaterial(CELL_RADIUS, MT_COUNT, MT_OFFSET, MT_INNER, MT_LANE, scatterMitochondria());
+  private readonly restSite: Mitochondrion = createMitochondrion();
+  private boost = 0;
   private readonly player = new THREE.Group();
   private readonly playerLight: THREE.PointLight;
   private readonly avatars = {} as Record<CharacterId, Avatar>;
@@ -134,14 +149,14 @@ export class GameRenderer {
     veins.renderOrder = 2;
     this.scene.add(veins);
 
-    const b = WORLD_HALF + 1;
-    const border = new THREE.LineLoop(
-      new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(-b, 0.08, -b), new THREE.Vector3(b, 0.08, -b), new THREE.Vector3(b, 0.08, b), new THREE.Vector3(-b, 0.08, b),
-      ]),
-      new THREE.LineBasicMaterial({ color: new THREE.Color(0.4, 2.2, 1.8) }),
-    );
-    this.scene.add(border);
+    const cell = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), this.cellMat);
+    cell.rotation.x = -Math.PI / 2;
+    cell.position.y = 0.03;
+    cell.renderOrder = 2.5;
+    this.scene.add(cell);
+
+    this.restSite.group.visible = false;
+    this.scene.add(this.restSite.group);
 
     this.groundFxLayer = createInstancedLayer(GROUNDFX_CAP, { iPos: 4, iA: 4, iColor: 4 }, this.groundFxMat);
     this.groundFxLayer.mesh.renderOrder = 3;
@@ -243,8 +258,18 @@ export class GameRenderer {
     this.player.rotation.y = this.facing;
     this.playerLight.position.set(ix, 2.4, iz);
     const flick = p.invuln > 0 && !this.fx.reduceFlash ? 0.65 + 0.35 * Math.sin(time * 15) : 1;
-    for (const g of avatar.glow) g.mat.emissiveIntensity = g.base * flick;
+    for (const g of avatar.glow) g.mat.emissiveIntensity = g.base * flick * (1 + 0.5 * this.boost);
+    this.playerLight.intensity = 16 + 10 * this.boost;
 
+    const rest = w.rest;
+    this.restSite.group.position.set(rest.x, 0, rest.z);
+    this.restSite.update(rest.active ? Math.min(1, rest.life / 2) : 0, Math.min(1, rest.progress / REST_STAND), time);
+
+    this.boost += ((p.track ? 1 : 0) - this.boost) * Math.min(1, dt * 12);
+    this.cellMat.uniforms.uTime!.value = time;
+    (this.cellMat.uniforms.uPlayer!.value as THREE.Vector2).set(ix, iz);
+    this.cellMat.uniforms.uBoost!.value = this.boost;
+    this.cellMat.uniforms.uSense!.value = CHARACTER_DEFS[w.character].track;
     this.veinMat.uniforms.uTime!.value = time;
     (this.veinMat.uniforms.uCenter!.value as THREE.Vector2).set(ix, iz);
     this.enemyMat.uniforms.uTime!.value = time;
@@ -324,10 +349,6 @@ export class GameRenderer {
     for (let i = 0; i < sh.n; i++) {
       put(sh.x[i]!, 0.7, sh.z[i]!, 1.2, 0.5, 1.0, 0.2, 2);
       put(sh.x[i]!, 0.7, sh.z[i]!, 0.5, 1.0, 1.0, 0.85, 0);
-    }
-    if (w.rest.active) {
-      const flick = 0.75 + 0.25 * Math.sin(time * 3);
-      for (let k = 0; k < 5; k++) put(w.rest.x, 0.5 + k * 1.1, w.rest.z, 1.7 - k * 0.25, 0.25 * flick, 1.0 * flick * (1 - k * 0.15), 0.7 * flick, 2);
     }
     const f = this.fx;
     for (let i = 0; i < f.n; i++) {

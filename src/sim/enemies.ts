@@ -1,23 +1,29 @@
 import {
   COLONY_FIRST_AT, DESPAWN_DIST, ENEMY_SOFT_CAP, MAX_ENEMIES, PLAYER_RADIUS, SNEEZER_EVERY, SNEEZER_FIRST_AT, SNEEZER_RANGE_MAX,
-  SNEEZER_RANGE_MIN, SPAWN_RING_MAX, SPAWN_RING_MIN, WORLD_HALF,
+  SNEEZER_RANGE_MIN, SPAWN_RING_MAX, SPAWN_RING_MIN, CELL_RADIUS,
 } from './config.ts';
 import { ENEMY_DEFS, EnemyType, type EnemyTypeId } from './data.ts';
 import { burstSize, contactScale, hpScale, spawnRate, speedScale } from './difficulty.ts';
 import { hurtPlayer } from './combat.ts';
+import { discScale } from './geometry.ts';
 import { spawnShot } from './shots.ts';
 import { queryGrid } from './spatial.ts';
 import type { World } from './world.ts';
 
-const clampWorld = (v: number): number => (v < -WORLD_HALF ? -WORLD_HALF : v > WORLD_HALF ? WORLD_HALF : v);
+/** Puts enemy `i` at (x, z), pulled back inside the membrane. */
+function place(e: World['enemies'], i: number, x: number, z: number, snap: boolean): void {
+  const s = discScale(x, z, CELL_RADIUS);
+  e.x[i] = x * s;
+  e.z[i] = z * s;
+  if (snap) { e.px[i] = e.x[i]!; e.pz[i] = e.z[i]!; }
+}
 
 export function spawnEnemy(w: World, type: number, x: number, z: number, hpFactor = 1, reformed = false): boolean {
   const e = w.enemies;
   if (e.n >= MAX_ENEMIES) return false;
   const i = e.n++;
   const def = ENEMY_DEFS[type]!;
-  e.x[i] = e.px[i] = clampWorld(x);
-  e.z[i] = e.pz[i] = clampWorld(z);
+  place(e, i, x, z, true);
   e.vx[i] = 0; e.vz[i] = 0;
   const resist = type === EnemyType.Opportunist && w.mods.resist > 0 ? 1.5 : 1;
   e.hp[i] = def.hp * hpScale(w.time) * hpFactor * resist;
@@ -62,8 +68,7 @@ function recycleFarthest(w: World, x: number, z: number): void {
     if (d > bestD) { bestD = d; best = i; }
   }
   if (best < 0) return;
-  e.x[best] = e.px[best] = clampWorld(x);
-  e.z[best] = e.pz[best] = clampWorld(z);
+  place(e, best, x, z, true);
   e.vx[best] = 0; e.vz[best] = 0;
 }
 
@@ -125,8 +130,7 @@ export function moveEnemies(w: World, dt: number): void {
     const d2 = dx * dx + dz * dz;
     if (d2 > despawn2 && e.type[i] !== EnemyType.Boss) {
       const [x, z] = ringPoint(w, w.rng.next() * Math.PI * 2);
-      e.x[i] = e.px[i] = clampWorld(x);
-      e.z[i] = e.pz[i] = clampWorld(z);
+      place(e, i, x, z, true);
       continue;
     }
     const d = Math.sqrt(d2) || 1;
@@ -143,8 +147,7 @@ export function moveEnemies(w: World, dt: number): void {
         spawnShot(w, e.x[i]!, e.z[i]!);
       }
     }
-    e.x[i] = clampWorld(e.x[i]! + (dx * sp + e.vx[i]!) * dt);
-    e.z[i] = clampWorld(e.z[i]! + (dz * sp + e.vz[i]!) * dt);
+    place(e, i, e.x[i]! + (dx * sp + e.vx[i]!) * dt, e.z[i]! + (dz * sp + e.vz[i]!) * dt, false);
     e.vx[i] = e.vx[i]! * damp; e.vz[i] = e.vz[i]! * damp;
     const touch = def.radius + PLAYER_RADIUS;
     if (d2 < touch * touch) hurtPlayer(w, def.contact * contactMul, e.type[i]!);
