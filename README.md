@@ -12,6 +12,8 @@
 
 [docs/design.md](docs/design.md) 是遊戲設計文件，內容包括一局的流程、小等級與大等級的兩層升級、債務與催收員、提案範例、第一個場景（腸道菌村）、兩位角色、局外成長與待決風險。文件中的衛教知識句都標示對應前作查證表的條號，寫入遊戲前需依查證表的建議寫法審稿。
 
+[docs/tech.md](docs/tech.md) 是技術選型文件，內容包括 Three.js 加 TypeScript 加 Vite 的渲染路線、模擬與渲染的分層、畫質分級與光照預算、GitHub Pages 部署限制，以及尚待基準測試驗證的項目。
+
 ## 前作
 
 前作《人體股份有限公司》的程式、設計文件與衛教查證表在 [body-inc](https://github.com/115-1-NTNU-Game-Programming-POLS/body-inc)，可線上試玩：https://115-1-ntnu-game-programming-pols.github.io/body-inc/ 。
