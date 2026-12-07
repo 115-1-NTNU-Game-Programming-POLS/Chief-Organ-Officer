@@ -134,6 +134,17 @@ export class Fx {
           this.flashLight(e.x, e.z, [1.0, 0.4, 0.14], 8, 0.3);
           this.shake = Math.max(this.shake, 0.12 * rf);
           break;
+        case 'pulse': {
+          const c: Rgb = e.tone === 0 ? [1.0, 0.2, 0.65] : [0.75, 0.85, 1.0];
+          this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: e.tone === 0 ? 0.6 : 0.9, follow: true, color: c });
+          this.flashLight(e.x, e.z, c, 14, 0.35);
+          this.shake = Math.max(this.shake, (e.tone === 0 ? 0.1 : 0.4) * rf);
+          break;
+        }
+        case 'backlash':
+          this.shake = Math.max(this.shake, 0.5 * rf);
+          this.flashLight(this.playerX, this.playerZ, [1.0, 0.8, 0.25], 20, 0.6);
+          break;
         case 'netThrow': {
           const steps = 6;
           for (let s = 1; s <= steps; s++) {

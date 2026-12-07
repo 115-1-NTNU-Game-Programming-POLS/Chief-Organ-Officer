@@ -1,12 +1,13 @@
 import {
-  DT, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_REFORMS, MAX_ZONES, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
+  BACKLASH_EVERY, DT, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_REFORMS, MAX_ZONES, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
+  REST_FIRST_AT,
 } from './config.ts';
 import { PERK_IDS, WEAPON_IDS, type Card, type PerkId, type Stats, type WeaponId } from './data.ts';
 import { createRng, type Rng } from './rng.ts';
 import { createGrid, type Grid } from './spatial.ts';
 
 export type Status = 'running' | 'choosing' | 'dead';
-export type ChoiceKind = 'opening' | 'level' | 'proposal';
+export type ChoiceKind = 'opening' | 'level' | 'decision';
 
 export type SimEvent =
   | { t: 'swing'; x: number; z: number; dir: number; range: number; half: number }
@@ -18,6 +19,8 @@ export type SimEvent =
   | { t: 'kill'; x: number; z: number; type: number }
   | { t: 'pickup'; x: number; z: number }
   | { t: 'hurt'; x: number; z: number }
+  | { t: 'pulse'; x: number; z: number; radius: number; tone: 0 | 1 }
+  | { t: 'backlash'; n: number }
   | { t: 'levelup' }
   | { t: 'reform'; x: number; z: number };
 
@@ -93,7 +96,41 @@ export interface Reforms {
 export interface WeaponState {
   id: WeaponId;
   level: number;
+  /** Cooldown left for a normal weapon; the position inside its cycle for a strong weapon. */
   cd: number;
+  /** Strong weapons only: seconds until the next strike inside a phase. */
+  aux: number;
+}
+
+/** Seconds left on each temporary effect; the magnitude of an effect lives next to its timer. */
+export interface Timers {
+  disarm: number;
+  shield: number;
+  cloak: number;
+  overdrive: number;
+  xpBoost: number;
+  triple: number;
+  sick: number;
+  sickSlow: number;
+  sickDrain: number;
+  stress: number;
+  stressMul: number;
+  suppress: number;
+  suppressCd: number;
+}
+
+export interface RestPoint {
+  active: boolean;
+  x: number;
+  z: number;
+  life: number;
+  progress: number;
+}
+
+export interface Mods {
+  precise: number;
+  resist: number;
+  skipBacklash: number;
 }
 
 export interface World {
@@ -116,6 +153,15 @@ export interface World {
   level: number;
   pendingLevels: number;
   draws: number;
+  upgrades: number;
+  lifeChoices: number;
+  debt: number;
+  timers: Timers;
+  mods: Mods;
+  backlashAt: number;
+  backlashNow: boolean;
+  rest: RestPoint;
+  nextRestAt: number;
   choices: Card[];
   choiceKind: ChoiceKind;
   recent: Record<WeaponId, number>;
@@ -179,6 +225,18 @@ export function createWorld(seed: number): World {
     level: 1,
     pendingLevels: 0,
     draws: 0,
+    upgrades: 0,
+    lifeChoices: 0,
+    debt: 0,
+    timers: {
+      disarm: 0, shield: 0, cloak: 0, overdrive: 0, xpBoost: 0, triple: 0, sick: 0, sickSlow: 1, sickDrain: 0,
+      stress: 0, stressMul: 1, suppress: 0, suppressCd: 1,
+    },
+    mods: { precise: 0, resist: 0, skipBacklash: 0 },
+    backlashAt: BACKLASH_EVERY,
+    backlashNow: false,
+    rest: { active: false, x: 0, z: 0, life: 0, progress: 0 },
+    nextRestAt: REST_FIRST_AT,
     choices: [],
     choiceKind: 'opening',
     recent: zeroByWeapon(),

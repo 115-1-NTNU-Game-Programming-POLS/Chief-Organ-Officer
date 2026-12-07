@@ -1,4 +1,4 @@
-import { OVERTIME_AT, xpNeeded, type World } from '../sim/index.ts';
+import { BACKLASH_WARNING, backlashSize, MAX_DEBT, OVERTIME_AT, REST_RADIUS, REST_STAND, xpNeeded, type World } from '../sim/index.ts';
 import { describeCard, formatTime, ICONS, WEAPON_NAMES } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
@@ -25,7 +25,22 @@ export class Hud {
   private readonly adapt = el('adapt');
   private readonly cardsTitle = el('cardsTitle');
   private readonly cardsHint = el('cardsHint');
+  private readonly debtBox = el('debt');
+  private readonly debtN = el('debtN');
+  private readonly debtPips = el('debtPips');
+  private readonly backlash = el('backlash');
+  private readonly restHint = el('restHint');
+  private readonly restArrow = el('restArrow');
+  private readonly restText = el('restText');
+  private readonly status = el('status');
+  private readonly tint = el('tint');
   private chipKey = '';
+  private statusKey = '';
+  private debtShown = -1;
+
+  constructor() {
+    this.debtPips.innerHTML = '<i></i>'.repeat(MAX_DEBT);
+  }
 
   show(visible: boolean): void {
     this.root.hidden = !visible;
@@ -55,6 +70,7 @@ export class Hud {
     for (const id of WEAPON_IDS) if (w.adapt[id] > worst) { worst = w.adapt[id]; worstId = id; }
     this.adapt.hidden = worst < 0.04;
     if (!this.adapt.hidden) this.adapt.textContent = `病原體正在適應「${WEAPON_NAMES[worstId]}」，傷害 -${Math.round(worst * 100)}%。換用或加入其他武器。`;
+    this.updateDebt(w);
     const key = w.weapons.map((x) => `${x.id}${x.level}`).join() + '|' + Object.entries(w.perkLevels).map(([k, v]) => `${k}${v}`).join();
     if (key !== this.chipKey) {
       this.chipKey = key;
@@ -65,13 +81,59 @@ export class Hud {
     }
   }
 
+  private updateDebt(w: World): void {
+    this.debtBox.hidden = w.debt <= 0 && w.lifeChoices === 0;
+    if (w.debt !== this.debtShown) {
+      this.debtShown = w.debt;
+      this.debtN.textContent = String(w.debt);
+      this.debtPips.querySelectorAll('i').forEach((pip, i) => pip.classList.toggle('on', i < w.debt));
+    }
+    const left = w.backlashAt - w.time;
+    const warn = w.debt > 0 && left <= BACKLASH_WARNING && w.mods.skipBacklash === 0;
+    this.backlash.classList.toggle('warn', warn);
+    if (w.debt <= 0) this.backlash.textContent = '';
+    else if (w.mods.skipBacklash > 0) this.backlash.textContent = '下一次反撲已取消';
+    else if (warn) this.backlash.textContent = `${Math.ceil(left)} 秒後：${backlashSize(w.debt)} 個後遺症來襲`;
+    else this.backlash.textContent = `下一次反撲：${formatTime(left)}　預計 ${backlashSize(w.debt)} 個後遺症`;
+
+    const r = w.rest;
+    this.restHint.hidden = !r.active;
+    if (r.active) {
+      const dx = r.x - w.player.x, dz = r.z - w.player.z, d = Math.hypot(dx, dz);
+      this.restArrow.style.transform = `rotate(${Math.atan2(dz, dx)}rad)`;
+      this.restText.textContent = d < REST_RADIUS
+        ? `休息中 ${r.progress.toFixed(1)} / ${REST_STAND} 秒，完成後透支 -1`
+        : `休息點 ${Math.round(d)} 公尺　剩 ${Math.ceil(r.life)} 秒　站上去 ${REST_STAND} 秒可透支 -1`;
+    }
+
+    const t = w.timers;
+    const items: Array<[boolean, string, number]> = [
+      [true, '發炎副作用：移動變慢、持續損失體力', t.sick],
+      [true, '免疫抑制：標記失效、武器變慢', t.suppress],
+      [true, '起身走走：武器停火', t.disarm],
+      [false, '壓力爆發：加速並增傷', t.stress],
+      [false, '通宵：所有傷害 ×3', t.triple],
+      [false, '硬撐：傷害 +40%，部分武器變慢', t.overdrive],
+      [false, '熬夜：經驗 ×2', t.xpBoost],
+      [false, '咖啡：敵人幾乎不再追向隊長', t.cloak],
+      [false, '休養：受到的傷害 -20%', t.shield],
+    ];
+    const live = items.filter((x) => x[2] > 0);
+    const key = live.map((x) => `${x[1]}${Math.ceil(x[2])}`).join('|');
+    if (key !== this.statusKey) {
+      this.statusKey = key;
+      this.status.innerHTML = live.map((x) => `<span class="${x[0] ? 'bad' : ''}">${x[1]} ${Math.ceil(x[2])}s</span>`).join('');
+    }
+    this.tint.className = t.sick > 0 ? 'sick' : t.suppress > 0 ? 'suppress' : '';
+  }
+
   showCards(w: World, pick: (index: number) => void): void {
     if (w.choiceKind === 'opening') {
       this.cardsTitle.textContent = '選擇起始武器';
       this.cardsHint.textContent = '這是隊長的第一件武器，之後還會遇到更多。按 1、2、3 也可以。';
-    } else if (w.choiceKind === 'proposal') {
+    } else if (w.choiceKind === 'decision') {
       this.cardsTitle.textContent = '生活抉擇';
-      this.cardsHint.textContent = '每一項好處都有代價。可以婉拒。';
+      this.cardsHint.textContent = '好處越強，代價越大。也可以婉拒。按 1 到 4 也可以。';
     } else {
       this.cardsTitle.textContent = '升級';
       this.cardsHint.textContent = '選擇一項。按 1、2、3 也可以。';
@@ -81,7 +143,7 @@ export class Hud {
       const v = describeCard(c, w);
       const b = document.createElement('button');
       b.className = `card ${v.tone}`;
-      b.innerHTML = `<kbd>${i + 1}</kbd><div class="icon">${v.icon}</div><div class="tag">${v.tag}</div><h3>${v.title}</h3><p>${v.body}</p><div class="lv">${v.level}</div>`;
+      b.innerHTML = `<kbd>${i + 1}</kbd><div class="icon">${v.icon}</div><div class="tag">${v.tag}</div><h3>${v.title}</h3><p>${v.body}</p><div class="lv">${v.level}</div>${v.fact ? `<div class="fact">${v.fact}</div>` : ''}`;
       b.addEventListener('click', () => pick(i));
       this.cardRow.append(b);
     });

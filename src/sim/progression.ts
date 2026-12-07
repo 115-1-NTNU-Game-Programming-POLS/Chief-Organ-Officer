@@ -1,6 +1,9 @@
-import { MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS } from './config.ts';
-import { ADAPT, MARK_WEAPONS, PERK_IDS, WEAPON_IDS, type Card, type PerkId, type Stats, type WeaponId } from './data.ts';
-import { pushEvent } from './combat.ts';
+import { MAX_DEBT, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, UPGRADES_PER_DECISION } from './config.ts';
+import {
+  ADAPT, BASE_WEAPON_IDS, cortisol, DECISION_DEF, DECISION_TIER_WEIGHT, DECISIONS, EnemyType, isStrong, MARK_WEAPONS, PERK_IDS,
+  WEAPON_IDS, type Card, type DecisionId, type PerkId, type Stats, type WeaponId,
+} from './data.ts';
+import { damageEnemy, pushEvent, xpMul } from './combat.ts';
 import { baseStats, createWorld, type World } from './world.ts';
 
 export function xpNeeded(level: number): number {
@@ -19,7 +22,7 @@ export function deriveStats(w: World): Stats {
   s.maxHp += 15 * l.maxhp;
   s.xpGain *= 1 + 0.12 * l.xp;
   s.regen += 0.35 * l.regen;
-  s.markDuration *= 1 + 0.3 * l.mark;
+  s.markDuration *= (1 + 0.3 * l.mark) * (w.mods.precise > 0 ? 1.5 : 1);
   s.markDamage += 0.05 * l.mark;
   return s;
 }
@@ -44,7 +47,7 @@ export function drawCards(w: World): Card[] {
   for (const id of WEAPON_IDS) {
     const owned = w.weapons.find((x) => x.id === id);
     if (owned && owned.level < MAX_WEAPON_LEVEL) pool.push({ card: { kind: 'weapon', id, isNew: false }, weight: 3 });
-    if (!owned && w.weapons.length < MAX_WEAPONS) pool.push({ card: { kind: 'weapon', id, isNew: true }, weight: 2.5 });
+    if (!owned && !isStrong(id) && w.weapons.length < MAX_WEAPONS) pool.push({ card: { kind: 'weapon', id, isNew: true }, weight: 2.5 });
   }
   for (const id of PERK_IDS) if (w.perkLevels[id] < MAX_PERK_LEVEL) pool.push({ card: { kind: 'perk', id }, weight: 1.5 });
   if (pool.length < 3) {
@@ -63,7 +66,7 @@ export function drawCards(w: World): Card[] {
 
 /** Three distinct starter weapons, at least one of which can mark enemies. */
 export function drawOpening(w: World): Card[] {
-  const pool: WeaponId[] = [...WEAPON_IDS];
+  const pool: WeaponId[] = [...BASE_WEAPON_IDS];
   const picks: WeaponId[] = [];
   while (picks.length < 3) picks.push(pool.splice(w.rng.int(pool.length), 1)[0]!);
   if (!picks.some((id) => MARK_WEAPONS.includes(id))) picks[w.rng.int(picks.length)] = w.rng.pick(MARK_WEAPONS);
@@ -89,10 +92,120 @@ export function updateAdaptation(w: World): void {
   }
 }
 
+function eligible(w: World, id: DecisionId): boolean {
+  const def = DECISION_DEF[id];
+  if (def.weapon) return !w.weapons.some((x) => x.id === def.weapon) && w.weapons.length < MAX_WEAPONS;
+  switch (id) {
+    case 'walk':
+    case 'friend':
+      return w.debt >= 1;
+    case 'rollover':
+      return w.debt >= 2 && w.mods.skipBacklash === 0;
+    case 'doctor':
+      return w.mods.precise === 0;
+    case 'pushthrough':
+      return w.timers.overdrive <= 0;
+    default:
+      return true;
+  }
+}
+
+/** Three life decisions: higher tiers unlock with later decisions, and at least one is free of overdraft. */
+export function drawDecisions(w: World): Card[] {
+  w.lifeChoices++;
+  const maxTier = Math.min(2, w.lifeChoices - 1);
+  const pool: Array<{ card: Card; weight: number; debt: number }> = [];
+  for (const d of DECISIONS) {
+    if (d.tier > maxTier || !eligible(w, d.id)) continue;
+    const weight = DECISION_TIER_WEIGHT[d.tier] * (d.field ? (d.debt <= 0 ? 3 : 2) : 1);
+    pool.push({ card: { kind: 'decision', id: d.id }, weight, debt: d.debt });
+  }
+  const free = pool.filter((p) => p.debt <= 0);
+  const picks: Array<{ card: Card; weight: number; debt: number }> = [];
+  while (picks.length < 3 && pool.length > 0) {
+    let total = 0;
+    for (const p of pool) total += p.weight;
+    let r = w.rng.next() * total, at = pool.length - 1;
+    for (let i = 0; i < pool.length; i++) { r -= pool[i]!.weight; if (r <= 0) { at = i; break; } }
+    picks.push(pool.splice(at, 1)[0]!);
+  }
+  if (!picks.some((p) => p.debt <= 0)) {
+    const rescue = free[w.rng.int(free.length)];
+    if (rescue) picks[picks.length - 1] = rescue;
+  }
+  return [...picks.map((p) => p.card), { kind: 'decline' }];
+}
+
+function heal(w: World, fraction: number): void {
+  w.player.hp = Math.min(w.stats.maxHp, w.player.hp + w.stats.maxHp * fraction);
+}
+
+function addWeapon(w: World, id: WeaponId): void {
+  w.weapons.push({ id, level: 1, cd: id === 'cortisol' ? cortisol(1).cycle - 1 : id === 'cytokine' ? 0 : 0.2, aux: 0 });
+}
+
+function applyDecision(w: World, id: DecisionId): void {
+  const def = DECISION_DEF[id];
+  const t = w.timers;
+  w.debt = Math.max(0, Math.min(MAX_DEBT, w.debt + def.debt));
+  if (def.weapon) addWeapon(w, def.weapon);
+  switch (id) {
+    case 'electrolyte':
+      heal(w, 0.4);
+      t.sick = 0;
+      break;
+    case 'walk':
+      t.disarm = 3;
+      break;
+    case 'sickleave':
+      heal(w, 0.3);
+      t.shield = 60;
+      break;
+    case 'doctor':
+      w.mods.precise = 1;
+      w.stats = deriveStats(w);
+      if (!w.weapons.some((x) => x.id === 'antibody') && w.weapons.length < MAX_WEAPONS) addWeapon(w, 'antibody');
+      break;
+    case 'friend':
+      heal(w, 0.2);
+      t.suppress = 0;
+      t.sick = 0;
+      break;
+    case 'coffee':
+      t.cloak = 25;
+      break;
+    case 'pushthrough':
+      t.overdrive = 90;
+      break;
+    case 'leftover': {
+      const e = w.enemies;
+      for (let i = 0; i < e.n; i++) if (e.alive[i] && e.type[i] === EnemyType.Opportunist) damageEnemy(w, i, 1e9, { area: true });
+      w.reforms.n = 0;
+      w.mods.resist = 1;
+      break;
+    }
+    case 'allnighter':
+      t.xpBoost = 40;
+      break;
+    case 'triple':
+      t.triple = 60;
+      break;
+    case 'rollover':
+      w.mods.skipBacklash = 1;
+      w.debt = Math.min(MAX_DEBT, Math.ceil(w.debt * 1.5));
+      break;
+  }
+}
+
 export function applyCard(w: World, card: Card): void {
   switch (card.kind) {
+    case 'decision':
+      applyDecision(w, card.id);
+      break;
+    case 'decline':
+      break;
     case 'weapon': {
-      if (card.isNew) w.weapons.push({ id: card.id, level: 1, cd: 0.2 });
+      if (card.isNew) addWeapon(w, card.id);
       else {
         const wp = w.weapons.find((x) => x.id === card.id);
         if (wp) wp.level = Math.min(MAX_WEAPON_LEVEL, wp.level + 1);
@@ -116,14 +229,16 @@ export function applyCard(w: World, card: Card): void {
 }
 
 function beginChoice(w: World): void {
-  w.choices = drawCards(w);
-  w.choiceKind = 'level';
+  w.upgrades++;
+  const decision = w.upgrades % UPGRADES_PER_DECISION === 0;
+  w.choices = decision ? drawDecisions(w) : drawCards(w);
+  w.choiceKind = decision ? 'decision' : 'level';
   w.status = 'choosing';
   pushEvent(w, { t: 'levelup' });
 }
 
 export function addXp(w: World, amount: number, raw = false): void {
-  w.xp += raw ? amount : amount * w.stats.xpGain;
+  w.xp += raw ? amount : amount * xpMul(w);
   while (w.xp >= xpNeeded(w.level)) {
     w.xp -= xpNeeded(w.level);
     w.level++;

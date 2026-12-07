@@ -1,10 +1,10 @@
 import { MAX_PROJECTILES, MAX_ZONES } from './config.ts';
 import {
-  antibody, complement, inflammation, macrophage, nets, type WeaponId,
+  antibody, complement, cortisol, cytokine, inflammation, isStrong, macrophage, nets, type BaseWeaponId, type StrongWeaponId,
 } from './data.ts';
 import { damageEnemy, pushEvent } from './combat.ts';
 import { queryGrid } from './spatial.ts';
-import type { World } from './world.ts';
+import type { WeaponState, World } from './world.ts';
 
 function nearestEnemy(w: World, x: number, z: number, r: number): number {
   const e = w.enemies;
@@ -32,7 +32,7 @@ function hitCone(w: World, dir: number, range: number, half: number, apply: (i: 
   }
 }
 
-function fire(w: World, id: WeaponId, lv: number): boolean {
+function fire(w: World, id: BaseWeaponId, lv: number): boolean {
   const p = w.player, e = w.enemies, s = w.stats;
   switch (id) {
     case 'macrophage': {
@@ -113,7 +113,7 @@ function fire(w: World, id: WeaponId, lv: number): boolean {
   }
 }
 
-const COOLDOWN: Record<WeaponId, (lv: number) => number> = {
+const COOLDOWN: Record<BaseWeaponId, (lv: number) => number> = {
   macrophage: (lv) => macrophage(lv).cd,
   complement: (lv) => complement(lv).cd,
   inflammation: (lv) => inflammation(lv).cd,
@@ -121,11 +121,66 @@ const COOLDOWN: Record<WeaponId, (lv: number) => number> = {
   antibody: (lv) => antibody(lv).cd,
 };
 
+function cooldownMul(w: World, id: BaseWeaponId): number {
+  const t = w.timers;
+  let m = t.suppress > 0 ? t.suppressCd : 1;
+  if (t.overdrive > 0 && (id === 'antibody' || id === 'inflammation')) m *= 1.5;
+  return m;
+}
+
+function strikeAll(w: World, radius: number, dmg: number, src: StrongWeaponId): void {
+  const e = w.enemies, p = w.player;
+  const r2 = radius * radius;
+  for (let i = 0; i < e.n; i++) {
+    if (!e.alive[i]) continue;
+    const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z;
+    if (dx * dx + dz * dz > r2) continue;
+    damageEnemy(w, i, dmg, { src, area: true, chip: true });
+  }
+}
+
+/** Strong weapons run on a fixed cycle; their side effects grow with the level. */
+function updateStrong(w: World, wp: WeaponState, dt: number): void {
+  const t = w.timers;
+  if (wp.id === 'cytokine') {
+    const c = cytokine(wp.level), cycle = c.storm + c.side + c.rest;
+    const before = wp.cd;
+    wp.cd += dt;
+    let wrapped = false;
+    if (wp.cd >= cycle) { wp.cd -= cycle; wrapped = true; }
+    if (wrapped) wp.aux = 0;
+    if (wp.cd < c.storm) {
+      wp.aux -= dt;
+      if (wp.aux <= 0) {
+        wp.aux += c.tick;
+        strikeAll(w, c.radius * w.stats.area, c.dmg, 'cytokine');
+        pushEvent(w, { t: 'pulse', x: w.player.x, z: w.player.z, radius: c.radius * w.stats.area, tone: 0 });
+      }
+    } else if (!wrapped && before < c.storm) {
+      t.sick = c.side; t.sickSlow = c.slow; t.sickDrain = c.drain;
+    }
+    return;
+  }
+  const c = cortisol(wp.level);
+  wp.cd += dt;
+  if (wp.cd < c.cycle) return;
+  wp.cd -= c.cycle;
+  strikeAll(w, c.radius * w.stats.area, c.dmg, 'cortisol');
+  pushEvent(w, { t: 'pulse', x: w.player.x, z: w.player.z, radius: c.radius * w.stats.area, tone: 1 });
+  t.stress = c.buff; t.stressMul = c.buffMul;
+  t.suppress = c.suppress; t.suppressCd = c.cdMul;
+}
+
 export function updateWeapons(w: World, dt: number): void {
+  const armed = w.timers.disarm <= 0;
   for (const wp of w.weapons) {
+    if (isStrong(wp.id)) {
+      if (armed) updateStrong(w, wp, dt);
+      continue;
+    }
     wp.cd -= dt;
-    if (wp.cd > 0) continue;
-    if (fire(w, wp.id, wp.level)) wp.cd = COOLDOWN[wp.id](wp.level) * w.stats.cooldown;
+    if (wp.cd > 0 || !armed) continue;
+    if (fire(w, wp.id, wp.level)) wp.cd = COOLDOWN[wp.id](wp.level) * w.stats.cooldown * cooldownMul(w, wp.id);
     else wp.cd = 0;
   }
 }

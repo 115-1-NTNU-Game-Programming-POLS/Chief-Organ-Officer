@@ -17,7 +17,8 @@ export function spawnEnemy(w: World, type: number, x: number, z: number, hpFacto
   e.x[i] = e.px[i] = clampWorld(x);
   e.z[i] = e.pz[i] = clampWorld(z);
   e.vx[i] = 0; e.vz[i] = 0;
-  e.hp[i] = def.hp * hpScale(w.time) * hpFactor;
+  const resist = type === EnemyType.Opportunist && w.mods.resist > 0 ? 1.5 : 1;
+  e.hp[i] = def.hp * hpScale(w.time) * hpFactor * resist;
   e.type[i] = type;
   e.uid[i] = w.nextUid++;
   e.alive[i] = 1;
@@ -98,6 +99,7 @@ export function moveEnemies(w: World, dt: number): void {
   const speedMul = speedScale(w.time);
   const contactMul = contactScale(w.time);
   const damp = Math.max(0, 1 - 9 * dt);
+  const cloak = w.timers.cloak > 0 ? 0.2 : 1;
   const despawn2 = DESPAWN_DIST * DESPAWN_DIST;
   for (let i = 0; i < e.n; i++) {
     if (!e.alive[i]) continue;
@@ -116,7 +118,7 @@ export function moveEnemies(w: World, dt: number): void {
     }
     const d = Math.sqrt(d2) || 1;
     dx /= d; dz /= d;
-    const sp = def.speed * speedMul * (e.slow[i]! > 0 ? 0.35 : 1);
+    const sp = def.speed * speedMul * (e.slow[i]! > 0 ? 0.35 : 1) * cloak;
     e.x[i] = clampWorld(e.x[i]! + (dx * sp + e.vx[i]!) * dt);
     e.z[i] = clampWorld(e.z[i]! + (dz * sp + e.vz[i]!) * dt);
     e.vx[i] = e.vx[i]! * damp; e.vz[i] = e.vz[i]! * damp;

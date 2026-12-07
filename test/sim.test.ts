@@ -4,11 +4,14 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findViolations } from '../tools/check-boundaries.ts';
 import { runBot } from '../tools/sim/bot.ts';
-import { ENEMY_SOFT_CAP, MAX_ENEMIES, SPAWN_RING_MAX, SPAWN_RING_MIN } from '../src/sim/config.ts';
+import {
+  BACKLASH_EVERY, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
+} from '../src/sim/config.ts';
 import { damageEnemy } from '../src/sim/combat.ts';
-import { EnemyType, MARK_WEAPONS } from '../src/sim/data.ts';
+import { backlashSize } from '../src/sim/debt.ts';
+import { cytokine, DECISION_DEF, DECISIONS, EnemyType, MARK_WEAPONS, type DecisionId } from '../src/sim/data.ts';
 import { spawnEnemy, updateSpawner } from '../src/sim/enemies.ts';
-import { addXp, drawCards, updateAdaptation, xpNeeded } from '../src/sim/progression.ts';
+import { addXp, applyCard, drawCards, drawDecisions, updateAdaptation, xpNeeded } from '../src/sim/progression.ts';
 import { createGrid, queryGrid, rebuildGrid } from '../src/sim/spatial.ts';
 import { ADAPT } from '../src/sim/data.ts';
 import { chooseCard, createGame, createWorld, stepWorld } from '../src/sim/index.ts';
@@ -199,5 +202,246 @@ describe('boundary checker', () => {
 
   it('accepts the real simulation', () => {
     expect(findViolations(join(import.meta.dirname, '..', 'src', 'sim'))).toEqual([]);
+  });
+});
+
+function running(seed: number) {
+  const w = started(seed);
+  w.enemies.n = 0;
+  return w;
+}
+
+const idle = { x: 0, z: 0 };
+const collectors = (w: ReturnType<typeof running>) => {
+  let n = 0;
+  for (let i = 0; i < w.enemies.n; i++) if (w.enemies.alive[i] && w.enemies.type[i] === EnemyType.Collector) n++;
+  return n;
+};
+
+describe('life decisions', () => {
+  it('replaces every fifth upgrade with a decision that can be declined', () => {
+    const w = started(3);
+    const kinds: string[] = [];
+    for (let k = 0; k < UPGRADES_PER_DECISION * 2; k++) {
+      addXp(w, xpNeeded(w.level) + 1, true);
+      expect(w.status).toBe('choosing');
+      kinds.push(w.choiceKind);
+      if (w.choiceKind === 'decision') {
+        expect(w.choices.at(-1)).toEqual({ kind: 'decline' });
+        expect(w.choices.filter((c) => c.kind === 'decision').length).toBeGreaterThan(0);
+      }
+      chooseCard(w, w.choices.length - 1);
+    }
+    expect(kinds.filter((k) => k === 'decision')).toHaveLength(2);
+    expect(kinds[UPGRADES_PER_DECISION - 1]).toBe('decision');
+    expect(kinds[UPGRADES_PER_DECISION * 2 - 1]).toBe('decision');
+  });
+
+  it('always offers one decision that costs nothing, and unlocks higher tiers gradually', () => {
+    const tierSeen: number[][] = [[], [], []];
+    for (let seed = 1; seed <= 200; seed++) {
+      const w = started(seed);
+      w.debt = seed % 9;
+      for (let n = 1; n <= 3; n++) {
+        const cards = drawDecisions(w);
+        const picks = cards.filter((c) => c.kind === 'decision');
+        expect(picks.some((c) => DECISION_DEF[c.id].debt <= 0)).toBe(true);
+        for (const c of picks) tierSeen[n - 1]!.push(DECISION_DEF[c.id].tier);
+        expect(new Set(picks.map((c) => c.id)).size).toBe(picks.length);
+      }
+    }
+    expect(Math.max(...tierSeen[0]!)).toBe(0);
+    expect(Math.max(...tierSeen[1]!)).toBe(1);
+    expect(Math.max(...tierSeen[2]!)).toBe(2);
+  });
+
+  it('never offers a debt-reducing card when there is no debt, or a strong weapon already owned', () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const w = started(seed);
+      w.lifeChoices = 2;
+      const ids = drawDecisions(w).flatMap((c) => (c.kind === 'decision' ? [c.id] : []));
+      for (const id of ids) expect(['walk', 'friend', 'rollover']).not.toContain(id);
+    }
+    const w = started(1);
+    applyCard(w, { kind: 'decision', id: 'cytokine' });
+    w.lifeChoices = 2;
+    for (let k = 0; k < 40; k++) {
+      const ids = drawDecisions(w).flatMap((c) => (c.kind === 'decision' ? [c.id] : []));
+      expect(ids).not.toContain('cytokine');
+    }
+  });
+
+  it('records debt from a card, clamps it, and lets walks repay it', () => {
+    const w = started(1);
+    applyCard(w, { kind: 'decision', id: 'allnighter' });
+    expect(w.debt).toBe(DECISION_DEF.allnighter.debt);
+    applyCard(w, { kind: 'decision', id: 'walk' });
+    expect(w.debt).toBe(DECISION_DEF.allnighter.debt - 1);
+    expect(w.timers.disarm).toBeGreaterThan(0);
+    for (let k = 0; k < 10; k++) applyCard(w, { kind: 'decision', id: 'triple' });
+    expect(w.debt).toBe(12);
+  });
+
+  it('keeps every decision defined with text-ready data', () => {
+    const ids: DecisionId[] = DECISIONS.map((d) => d.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('overdraft and backlash', () => {
+  it('sends no after-effects when there is no debt', () => {
+    const w = running(5);
+    while (w.time < BACKLASH_EVERY + 1) { w.player.invuln = 1; stepWorld(w, idle); w.enemies.n = 0; }
+    expect(collectors(w)).toBe(0);
+  });
+
+  it('sends after-effects in proportion to the debt at each backlash', () => {
+    const counts: number[] = [];
+    for (const debt of [1, 3, 6]) {
+      const w = running(5);
+      w.debt = debt;
+      let n = 0;
+      while (w.time < BACKLASH_EVERY + 0.5) {
+        w.player.invuln = 1;
+        stepWorld(w, idle);
+        for (const e of w.events) if (e.t === 'backlash') n = e.n;
+        w.events.length = 0;
+        for (let i = 0; i < w.enemies.n; i++) if (w.enemies.type[i] !== EnemyType.Collector) w.enemies.alive[i] = 0;
+      }
+      expect(n).toBe(backlashSize(debt));
+      counts.push(collectors(w));
+    }
+    expect(counts[0]!).toBeLessThan(counts[1]!);
+    expect(counts[1]!).toBeLessThan(counts[2]!);
+  });
+
+  it('cancels one backlash after borrowing from tomorrow, at a higher debt', () => {
+    const w = running(5);
+    w.debt = 4;
+    applyCard(w, { kind: 'decision', id: 'rollover' });
+    expect(w.debt).toBe(6);
+    while (w.time < BACKLASH_EVERY + 0.5) { w.player.invuln = 1; stepWorld(w, idle); w.enemies.n = 0; }
+    expect(collectors(w)).toBe(0);
+    expect(w.mods.skipBacklash).toBe(0);
+  });
+
+  it('calls in the whole backlash when the all-nighter ends', () => {
+    const w = running(8);
+    w.debt = 5;
+    applyCard(w, { kind: 'decision', id: 'triple' });
+    const debtAfter = w.debt;
+    let seen = 0;
+    while (w.time < 62 && w.status === 'running') {
+      w.player.invuln = 1;
+      stepWorld(w, idle);
+      for (const e of w.events) if (e.t === 'backlash') seen = e.n;
+      w.events.length = 0;
+      w.enemies.n = Math.min(w.enemies.n, 0);
+    }
+    expect(seen).toBe(backlashSize(debtAfter));
+  });
+});
+
+describe('rest point', () => {
+  it('appears only while in debt and repays one point after standing still', () => {
+    const none = running(2);
+    while (none.time < REST_FIRST_AT + 1) { none.player.invuln = 1; stepWorld(none, idle); none.enemies.n = 0; }
+    expect(none.rest.active).toBe(false);
+
+    const w = running(2);
+    w.debt = 2;
+    while (!w.rest.active && w.time < REST_FIRST_AT + 2) { w.player.invuln = 1; stepWorld(w, idle); w.enemies.n = 0; }
+    expect(w.rest.active).toBe(true);
+    w.player.x = w.rest.x; w.player.z = w.rest.z;
+    const before = w.debt;
+    for (let k = 0; k < (REST_STAND + 0.5) * 60; k++) { w.player.invuln = 1; stepWorld(w, idle); w.enemies.n = 0; }
+    expect(w.debt).toBe(before - 1);
+  });
+});
+
+describe('cytokine storm', () => {
+  it('hits everything in range, halves the damage on an unmarked virus, then slows and drains the captain', () => {
+    const w = running(4);
+    w.weapons.length = 0;
+    applyCard(w, { kind: 'decision', id: 'cytokine' });
+    spawnEnemy(w, EnemyType.Salesman, 9, 0);
+    spawnEnemy(w, EnemyType.Virus, -9, 0);
+    spawnEnemy(w, EnemyType.Salesman, 40, 0);
+    w.enemies.hp[0] = w.enemies.hp[1] = w.enemies.hp[2] = 1000;
+    const hp = Array.from(w.enemies.hp.slice(0, 3));
+    for (let k = 0; k < 40; k++) { w.player.invuln = 1; stepWorld(w, idle); w.events.length = 0; }
+    expect(w.enemies.hp[0]!).toBeLessThan(hp[0]!);
+    expect(w.enemies.hp[1]!).toBeLessThan(hp[1]!);
+    expect(w.enemies.hp[2]!).toBe(hp[2]!);
+    const c = cytokine(1);
+    expect(w.timers.sick).toBe(0);
+    for (let k = 0; k < (c.storm + 0.2) * 60 && w.timers.sick === 0; k++) { w.player.invuln = 1; stepWorld(w, idle); w.enemies.n = 0; }
+    expect(w.timers.sick).toBeGreaterThan(0);
+    expect(w.timers.sickSlow).toBeLessThan(1);
+    const hp0 = w.player.hp;
+    for (let k = 0; k < 120; k++) { w.player.invuln = 1; stepWorld(w, idle); w.enemies.n = 0; }
+    expect(w.player.hp).toBeLessThan(hp0);
+  });
+
+  it('never drains the captain to death, and gets heavier with level', () => {
+    const lo = cytokine(1), hi = cytokine(5);
+    expect(hi.drain).toBeGreaterThan(lo.drain);
+    expect(hi.slow).toBeLessThan(lo.slow);
+    expect(hi.dmg).toBeGreaterThan(lo.dmg);
+    const w = running(4);
+    w.weapons.length = 0;
+    applyCard(w, { kind: 'decision', id: 'cytokine' });
+    w.weapons[0]!.level = 5;
+    w.player.hp = 3;
+    for (let k = 0; k < 40 * 60 && w.status === 'running'; k++) { w.player.invuln = 1; stepWorld(w, idle); w.enemies.n = 0; }
+    expect(w.status).toBe('running');
+    expect(w.player.hp).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('cortisol', () => {
+  it('bursts across the screen, then suppresses marks and slows the other weapons', () => {
+    const w = running(6);
+    w.weapons.length = 0;
+    w.weapons.push({ id: 'complement', level: 1, cd: 0, aux: 0 });
+    applyCard(w, { kind: 'decision', id: 'cortisol' });
+    spawnEnemy(w, EnemyType.Salesman, 9, 0);
+    w.enemies.hp[0] = 1000;
+    const hp = w.enemies.hp[0]!;
+    for (let k = 0; k < 3 * 60 && w.timers.suppress === 0; k++) { w.player.invuln = 1; stepWorld(w, idle); w.events.length = 0; }
+    expect(w.timers.suppress).toBeGreaterThan(0);
+    expect(w.timers.stress).toBeGreaterThan(0);
+    expect(w.enemies.hp[0]!).toBeLessThan(hp);
+
+    spawnEnemy(w, EnemyType.Virus, 2, 0);
+    const virus = w.enemies.n - 1;
+    const vhp = w.enemies.hp[virus]!;
+    damageEnemy(w, virus, 5, { src: 'complement', mark: 4 });
+    expect(w.enemies.mark[virus]!).toBe(0);
+    expect(w.enemies.hp[virus]!).toBe(vhp);
+  });
+});
+
+describe('antibiotics decision', () => {
+  it('clears opportunists for good, and later ones are tougher', () => {
+    const w = running(9);
+    spawnEnemy(w, EnemyType.Opportunist, 5, 0);
+    spawnEnemy(w, EnemyType.Salesman, -5, 0);
+    const plain = w.enemies.hp[0]!;
+    applyCard(w, { kind: 'decision', id: 'leftover' });
+    expect(w.enemies.alive[0]).toBe(0);
+    expect(w.enemies.alive[1]).toBe(1);
+    expect(w.reforms.n).toBe(0);
+    spawnEnemy(w, EnemyType.Opportunist, 5, 0);
+    expect(w.enemies.hp[w.enemies.n - 1]!).toBeCloseTo(plain * 1.5, 4);
+  });
+});
+
+describe('long runs with decisions', () => {
+  it('stays deterministic and in bounds with every kind of card in play', () => {
+    const a = runBot(21, 400);
+    const b = runBot(21, 400);
+    expect(a).toEqual(b);
+    expect(a.maxEnemies).toBeLessThanOrEqual(MAX_ENEMIES);
   });
 });

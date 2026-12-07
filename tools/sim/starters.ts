@@ -4,7 +4,7 @@
  *
  *   node tools/sim/starters.ts [seeds=16]
  */
-import { chooseCard, createGame, stepWorld, WEAPON_IDS, type World } from '../../src/sim/index.ts';
+import { BASE_WEAPON_IDS, chooseCard, createGame, stepWorld, type World } from '../../src/sim/index.ts';
 import { botInput } from './bot.ts';
 
 const seeds = Number(process.argv[2] ?? 16);
@@ -17,7 +17,7 @@ function upgradeOwn(w: World): number {
   return soft >= 0 ? soft : 0;
 }
 
-for (const id of WEAPON_IDS) {
+for (const id of BASE_WEAPON_IDS) {
   let k60 = 0, k120 = 0, lv = 0, alive = 0;
   for (let s = 1; s <= seeds; s++) {
     const w = createGame(s);

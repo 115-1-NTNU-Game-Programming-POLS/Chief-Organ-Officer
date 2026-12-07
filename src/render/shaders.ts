@@ -204,6 +204,16 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           vec2 f = fract(pc) - 0.5 - (hash22(id) - 0.5) * 0.5;
           float dots = smoothstep(0.26, 0.06, length(f)) * step(0.4, hash21(id));
           v = (dots * 1.0 + 0.06) * inside * (1.0 - r * 0.55) * (1.0 - prog) * step(r, 1.0);
+        } else if (kind > 3.5) {                // rest point: a steady ring, orbiting beads and a fill that follows the standing progress
+          float fillAng = prog * 6.2831853;
+          float a01 = mod(ang + PI * 0.5, 2.0 * PI);
+          float ringW = smoothstep(0.07, 0.0, abs(r - 0.92));
+          float done = ringW * step(a01, fillAng);
+          float inner = smoothstep(0.62, 0.0, r) * (0.22 + 0.18 * sin(uTime * 2.5));
+          float orbit = smoothstep(0.1, 0.0, length(vec2(cos(uTime * 1.4), sin(uTime * 1.4)) * 0.75 - vLocal)) * 0.9;
+          float orbit2 = smoothstep(0.08, 0.0, length(vec2(cos(uTime * -1.1 + 3.1), sin(uTime * -1.1 + 3.1)) * 0.55 - vLocal)) * 0.7;
+          float pulse = smoothstep(0.05, 0.0, abs(r - fract(uTime * 0.5))) * 0.35;
+          v = (ringW * 0.5 + done * 1.2 + inner + orbit + orbit2 + pulse) * step(r, 1.0);
         } else {                                // neutrophil trap: DNA fibres in a web
           float rw = r + 0.035 * sin(ang * 7.0 + 1.3) + 0.02 * sin(ang * 13.0);
           float spokes = smoothstep(0.045 / max(r, 0.12), 0.0, abs(sin(ang * 4.5 + 0.4)));

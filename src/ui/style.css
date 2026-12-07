@@ -42,6 +42,26 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 
 #adapt { position: absolute; left: 18px; bottom: 82px; max-width: min(520px, 70vw); padding: 6px 12px; font-size: 13px; color: var(--gold); background: var(--panel); border: 1px solid rgba(255, 208, 90, 0.4); border-radius: 10px; }
 
+#debt { position: absolute; top: 58px; left: 18px; width: min(300px, 38vw); }
+#debt .label { display: flex; justify-content: space-between; font-size: 13px; color: var(--dim); letter-spacing: 0.1em; }
+#debt .label b { color: var(--gold); font-size: 15px; }
+#debt .pips { display: flex; gap: 3px; margin-top: 4px; }
+#debt .pips i { flex: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); }
+#debt .pips i.on { background: var(--gold); box-shadow: 0 0 8px rgba(255, 208, 90, 0.7); }
+#debt .note { margin-top: 4px; font-size: 12px; color: var(--dim); min-height: 16px; }
+#debt .note.warn { color: var(--pink); font-weight: 600; animation: pulse 0.8s infinite; }
+
+#restHint { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 4px 12px; font-size: 13px; color: var(--teal); background: var(--panel); border: 1px solid var(--edge); border-radius: 999px; }
+#restHint i { display: inline-block; font-style: normal; font-size: 16px; }
+
+#status { position: absolute; top: 112px; left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; pointer-events: none; }
+#status span { width: fit-content; padding: 2px 9px; color: var(--teal); background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; }
+#status span.bad { color: var(--pink); border-color: rgba(255, 77, 148, 0.45); }
+
+#tint { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+#tint.sick { opacity: 1; background: radial-gradient(ellipse at center, transparent 40%, rgba(255, 40, 130, 0.3) 100%); animation: pulse 1.2s infinite; }
+#tint.suppress { opacity: 1; background: radial-gradient(ellipse at center, rgba(80, 100, 140, 0.12) 30%, rgba(40, 60, 100, 0.5) 100%); }
+
 #debug { position: absolute; right: 12px; bottom: 10px; font: 11px/1.5 ui-monospace, Consolas, monospace; color: #9fe; text-align: right; white-space: pre; }
 
 #vignette { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.35s; background: radial-gradient(ellipse at center, transparent 55%, rgba(255, 30, 70, 0.55) 100%); }
@@ -55,7 +75,9 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 .card { width: 230px; padding: 20px 18px 18px; text-align: left; color: var(--ink); font: inherit; cursor: pointer; background: linear-gradient(180deg, rgba(7, 38, 46, 0.92), rgba(3, 17, 22, 0.92)); border: 1px solid var(--edge); border-radius: 16px; transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s; position: relative; }
 .card:hover, .card:focus-visible { transform: translateY(-6px); border-color: var(--teal); box-shadow: 0 0 26px rgba(51, 255, 224, 0.35); outline: none; }
 .card .icon { color: var(--teal); }
-.card.perk .icon { color: var(--pink); }
+.card.perk .icon, .card.risk .icon { color: var(--pink); }
+.card.risk .lv { color: var(--pink); }
+.card .fact { margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(51, 255, 224, 0.2); font-size: 12px; line-height: 1.5; color: var(--dim); }
 .card.util .icon { color: var(--gold); }
 .card .tag { font-size: 11px; letter-spacing: 0.25em; color: var(--dim); margin-top: 8px; }
 .card h3 { margin: 4px 0 8px; font-size: 21px; font-weight: 600; }

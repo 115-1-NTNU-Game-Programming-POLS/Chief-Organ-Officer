@@ -3,7 +3,7 @@
  *
  *   node tools/sim/policies.ts [seeds=30] [maxSeconds=1500]
  */
-import { WEAPON_IDS, type World } from '../../src/sim/index.ts';
+import { BASE_WEAPON_IDS, type World } from '../../src/sim/index.ts';
 import { runBot, type RunResult } from './bot.ts';
 
 type Pick = (w: World) => number;
@@ -46,7 +46,7 @@ function summarize(name: string, pick: Pick | undefined, groupByStart = false): 
   for (let s = 1; s <= seeds; s++) rows.push(runBot(s, maxSeconds, pick ? (w) => pick(w) : undefined));
   console.log(`${name.padEnd(16)} ${stats(rows)}`);
   if (!groupByStart) return;
-  for (const id of WEAPON_IDS) {
+  for (const id of BASE_WEAPON_IDS) {
     const group = rows.filter((r) => r.weapons.startsWith(id));
     if (group.length > 0) console.log(`  start ${id.padEnd(13)} ${stats(group)}`);
   }

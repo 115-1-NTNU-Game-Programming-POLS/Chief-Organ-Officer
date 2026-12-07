@@ -20,8 +20,13 @@ export const ENEMY_DEFS: readonly EnemyDef[] = [
   { key: 'collector', hp: 60, speed: 2.4, radius: 0.6, contact: 14, xp: 10, immune: false, reforms: false },
 ];
 
-export const WEAPON_IDS = ['macrophage', 'complement', 'inflammation', 'nets', 'antibody'] as const;
+export const BASE_WEAPON_IDS = ['macrophage', 'complement', 'inflammation', 'nets', 'antibody'] as const;
+export const STRONG_WEAPON_IDS = ['cytokine', 'cortisol'] as const;
+export const WEAPON_IDS = [...BASE_WEAPON_IDS, ...STRONG_WEAPON_IDS] as const;
 export type WeaponId = (typeof WEAPON_IDS)[number];
+export type StrongWeaponId = (typeof STRONG_WEAPON_IDS)[number];
+export type BaseWeaponId = (typeof BASE_WEAPON_IDS)[number];
+export const isStrong = (id: WeaponId): id is StrongWeaponId => (STRONG_WEAPON_IDS as readonly string[]).includes(id);
 export const MARK_WEAPONS: readonly WeaponId[] = ['complement', 'antibody'];
 
 /** Damage multiplier by enemy type, then weapon. Missing entries mean 1. */
@@ -60,12 +65,54 @@ export type Card =
   | { kind: 'weapon'; id: WeaponId; isNew: boolean }
   | { kind: 'perk'; id: PerkId }
   | { kind: 'heal' }
-  | { kind: 'bonus' };
+  | { kind: 'bonus' }
+  | { kind: 'decision'; id: DecisionId }
+  | { kind: 'decline' };
+
+export const DECISION_IDS = [
+  'electrolyte', 'walk', 'sickleave', 'doctor', 'friend',
+  'coffee', 'pushthrough', 'leftover', 'allnighter', 'cytokine', 'cortisol',
+  'triple', 'rollover',
+] as const;
+export type DecisionId = (typeof DECISION_IDS)[number];
+
+export interface DecisionDef {
+  id: DecisionId;
+  /** 0 common, 1 major, 2 extreme. A higher tier unlocks with later life decisions. */
+  tier: 0 | 1 | 2;
+  /** Belongs to the captain's field (colds, antibiotics, stress): drawn twice as often. */
+  field: boolean;
+  /** Overdraft added (negative repays). */
+  debt: number;
+  /** Strong weapon this card grants, if any. */
+  weapon?: StrongWeaponId;
+}
+
+export const DECISIONS: readonly DecisionDef[] = [
+  { id: 'electrolyte', tier: 0, field: false, debt: 0 },
+  { id: 'walk', tier: 0, field: false, debt: -1 },
+  { id: 'sickleave', tier: 0, field: true, debt: 0 },
+  { id: 'doctor', tier: 0, field: true, debt: 0 },
+  { id: 'friend', tier: 0, field: true, debt: -1 },
+  { id: 'coffee', tier: 1, field: false, debt: 2 },
+  { id: 'pushthrough', tier: 1, field: true, debt: 2 },
+  { id: 'leftover', tier: 1, field: false, debt: 2 },
+  { id: 'allnighter', tier: 1, field: false, debt: 3 },
+  { id: 'cytokine', tier: 1, field: false, debt: 2, weapon: 'cytokine' },
+  { id: 'cortisol', tier: 1, field: true, debt: 2, weapon: 'cortisol' },
+  { id: 'triple', tier: 2, field: false, debt: 5 },
+  { id: 'rollover', tier: 2, field: false, debt: 0 },
+];
+
+export const DECISION_TIER_WEIGHT = [3, 2, 1] as const;
+export const DECISION_DEF: Record<DecisionId, DecisionDef> = Object.fromEntries(DECISIONS.map((d) => [d.id, d])) as Record<DecisionId, DecisionDef>;
 
 export interface MacrophageStats { cd: number; dmg: number; range: number; half: number; knock: number }
 export interface ComplementStats { cd: number; dmg: number; range: number; half: number; mark: number }
 export interface InflammationStats { cd: number; dmg: number; radius: number; knock: number }
 export interface NetsStats { cd: number; dmg: number; radius: number; life: number }
+export interface CytokineStats { dmg: number; radius: number; tick: number; storm: number; side: number; rest: number; slow: number; drain: number }
+export interface CortisolStats { dmg: number; radius: number; cycle: number; buff: number; buffMul: number; suppress: number; cdMul: number }
 export interface AntibodyStats { cd: number; dmg: number; count: number; speed: number; pierce: number; mark: number }
 
 const deg = (d: number): number => (d * Math.PI) / 180;
@@ -75,3 +122,15 @@ export const complement = (lv: number): ComplementStats => ({ cd: 1.1 - 0.08 * (
 export const inflammation = (lv: number): InflammationStats => ({ cd: 2.8 - 0.2 * (lv - 1), dmg: 5 + 1.2 * (lv - 1), radius: 4.0 + 0.5 * (lv - 1), knock: 7 });
 export const nets = (lv: number): NetsStats => ({ cd: 4.0 - 0.3 * (lv - 1), dmg: 1.5, radius: 2.0 + 0.2 * (lv - 1), life: 2.5 + 0.3 * (lv - 1) });
 export const antibody = (lv: number): AntibodyStats => ({ cd: 1.0 - 0.07 * (lv - 1), dmg: 6 + 1.5 * (lv - 1), count: 1 + Math.floor(lv / 2), speed: 10, pierce: lv >= 5 ? 1 : 0, mark: 3 });
+
+/** Storm of hits across the screen, then a stretch of inflammation that slows and drains the captain. */
+export const cytokine = (lv: number): CytokineStats => ({
+  dmg: 4 + 1.8 * (lv - 1), radius: 15 + 0.8 * (lv - 1), tick: 0.5, storm: 6, side: 7 + 0.5 * (lv - 1), rest: 4,
+  slow: 0.7 - 0.05 * (lv - 1), drain: 1.5 + 0.7 * (lv - 1),
+});
+
+/** A stress burst with a short speed and damage surge, then an immunosuppressed stretch with no marks and slower weapons. */
+export const cortisol = (lv: number): CortisolStats => ({
+  dmg: 14 + 6 * (lv - 1), radius: 14 + 0.8 * (lv - 1), cycle: 20, buff: 4, buffMul: 1.2 + 0.05 * (lv - 1),
+  suppress: 8 + (lv - 1), cdMul: 1.3 + 0.08 * (lv - 1),
+});

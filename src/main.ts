@@ -115,7 +115,7 @@ addEventListener('keydown', (ev) => {
   } else if (k === 'escape') {
     if (phase === 'playing') pause();
     else if (phase === 'paused') resume();
-  } else if (phase === 'playing' && hud.cardsOpen && (k === '1' || k === '2' || k === '3')) {
+  } else if (phase === 'playing' && hud.cardsOpen && (k === '1' || k === '2' || k === '3' || k === '4')) {
     pickCard(Number(k) - 1);
   } else if ((k === 'enter' || k === ' ') && phase === 'title' && document.activeElement === document.body) {
     begin();

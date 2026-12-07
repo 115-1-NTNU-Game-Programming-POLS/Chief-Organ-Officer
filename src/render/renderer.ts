@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { WORLD_HALF, type SimEvent, type World } from '../sim/index.ts';
+import { REST_STAND, WORLD_HALF, type SimEvent, type World } from '../sim/index.ts';
 import { DualBloomPass } from './dualbloom.ts';
 import { Fx } from './fx.ts';
 import { createInstancedLayer, type InstancedLayer } from './instanced.ts';
@@ -304,6 +304,10 @@ export class GameRenderer {
       const packed = 3 + (((th / (Math.PI * 2)) % 1) + 1) % 1 * 0.999;
       put(pr.x[i]!, 0.8, pr.z[i]!, 2.0, 0.55, 1.0, 0.85, packed);
     }
+    if (w.rest.active) {
+      const flick = 0.75 + 0.25 * Math.sin(time * 3);
+      for (let k = 0; k < 5; k++) put(w.rest.x, 0.5 + k * 1.1, w.rest.z, 1.7 - k * 0.25, 0.25 * flick, 1.0 * flick * (1 - k * 0.15), 0.7 * flick, 2);
+    }
     const f = this.fx;
     for (let i = 0; i < f.n; i++) {
       const k = f.fade(i);
@@ -331,6 +335,11 @@ export class GameRenderer {
       const life = z.life[i]!;
       const prog = life > 0.8 ? 0.2 : 0.2 + 0.8 * (1 - life / 0.8);
       put(3, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, prog, z.delay[i]! > 0 ? 0.5 : 1.0, [0.35, 0.8, 1.0]);
+    }
+    const rest = w.rest;
+    if (rest.active) {
+      const fade = Math.min(1, rest.life / 2);
+      put(4, rest.x, rest.z, 3.0, 0, 0, Math.min(1, rest.progress / REST_STAND), fade, [0.3, 1.0, 0.7]);
     }
     L.setCount(n);
     L.commit();

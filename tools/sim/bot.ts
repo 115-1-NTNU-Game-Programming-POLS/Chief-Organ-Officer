@@ -1,7 +1,7 @@
-import { chooseCard, createGame, createRng, stepWorld, type Input, type Rng, type World } from '../../src/sim/index.ts';
+import { chooseCard, createGame, createRng, REST_RADIUS, stepWorld, type Input, type Rng, type World } from '../../src/sim/index.ts';
 
 /** Steering bot: keep weapons in range of the horde while stepping away from close contact, and collect gems. */
-export function botInput(w: World): Input {
+export function botInput(w: World, seekRest = false): Input {
   const p = w.player, e = w.enemies;
   let fx = 0, fz = 0;
   let nearest = -1, nearestD = Infinity;
@@ -29,6 +29,11 @@ export function botInput(w: World): Input {
     fx += ((g.x[best]! - p.x) / d) * 0.8;
     fz += ((g.z[best]! - p.z) / d) * 0.8;
   }
+  if (seekRest && w.rest.active && w.debt > 0) {
+    const dx = w.rest.x - p.x, dz = w.rest.z - p.z, d = Math.hypot(dx, dz);
+    if (d < REST_RADIUS * 0.7 && nearestD > 6) return { x: 0, z: 0 };
+    if (d > 0.1) { fx += (dx / d) * 1.6; fz += (dz / d) * 1.6; }
+  }
   const edge = 50;
   if (Math.abs(p.x) > edge) fx -= Math.sign(p.x) * 2;
   if (Math.abs(p.z) > edge) fz -= Math.sign(p.z) * 2;
@@ -44,27 +49,43 @@ export interface RunResult {
   maxEnemies: number;
   tailEnemies: number;
   died: boolean;
+  /** Hit points lost to enemies and side effects; only meaningful with `heal`. */
+  damageTaken: number;
+  debt: number;
 }
 
 export interface BotOptions {
   /** Keeps the player alive so kills and crowd size measure build strength rather than kiting. */
   immortal?: boolean;
+  /** Refills hit points every tick but still takes hits, so `damageTaken` measures danger without ending the run. */
+  heal?: boolean;
+  seekRest?: boolean;
   tailSeconds?: number;
+  /** Runs once, right after the opening weapon is chosen; used to hand out builds. */
+  onStart?: (w: World) => void;
 }
 
 export function runBot(seed: number, maxSeconds: number, pick?: (w: World, rng: Rng) => number, opts: BotOptions = {}): RunResult {
   const w = createGame(seed);
   const rng = createRng(seed ^ 0x9e3779b9);
   let maxEnemies = 0;
-  let tailSum = 0, tailTicks = 0;
+  let tailSum = 0, tailTicks = 0, damageTaken = 0;
   const tailFrom = maxSeconds - (opts.tailSeconds ?? 60);
   while (w.status !== 'dead' && w.time < maxSeconds) {
     if (w.status === 'choosing') {
+      const opening = w.choiceKind === 'opening';
       chooseCard(w, pick ? pick(w, rng) : rng.int(w.choices.length));
+      if (opening) opts.onStart?.(w);
       continue;
     }
     if (opts.immortal) w.player.invuln = 1;
-    stepWorld(w, botInput(w));
+    const hpBefore = w.player.hp;
+    stepWorld(w, botInput(w, opts.seekRest));
+    if (opts.heal) {
+      if (w.player.hp < hpBefore) damageTaken += hpBefore - w.player.hp;
+      w.player.hp = w.stats.maxHp;
+      if ((w.status as string) === 'dead') w.status = 'running';
+    }
     w.events.length = 0;
     if (w.enemies.n > maxEnemies) maxEnemies = w.enemies.n;
     if (w.time >= tailFrom) { tailSum += w.enemies.n; tailTicks++; }
@@ -78,5 +99,7 @@ export function runBot(seed: number, maxSeconds: number, pick?: (w: World, rng: 
     maxEnemies,
     tailEnemies: tailTicks > 0 ? Math.round(tailSum / tailTicks) : 0,
     died: w.status === 'dead',
+    damageTaken: Math.round(damageTaken),
+    debt: w.debt,
   };
 }

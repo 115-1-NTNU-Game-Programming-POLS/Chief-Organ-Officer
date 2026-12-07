@@ -10,6 +10,8 @@ export function pushEvent(w: World, e: SimEvent): void {
 
 export interface HitOpts {
   src?: WeaponId;
+  /** Hurts immune enemies even without a mark, at half strength. */
+  chip?: boolean;
   area?: boolean;
   mark?: number;
   knock?: number;
@@ -17,17 +19,28 @@ export interface HitOpts {
   kz?: number;
 }
 
+export function damageMul(w: World): number {
+  const t = w.timers;
+  return w.stats.damage * (t.overdrive > 0 ? 1.4 : 1) * (t.triple > 0 ? 3 : 1) * (t.stress > 0 ? t.stressMul : 1);
+}
+
+export function xpMul(w: World): number {
+  return w.stats.xpGain * (w.timers.xpBoost > 0 ? 2 : 1);
+}
+
 export function damageEnemy(w: World, i: number, amount: number, opts: HitOpts): void {
   const e = w.enemies;
   if (!e.alive[i]) return;
   const def = ENEMY_DEFS[e.type[i]!]!;
-  if (opts.mark && opts.mark > 0) e.mark[i] = Math.max(e.mark[i]!, opts.mark * w.stats.markDuration);
-  const marked = e.mark[i]! > 0;
-  if (def.immune && !marked) {
+  const suppressed = w.timers.suppress > 0;
+  if (!suppressed && opts.mark && opts.mark > 0) e.mark[i] = Math.max(e.mark[i]!, opts.mark * w.stats.markDuration);
+  const marked = e.mark[i]! > 0 && !suppressed;
+  const chip = def.immune && !marked && opts.chip;
+  if (def.immune && !marked && !chip) {
     pushEvent(w, { t: 'hit', x: e.x[i]!, z: e.z[i]!, marked: false, immune: true });
     return;
   }
-  const base = amount * w.stats.damage * (marked ? w.stats.markDamage : 1);
+  const base = amount * damageMul(w) * (marked ? w.stats.markDamage : 1) * (chip ? 0.5 : 1);
   let dealt = base;
   if (opts.src) {
     dealt = base * (COUNTER[e.type[i]!]?.[opts.src] ?? 1) * (1 - w.adapt[opts.src]);
@@ -57,7 +70,7 @@ function killEnemy(w: World, i: number, byArea: boolean): void {
     g.x[g.n] = x; g.z[g.n] = z; g.value[g.n] = def.xp; g.pull[g.n] = 0;
     g.n++;
   } else {
-    w.xp += def.xp * w.stats.xpGain;
+    w.xp += def.xp * xpMul(w);
   }
   if (def.reforms && !e.reformed[i] && !byArea && w.reforms.n < MAX_REFORMS) {
     const r = w.reforms;
@@ -69,7 +82,7 @@ function killEnemy(w: World, i: number, byArea: boolean): void {
 export function hurtPlayer(w: World, amount: number): void {
   const p = w.player;
   if (p.invuln > 0) return;
-  p.hp -= amount;
+  p.hp -= amount * (w.timers.shield > 0 ? 0.8 : 1);
   p.invuln = PLAYER_HURT_INVULN;
   pushEvent(w, { t: 'hurt', x: p.x, z: p.z });
   if (p.hp <= 0) w.status = 'dead';

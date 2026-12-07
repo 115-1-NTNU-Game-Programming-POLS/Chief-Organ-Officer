@@ -24,6 +24,16 @@ export const SPAWN_RING_MIN = 28;
 export const SPAWN_RING_MAX = 33;
 export const DESPAWN_DIST = 52;
 
-export const MAX_WEAPONS = 6;
+export const MAX_WEAPONS = 7;
 export const MAX_WEAPON_LEVEL = 5;
 export const MAX_PERK_LEVEL = 3;
+
+export const UPGRADES_PER_DECISION = 5;
+export const BACKLASH_EVERY = 90;
+export const BACKLASH_WARNING = 8;
+export const MAX_DEBT = 12;
+export const REST_FIRST_AT = 120;
+export const REST_EVERY = 180;
+export const REST_LIFE = 30;
+export const REST_RADIUS = 2.4;
+export const REST_STAND = 4;

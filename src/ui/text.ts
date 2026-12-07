@@ -1,4 +1,4 @@
-import type { Card, PerkId, WeaponId, World } from '../sim/index.ts';
+import { DECISION_DEF, type Card, type DecisionId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -6,7 +6,9 @@ export interface CardView {
   body: string;
   level: string;
   icon: string;
-  tone: 'weapon' | 'perk' | 'util';
+  tone: 'weapon' | 'perk' | 'util' | 'risk';
+  /** One sentence of health knowledge, shown on life decisions. */
+  fact?: string;
 }
 
 const stroke = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -29,6 +31,17 @@ export const ICONS: Record<string, string> = {
   mark: svg('<circle cx="16" cy="16" r="10"/><circle cx="16" cy="16" r="3"/><path d="M16 3 v5 M16 24 v5 M3 16 h5 M24 16 h5"/>'),
   heal: svg('<rect x="6" y="6" width="20" height="20" rx="4"/><path d="M16 11 v10 M11 16 h10"/>'),
   bonus: svg('<circle cx="16" cy="16" r="11"/><path d="M12 12 c1 -3 7 -3 8 0 c1 3 -8 3 -8 8 c0 3 7 3 8 0"/>'),
+  cytokine: svg('<path d="M9 21 a6 6 0 0 1 1 -11 a7 7 0 0 1 13 2 a5 5 0 0 1 0 9 z"/><path d="M17 13 l-4 6 h5 l-3 6"/>'),
+  cortisol: svg('<path d="M16 4 C21 11 25 15 25 20 a9 9 0 0 1 -18 0 C7 15 11 11 16 4 z"/><path d="M12 20 a4 4 0 0 0 4 4"/>'),
+  decline: svg('<circle cx="16" cy="16" r="11"/><path d="M10 10 L22 22"/>'),
+  cup: svg('<path d="M7 11 h16 v7 a7 7 0 0 1 -7 7 h-2 a7 7 0 0 1 -7 -7 z"/><path d="M23 13 h2 a3 3 0 0 1 0 6 h-2 M12 4 v3 M17 4 v3"/>'),
+  moon: svg('<path d="M22 5 a11 11 0 1 0 5 17 a9 9 0 0 1 -5 -17 z"/>'),
+  pill: svg('<rect x="4" y="11" width="24" height="10" rx="5" transform="rotate(-35 16 16)"/><path d="M12 12 l8 8" />'),
+  chat: svg('<path d="M5 8 h22 v13 h-12 l-6 5 v-5 h-4 z"/><path d="M10 13 h12 M10 17 h8"/>'),
+  walk: svg('<circle cx="17" cy="6" r="2.5"/><path d="M16 10 l-3 7 4 3 -2 7 M16 10 l5 5 M13 17 l-5 2"/>'),
+  doctor: svg('<path d="M9 5 v9 a6 6 0 0 0 12 0 V5 M9 5 h-2 M21 5 h2"/><path d="M15 20 v3 a4 4 0 0 0 8 0 v-3"/><circle cx="23" cy="19" r="2"/>'),
+  bed: svg('<path d="M4 25 V8 M4 19 h24 v6 M4 19 v-3 h10 a4 4 0 0 1 4 3"/><circle cx="9" cy="13" r="2.5"/>'),
+  drop: svg('<path d="M16 5 C21 12 24 16 24 20 a8 8 0 0 1 -16 0 C8 16 11 12 16 5 z"/><path d="M13 21 h6 M16 18 v6"/>'),
 };
 
 const WEAPONS: Record<WeaponId, { title: string; body: string }> = {
@@ -37,7 +50,29 @@ const WEAPONS: Record<WeaponId, { title: string; body: string }> = {
   inflammation: { title: '發炎反應', body: '定時向四周擴散紅熱的炎症波，傷害周圍所有敵人並將其推開。' },
   nets: { title: '嗜中性球網', body: '拋出由 DNA 纖維織成的捕捉網，網內敵人持續受傷並大幅減速。' },
   antibody: { title: '抗體', body: '發射 Y 形抗體，會追蹤病原體，命中時留下標記。' },
+  cytokine: { title: '細胞激素風暴', body: '每輪先對全場敵人持續造成傷害，之後進入發炎副作用：隊長變慢並持續損失體力。等級越高，風暴與副作用都越強。' },
+  cortisol: { title: '皮質醇', body: '定時對全場敵人爆發壓力反應，隊長短暫加速並增傷，隨後進入免疫抑制期：標記失效，其他武器變慢。等級越高，兩邊都越強。' },
 };
+
+interface DecisionText { title: string; body: string; fact: string; icon: string }
+
+const DECISION_TEXT: Record<DecisionId, DecisionText> = {
+  electrolyte: { title: '口服電解質液', body: '立即回復 40% 體力，並清除發炎副作用。', fact: '腹瀉時口服電解質液比運動飲料合適，嚴重要就醫。', icon: 'drop' },
+  walk: { title: '起身走走', body: '透支 -1，但 3 秒內武器停火。', fact: '規律運動有助於紓壓與睡眠。', icon: 'walk' },
+  sickleave: { title: '請假在家休息', body: '回復 30% 體力，之後 60 秒內受到的傷害 -20%。', fact: '感冒大多靠休息與補充水分，沒有能治癒的藥。', icon: 'bed' },
+  doctor: { title: '看醫生，不要求抗生素', body: '標記持續時間 +50%；若沒有抗體，獲得抗體 1 級。', fact: '抗生素只對細菌有效，對感冒病毒無效。', icon: 'doctor' },
+  friend: { title: '找朋友聊聊', body: '透支 -1，回復 20% 體力，並解除免疫抑制與發炎副作用。', fact: '情緒低落時可以找朋友聊或求助諮商。', icon: 'chat' },
+  coffee: { title: '午後咖啡', body: '25 秒內敵人幾乎不再追向隊長。', fact: '咖啡因只是擋住腺苷受體，睡眠不足仍要靠睡覺補。', icon: 'cup' },
+  pushthrough: { title: '硬撐不休息', body: '90 秒內所有傷害 +40%，但抗體與發炎反應的冷卻延長 50%。', fact: '長期壓力會壓抑免疫功能。', icon: 'bed' },
+  leftover: { title: '吃室友剩的抗生素', body: '立刻清除場上所有機會菌；之後出現的機會菌血量 +50%。', fact: '抗生素只對細菌有效，亂吃會拉肚子並讓細菌練出抗藥性。', icon: 'pill' },
+  allnighter: { title: '熬夜再衝一波', body: '40 秒內獲得的經驗加倍。', fact: '睡眠不足影響注意力與判斷。', icon: 'moon' },
+  cytokine: { title: '細胞激素風暴', body: '獲得強力武器：全場持續傷害，但每輪之後有發炎副作用，等級越高越重。', fact: '', icon: 'cytokine' },
+  cortisol: { title: '皮質醇', body: '獲得強力武器：定時全場爆發，但之後的免疫抑制期會讓標記失效、其他武器變慢。', fact: '長期壓力會壓抑免疫功能。', icon: 'cortisol' },
+  triple: { title: '通宵三倍火力', body: '60 秒內所有傷害 ×3，結束時所有後遺症一次來襲。', fact: '睡眠不足影響注意力與判斷。', icon: 'moon' },
+  rollover: { title: '借新還舊', body: '取消下一次反撲，但透支變成 1.5 倍。', fact: '', icon: 'pill' },
+};
+
+const TIER_NAMES = ['一般', '重大', '極端'] as const;
 
 const PERKS: Record<PerkId, { title: string; body: string }> = {
   speed: { title: '疾行訓練', body: '移動速度 +8%。' },
@@ -53,7 +88,7 @@ const PERKS: Record<PerkId, { title: string; body: string }> = {
 
 export const WEAPON_NAMES: Record<WeaponId, string> = {
   macrophage: WEAPONS.macrophage.title, complement: WEAPONS.complement.title, inflammation: WEAPONS.inflammation.title,
-  nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title,
+  nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title, cytokine: WEAPONS.cytokine.title, cortisol: WEAPONS.cortisol.title,
 };
 
 export function describeCard(card: Card, w: World): CardView {
@@ -74,6 +109,21 @@ export function describeCard(card: Card, w: World): CardView {
       const t = PERKS[card.id];
       return { title: t.title, tag: '被動能力', body: t.body, level: `Lv ${w.perkLevels[card.id]} → ${w.perkLevels[card.id] + 1}`, icon: ICONS[card.id]!, tone: 'perk' };
     }
+    case 'decision': {
+      const d = DECISION_DEF[card.id], t = DECISION_TEXT[card.id];
+      const cost = d.debt > 0 ? `透支 +${d.debt}` : d.debt < 0 ? `透支 ${d.debt}` : '不增加透支';
+      return {
+        title: t.title,
+        tag: `${TIER_NAMES[d.tier]}${d.field ? '・擅長' : ''}`,
+        body: t.body,
+        level: cost,
+        icon: ICONS[t.icon]!,
+        tone: d.debt > 0 ? 'risk' : 'util',
+        fact: t.fact,
+      };
+    }
+    case 'decline':
+      return { title: '婉拒', body: '不做任何決定，繼續行動。', tag: '略過', level: '', icon: ICONS.decline!, tone: 'util' };
     case 'heal':
       return { title: '急救包', body: '立即回復 40 點生命。', tag: '補給', level: '', icon: ICONS.heal!, tone: 'util' };
     case 'bonus':

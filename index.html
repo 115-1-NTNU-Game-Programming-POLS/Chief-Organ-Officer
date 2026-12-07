@@ -13,6 +13,13 @@
   <div id="hud" hidden>
     <div id="xpbar"><i></i></div>
     <div id="hp"><div class="label"><span>體力</span><b id="hpText">100</b></div><div class="bar"><i id="hpFill"></i></div></div>
+    <div id="debt" hidden>
+      <div class="label"><span>透支</span><b id="debtN">0</b></div>
+      <div class="pips" id="debtPips"></div>
+      <div class="note" id="backlash"></div>
+    </div>
+    <div id="restHint" hidden><i id="restArrow">➤</i><span id="restText"></span></div>
+    <div id="status"></div>
     <div id="clock"><span class="cap">撐過時間</span><b id="time">00:00</b><em id="overtime" hidden>硬撐中</em></div>
     <div id="stats"><span>Lv <b id="level">1</b></span><span>擊退 <b id="kills">0</b></span></div>
     <div id="weapons"></div>
@@ -21,6 +28,7 @@
   </div>
 
   <div id="vignette"></div>
+  <div id="tint"></div>
 
   <section id="cards" class="overlay" hidden>
     <h2 id="cardsTitle">升級</h2>
