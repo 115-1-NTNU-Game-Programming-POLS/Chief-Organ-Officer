@@ -2,6 +2,8 @@ import { BACKLASH_WARNING, backlashSize, MAX_DEBT, OVERTIME_AT, REST_RADIUS, RES
 import { describeCard, formatTime, ICONS, WEAPON_NAMES } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
+const BOSS_PHASES = ['地毯式清潔', '病毒保鑣', '抗藥大軍'];
+
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
   if (!node) throw new Error(`missing #${id}`);
@@ -33,6 +35,10 @@ export class Hud {
   private readonly restArrow = el('restArrow');
   private readonly restText = el('restText');
   private readonly status = el('status');
+  private readonly bossBox = el('boss');
+  private readonly bossName = el('bossName');
+  private readonly bossPhase = el('bossPhase');
+  private readonly bossFill = el('bossFill');
   private readonly tint = el('tint');
   private chipKey = '';
   private statusKey = '';
@@ -71,6 +77,7 @@ export class Hud {
     this.adapt.hidden = worst < 0.04;
     if (!this.adapt.hidden) this.adapt.textContent = `病原體正在適應「${WEAPON_NAMES[worstId]}」，傷害 -${Math.round(worst * 100)}%。換用或加入其他武器。`;
     this.updateDebt(w);
+    this.updateBoss(w);
     const key = w.weapons.map((x) => `${x.id}${x.level}`).join() + '|' + Object.entries(w.perkLevels).map(([k, v]) => `${k}${v}`).join();
     if (key !== this.chipKey) {
       this.chipKey = key;
@@ -79,6 +86,15 @@ export class Hud {
       for (const [id, lv] of Object.entries(w.perkLevels)) if (lv > 0) parts.push(`<div class="chip perk">${ICONS[id]}<small>${lv}</small></div>`);
       this.chips.innerHTML = parts.join('');
     }
+  }
+
+  private updateBoss(w: World): void {
+    const b = w.boss;
+    this.bossBox.hidden = !b.active;
+    if (!b.active) return;
+    this.bossName.textContent = `剩藥襄理阿剩${b.variant > 0 ? `　改良 ${b.variant + 1} 號` : ''}`;
+    this.bossPhase.textContent = BOSS_PHASES[b.phase] ?? '';
+    this.bossFill.style.width = `${Math.max(0, Math.min(100, (b.hp / b.maxHp) * 100))}%`;
   }
 
   private updateDebt(w: World): void {

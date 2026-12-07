@@ -13,6 +13,7 @@ export const ENEMY_COLORS: readonly Rgb[] = [
   [0.68, 0.36, 1.0],
   [1.0, 0.18, 0.2],
   [1.0, 0.8, 0.25],
+  [1.0, 0.5, 0.15],
 ];
 
 interface Transient {
@@ -141,6 +142,21 @@ export class Fx {
           this.shake = Math.max(this.shake, (e.tone === 0 ? 0.1 : 0.4) * rf);
           break;
         }
+        case 'boss':
+          this.shake = Math.max(this.shake, 0.7 * rf);
+          this.flashLight(this.playerX, this.playerZ, [1.0, 0.5, 0.15], 24, 0.8);
+          break;
+        case 'bossDown':
+          this.emit(e.x, 0.8, e.z, 90, 11, 1.4, 0.45, [1.0, 0.8, 0.3], 1.2, 2);
+          this.flashLight(e.x, e.z, [1.0, 0.85, 0.4], 26, 0.9);
+          this.shake = Math.max(this.shake, 0.6 * rf);
+          break;
+        case 'blast':
+          this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius * 1.2, dir: 0, half: 0, t: 0, dur: 0.4, follow: false, color: [1.0, 0.3, 0.15] });
+          this.emit(e.x, 0.5, e.z, 10, 6, 0.5, 0.3, [1.0, 0.45, 0.2], 1.0, 2);
+          this.flashLight(e.x, e.z, [1.0, 0.35, 0.15], 12, 0.3);
+          this.shake = Math.max(this.shake, 0.25 * rf);
+          break;
         case 'backlash':
           this.shake = Math.max(this.shake, 0.5 * rf);
           this.flashLight(this.playerX, this.playerZ, [1.0, 0.8, 0.25], 20, 0.6);

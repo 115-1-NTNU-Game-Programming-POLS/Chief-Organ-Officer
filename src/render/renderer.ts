@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { REST_STAND, WORLD_HALF, type SimEvent, type World } from '../sim/index.ts';
+import { BLAST_WARNING, REST_STAND, WORLD_HALF, type SimEvent, type World } from '../sim/index.ts';
 import { DualBloomPass } from './dualbloom.ts';
 import { Fx } from './fx.ts';
 import { createInstancedLayer, type InstancedLayer } from './instanced.ts';
@@ -18,7 +18,7 @@ const SPRITE_CAP = 3600;
 const GROUNDFX_CAP = 96;
 const SPORES = 70;
 const hash01 = (n: number): number => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
-const ENEMY_SIZE = [2.0, 1.7, 1.9, 2.5, 3.0] as const;
+const ENEMY_SIZE = [2.0, 1.7, 1.9, 2.5, 3.0, 7.0] as const;
 
 function noiseNormalMap(size: number): THREE.DataTexture {
   const hash = (x: number, y: number, seed: number): number => {
@@ -336,6 +336,8 @@ export class GameRenderer {
       const prog = life > 0.8 ? 0.2 : 0.2 + 0.8 * (1 - life / 0.8);
       put(3, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, prog, z.delay[i]! > 0 ? 0.5 : 1.0, [0.35, 0.8, 1.0]);
     }
+    const bl = w.blasts;
+    for (let i = 0; i < bl.n; i++) put(5, bl.x[i]!, bl.z[i]!, bl.r[i]! * 1.08, 0, 0, 1 - bl.time[i]! / BLAST_WARNING, 1.0, [1.0, 0.25, 0.15]);
     const rest = w.rest;
     if (rest.active) {
       const fade = Math.min(1, rest.life / 2);

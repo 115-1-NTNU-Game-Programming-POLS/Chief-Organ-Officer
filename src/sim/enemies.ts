@@ -50,7 +50,7 @@ function recycleFarthest(w: World, x: number, z: number): void {
   const e = w.enemies, p = w.player;
   let best = -1, bestD = 14 * 14;
   for (let i = 0; i < e.n; i++) {
-    if (!e.alive[i]) continue;
+    if (!e.alive[i] || e.type[i] === EnemyType.Boss) continue;
     const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z, d = dx * dx + dz * dz;
     if (d > bestD) { bestD = d; best = i; }
   }
@@ -110,7 +110,7 @@ export function moveEnemies(w: World, dt: number): void {
     const def = ENEMY_DEFS[e.type[i]!]!;
     let dx = p.x - e.x[i]!, dz = p.z - e.z[i]!;
     const d2 = dx * dx + dz * dz;
-    if (d2 > despawn2) {
+    if (d2 > despawn2 && e.type[i] !== EnemyType.Boss) {
       const [x, z] = ringPoint(w, w.rng.next() * Math.PI * 2);
       e.x[i] = e.px[i] = clampWorld(x);
       e.z[i] = e.pz[i] = clampWorld(z);

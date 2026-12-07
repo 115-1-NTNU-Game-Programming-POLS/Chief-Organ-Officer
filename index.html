@@ -18,6 +18,10 @@
       <div class="pips" id="debtPips"></div>
       <div class="note" id="backlash"></div>
     </div>
+    <div id="boss" hidden>
+      <div class="name"><span id="bossName"></span><em id="bossPhase"></em></div>
+      <div class="bar"><i id="bossFill"></i></div>
+    </div>
     <div id="restHint" hidden><i id="restArrow">➤</i><span id="restText"></span></div>
     <div id="status"></div>
     <div id="clock"><span class="cap">撐過時間</span><b id="time">00:00</b><em id="overtime" hidden>硬撐中</em></div>
@@ -62,6 +66,7 @@
       <dl>
         <div><dt>擊退</dt><dd id="oKills">0</dd></div>
         <div><dt>職等</dt><dd id="oLevel">1</dd></div>
+        <div><dt>擊退 Boss</dt><dd id="oBoss">0</dd></div>
         <div><dt>最佳紀錄</dt><dd id="oBest">00:00</dd></div>
       </dl>
       <p id="oWeapons" class="weaponsLine"></p>

@@ -5,10 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { findViolations } from '../tools/check-boundaries.ts';
 import { runBot } from '../tools/sim/bot.ts';
 import {
-  BACKLASH_EVERY, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
+  BACKLASH_EVERY, BLAST_WARNING, BOSS_EVERY, BOSS_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
 } from '../src/sim/config.ts';
 import { damageEnemy } from '../src/sim/combat.ts';
 import { backlashSize } from '../src/sim/debt.ts';
+import { bossHpFactor } from '../src/sim/boss.ts';
 import { cytokine, DECISION_DEF, DECISIONS, EnemyType, MARK_WEAPONS, type DecisionId } from '../src/sim/data.ts';
 import { spawnEnemy, updateSpawner } from '../src/sim/enemies.ts';
 import { addXp, applyCard, drawCards, drawDecisions, updateAdaptation, xpNeeded } from '../src/sim/progression.ts';
@@ -443,5 +444,79 @@ describe('long runs with decisions', () => {
     const b = runBot(21, 400);
     expect(a).toEqual(b);
     expect(a.maxEnemies).toBeLessThanOrEqual(MAX_ENEMIES);
+  });
+});
+
+describe('boss', () => {
+  const bossIndex = (w: ReturnType<typeof running>) => {
+    for (let i = 0; i < w.enemies.n; i++) if (w.enemies.alive[i] && w.enemies.type[i] === EnemyType.Boss) return i;
+    return -1;
+  };
+  const skipTo = (w: ReturnType<typeof running>, seconds: number) => { w.tick = Math.round(seconds * 60); w.time = seconds; };
+
+  it('arrives once at the milestone and stays however far away the player runs', () => {
+    const w = running(12);
+    skipTo(w, BOSS_FIRST_AT - 0.5);
+    for (let k = 0; k < 90; k++) { w.player.invuln = 1; stepWorld(w, idle); }
+    expect(w.boss.active).toBe(true);
+    const i = bossIndex(w);
+    expect(i).toBeGreaterThanOrEqual(0);
+    w.enemies.x[i] = 55; w.enemies.z[i] = 0;
+    w.player.x = -55;
+    for (let k = 0; k < 120; k++) { w.player.invuln = 1; stepWorld(w, idle); }
+    expect(bossIndex(w)).toBeGreaterThanOrEqual(0);
+    expect(w.enemies.x[bossIndex(w)]!).toBeGreaterThan(40);
+    let bosses = 0;
+    for (let j = 0; j < w.enemies.n; j++) if (w.enemies.alive[j] && w.enemies.type[j] === EnemyType.Boss) bosses++;
+    expect(bosses).toBe(1);
+  });
+
+  it('moves through three phases as it loses hit points, calling in help from the second', () => {
+    const w = running(12);
+    skipTo(w, BOSS_FIRST_AT - 0.1);
+    for (let k = 0; k < 30; k++) { w.player.invuln = 1; stepWorld(w, idle); }
+    const i = bossIndex(w);
+    w.enemies.hp[i] = w.boss.maxHp * 0.5;
+    w.boss.summonClock = 0.01;
+    const before = w.enemies.n;
+    for (let k = 0; k < 10; k++) { w.player.invuln = 1; stepWorld(w, idle); }
+    expect(w.boss.phase).toBe(1);
+    let viruses = 0;
+    for (let k = 0; k < w.enemies.n; k++) if (w.enemies.type[k] === EnemyType.Virus) viruses++;
+    expect(viruses).toBeGreaterThan(0);
+    w.enemies.hp[bossIndex(w)] = w.boss.maxHp * 0.2;
+    for (let k = 0; k < 5; k++) { w.player.invuln = 1; stepWorld(w, idle); }
+    expect(w.boss.phase).toBe(2);
+    expect(before).toBeGreaterThan(0);
+  });
+
+  it('only hurts the player inside a warning circle when it goes off', () => {
+    const w = running(12);
+    w.blasts.n = 2;
+    w.blasts.x[0] = 0; w.blasts.z[0] = 0; w.blasts.r[0] = 3; w.blasts.time[0] = BLAST_WARNING; w.blasts.dmg[0] = 20;
+    w.blasts.x[1] = 20; w.blasts.z[1] = 0; w.blasts.r[1] = 3; w.blasts.time[1] = BLAST_WARNING; w.blasts.dmg[1] = 20;
+    const hp = w.player.hp;
+    for (let k = 0; k < (BLAST_WARNING - 0.2) * 60; k++) stepWorld(w, idle);
+    expect(w.player.hp).toBe(hp);
+    for (let k = 0; k < 30; k++) { stepWorld(w, idle); w.enemies.n = 0; }
+    expect(w.blasts.n).toBe(0);
+    expect(hp - w.player.hp).toBe(20);
+  });
+
+  it('is replaced by a tougher one five minutes later, after healing the player when it falls', () => {
+    const w = running(12);
+    skipTo(w, BOSS_FIRST_AT - 0.1);
+    for (let k = 0; k < 30; k++) { w.player.invuln = 1; stepWorld(w, idle); }
+    const firstHp = w.boss.maxHp;
+    w.player.hp = 10;
+    damageEnemy(w, bossIndex(w), 1e9, {});
+    stepWorld(w, idle);
+    expect(w.boss.active).toBe(false);
+    expect(w.boss.defeated).toBe(1);
+    expect(w.player.hp).toBeGreaterThan(10);
+    skipTo(w, BOSS_FIRST_AT + BOSS_EVERY - 0.2);
+    for (let k = 0; k < 60; k++) { w.player.invuln = 1; stepWorld(w, idle); }
+    expect(w.boss.active).toBe(true);
+    expect(w.boss.maxHp).toBeGreaterThan(firstHp * (bossHpFactor(1) / bossHpFactor(0)));
   });
 });

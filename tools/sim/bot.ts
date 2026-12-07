@@ -52,6 +52,7 @@ export interface RunResult {
   /** Hit points lost to enemies and side effects; only meaningful with `heal`. */
   damageTaken: number;
   debt: number;
+  bosses: number;
 }
 
 export interface BotOptions {
@@ -101,5 +102,6 @@ export function runBot(seed: number, maxSeconds: number, pick?: (w: World, rng: 
     died: w.status === 'dead',
     damageTaken: Math.round(damageTaken),
     debt: w.debt,
+    bosses: w.boss.defeated,
   };
 }

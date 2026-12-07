@@ -1,5 +1,5 @@
 import {
-  BACKLASH_EVERY, DT, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_REFORMS, MAX_ZONES, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
+  BACKLASH_EVERY, BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_REFORMS, MAX_ZONES, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
   REST_FIRST_AT,
 } from './config.ts';
 import { PERK_IDS, WEAPON_IDS, type Card, type PerkId, type Stats, type WeaponId } from './data.ts';
@@ -19,6 +19,9 @@ export type SimEvent =
   | { t: 'kill'; x: number; z: number; type: number }
   | { t: 'pickup'; x: number; z: number }
   | { t: 'hurt'; x: number; z: number }
+  | { t: 'boss'; variant: number }
+  | { t: 'bossDown'; x: number; z: number }
+  | { t: 'blast'; x: number; z: number; radius: number }
   | { t: 'pulse'; x: number; z: number; radius: number; tone: 0 | 1 }
   | { t: 'backlash'; n: number }
   | { t: 'levelup' }
@@ -93,6 +96,31 @@ export interface Reforms {
   type: Uint8Array;
 }
 
+/** Warning circles that explode when their timer runs out. */
+export interface Blasts {
+  n: number;
+  x: Float32Array;
+  z: Float32Array;
+  r: Float32Array;
+  time: Float32Array;
+  dmg: Float32Array;
+}
+
+export interface BossState {
+  active: boolean;
+  uid: number;
+  /** How many bosses have appeared so far; the next one is stronger. */
+  variant: number;
+  defeated: number;
+  maxHp: number;
+  hp: number;
+  /** 0 carpet cleaning, 1 virus bodyguards, 2 resistant army. */
+  phase: number;
+  blastClock: number;
+  summonClock: number;
+  nextAt: number;
+}
+
 export interface WeaponState {
   id: WeaponId;
   level: number;
@@ -145,6 +173,8 @@ export interface World {
   projectiles: Projectiles;
   zones: Zones;
   reforms: Reforms;
+  blasts: Blasts;
+  boss: BossState;
   grid: Grid;
   weapons: WeaponState[];
   perkLevels: Record<PerkId, number>;
@@ -217,6 +247,8 @@ export function createWorld(seed: number): World {
     },
     zones: { n: 0, x: new Float32Array(z), z: new Float32Array(z), r: new Float32Array(z), life: new Float32Array(z), delay: new Float32Array(z), tick: new Float32Array(z) },
     reforms: { n: 0, time: new Float32Array(r), x: new Float32Array(r), z: new Float32Array(r), type: new Uint8Array(r) },
+    blasts: { n: 0, x: new Float32Array(MAX_BLASTS), z: new Float32Array(MAX_BLASTS), r: new Float32Array(MAX_BLASTS), time: new Float32Array(MAX_BLASTS), dmg: new Float32Array(MAX_BLASTS) },
+    boss: { active: false, uid: 0, variant: 0, defeated: 0, maxHp: 1, hp: 1, phase: 0, blastClock: 0, summonClock: 0, nextAt: BOSS_FIRST_AT },
     grid: createGrid(MAX_ENEMIES),
     weapons: [],
     perkLevels,

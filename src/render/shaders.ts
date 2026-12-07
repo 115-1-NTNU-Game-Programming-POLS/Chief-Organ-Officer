@@ -67,10 +67,18 @@ export function createEnemyMaterial(): THREE.ShaderMaterial {
           d = length(p) - (0.34 + 0.2 * spikes);
           armored = 1.0 - smoothstep(0.0, 0.5, mark);
           col = mix(vec3(1.0, 0.18, 0.2), vec3(0.55, 0.62, 0.7), armored);
-        } else {                      // collector: gold pentagon with ring
+        } else if (vType < 4.5) {     // collector: gold pentagon with ring
           col = vec3(1.0, 0.8, 0.25);
           p = rot(-t * 0.35) * p;
           d = min(sdNgon(p, 0.5, 6.0), abs(length(p) - 0.78) - 0.025);
+        } else {                      // boss: a hexagonal seal with an orbiting ring and a counter-rotating triangle
+          col = vec3(1.0, 0.5, 0.15);
+          vec2 q = rot(t * 0.25) * p;
+          float hex = abs(sdNgon(q, 0.62, 6.0)) - 0.035;
+          float ring = abs(length(p) - 0.86) - 0.02;
+          float tri = sdNgon(rot(-t * 0.6) * p, 0.34, 3.0);
+          d = min(min(hex, ring), tri);
+          col = mix(col, vec3(1.0, 0.82, 0.4), smoothstep(0.0, -0.3, tri));
         }
         float edge = smoothstep(0.07, 0.0, abs(d));
         float fill = smoothstep(0.02, -0.4, d);
@@ -204,6 +212,12 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           vec2 f = fract(pc) - 0.5 - (hash22(id) - 0.5) * 0.5;
           float dots = smoothstep(0.26, 0.06, length(f)) * step(0.4, hash21(id));
           v = (dots * 1.0 + 0.06) * inside * (1.0 - r * 0.55) * (1.0 - prog) * step(r, 1.0);
+        } else if (kind > 4.5) {                // boss blast: a hazard circle that fills up until it goes off
+          float ringB = smoothstep(0.07, 0.0, abs(r - 0.97));
+          float fillB = smoothstep(prog, prog - 0.08, r);
+          float edgeB = smoothstep(0.06, 0.0, abs(r - prog)) * 0.9;
+          float hatch = step(0.5, fract((vLocal.x + vLocal.y) * 5.0 - uTime * 0.7));
+          v = (ringB * (0.7 + 0.3 * sin(uTime * 18.0)) + fillB * (0.18 + 0.16 * hatch) + edgeB) * step(r, 1.0);
         } else if (kind > 3.5) {                // rest point: a steady ring, orbiting beads and a fill that follows the standing progress
           float fillAng = prog * 6.2831853;
           float a01 = mod(ang + PI * 0.5, 2.0 * PI);

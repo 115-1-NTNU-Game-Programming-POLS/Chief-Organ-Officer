@@ -51,7 +51,13 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #debt .note { margin-top: 4px; font-size: 12px; color: var(--dim); min-height: 16px; }
 #debt .note.warn { color: var(--pink); font-weight: 600; animation: pulse 0.8s infinite; }
 
-#restHint { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 4px 12px; font-size: 13px; color: var(--teal); background: var(--panel); border: 1px solid var(--edge); border-radius: 999px; }
+#boss { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); width: min(420px, 60vw); }
+#boss .name { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; letter-spacing: 0.12em; color: var(--ink); }
+#boss .name em { font-style: normal; font-size: 12px; color: #ff9a4d; }
+#boss .bar { height: 9px; margin-top: 4px; border: 1px solid rgba(255, 150, 70, 0.55); background: rgba(0, 0, 0, 0.5); border-radius: 6px; overflow: hidden; }
+#boss .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff6a1f, #ffc466); box-shadow: 0 0 12px #ff8a3a; transition: width 0.12s; }
+
+#restHint { position: absolute; top: 108px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 4px 12px; font-size: 13px; color: var(--teal); background: var(--panel); border: 1px solid var(--edge); border-radius: 999px; }
 #restHint i { display: inline-block; font-style: normal; font-size: 16px; }
 
 #status { position: absolute; top: 112px; left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; pointer-events: none; }

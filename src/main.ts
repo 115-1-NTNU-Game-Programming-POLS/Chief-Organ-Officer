@@ -87,6 +87,7 @@ function finish(): void {
   $('oTime').textContent = formatTime(world.time);
   $('oKills').textContent = String(world.kills);
   $('oLevel').textContent = String(world.level);
+  $('oBoss').textContent = String(world.boss.defeated);
   $('oBest').textContent = formatTime(best);
   $('oWeapons').textContent = world.weapons.map((x) => `${WEAPON_NAMES[x.id]} Lv${x.level}`).join('　');
   $('oNew').hidden = !isNew;

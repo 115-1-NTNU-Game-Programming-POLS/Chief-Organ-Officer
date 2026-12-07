@@ -37,3 +37,8 @@ export const REST_EVERY = 180;
 export const REST_LIFE = 30;
 export const REST_RADIUS = 2.4;
 export const REST_STAND = 4;
+
+export const MAX_BLASTS = 24;
+export const BOSS_FIRST_AT = 600;
+export const BOSS_EVERY = 300;
+export const BLAST_WARNING = 1.4;

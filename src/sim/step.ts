@@ -1,4 +1,5 @@
 import { DT, WORLD_HALF } from './config.ts';
+import { updateBlasts, updateBoss } from './boss.ts';
 import { updateBacklash, updateRest, updateTimers } from './debt.ts';
 import { compactEnemies, moveEnemies, updateReforms, updateSpawner } from './enemies.ts';
 import { updateAdaptation, updateGems } from './progression.ts';
@@ -33,6 +34,8 @@ export function stepWorld(w: World, input: Input): void {
   updateTimers(w, DT);
   updateBacklash(w);
   updateRest(w, DT);
+  updateBoss(w, DT);
+  updateBlasts(w, DT);
   updateSpawner(w, DT);
   updateReforms(w, DT);
   rebuildGrid(w.grid, w.enemies.x, w.enemies.z, w.enemies.n);
