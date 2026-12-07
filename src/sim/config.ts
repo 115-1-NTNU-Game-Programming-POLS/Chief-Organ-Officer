@@ -81,7 +81,9 @@ export const LANDMARK_NUCLEUS_CLEAR = 14;
 export const LANDMARK_HEAL = 0.3;
 export const LANDMARK_FALLBACK_HEAL = 0.15;
 export const LANDMARK_RING = 12;
+/** Each crystal is worth at least this much, or its share of the experience the next level needs if that is more. */
 export const LANDMARK_RING_VALUE = 3;
+export const LANDMARK_RING_SHARE = 0.5;
 
 /** Regions by distance from the centre: the perinuclear zone gives more experience, the cortex band takes less damage. */
 export const REGION_ER_RADIUS = 45;

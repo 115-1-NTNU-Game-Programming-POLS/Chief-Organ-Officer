@@ -116,7 +116,7 @@ export const BOSS_LINES = {
 
 /** Landmark kinds in the order of `LANDMARK_KINDS`: name, what it gives, and the line shown when the walker takes it. */
 export const LANDMARKS = [
-  { name: '高爾基體包裝站', gain: '一圈經驗結晶', line: '高爾基體包裝站：高爾基體接收內質網送來的蛋白質，修飾與分類後再以囊泡送往目的地。你得到一圈經驗結晶。' },
+  { name: '高爾基體包裝站', gain: '一圈經驗結晶（至少半級）', line: '高爾基體包裝站：高爾基體接收內質網送來的蛋白質，修飾與分類後再以囊泡送往目的地。你得到一圈經驗結晶。' },
   { name: '溶酶體回收站', gain: `回復 ${Math.round(LANDMARK_HEAL * 100)}% ATP`, line: `溶酶體回收站：溶酶體含有水解酶，把大分子分解成可以再利用的小分子。你回復了 ${Math.round(LANDMARK_HEAL * 100)}% ATP。` },
   { name: '內質網伴護站', gain: '透支 -1', line: '內質網伴護站：內質網腔內的伴護蛋白（例如 BiP）協助新合成的蛋白質摺疊。你的透支減少 1（沒有透支時改為回復 15% ATP）。' },
 ] as const;

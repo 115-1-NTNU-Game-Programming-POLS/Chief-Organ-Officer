@@ -1,9 +1,10 @@
 import {
   CELL_RADIUS, DT, LANDMARK_EVERY, LANDMARK_FALLBACK_HEAL, LANDMARK_FAR, LANDMARK_HEAL, LANDMARK_LIFE, LANDMARK_MAX, LANDMARK_NEAR, LANDMARK_NUCLEUS_CLEAR,
-  LANDMARK_RADIUS, LANDMARK_RING, LANDMARK_RING_VALUE, MAX_GEMS,
+  LANDMARK_RADIUS, LANDMARK_RING, LANDMARK_RING_SHARE, LANDMARK_RING_VALUE, MAX_GEMS,
 } from './config.ts';
 import { pushEvent } from './combat.ts';
 import { discScale } from './geometry.ts';
+import { xpNeeded } from './progression.ts';
 import type { World } from './world.ts';
 
 const EDGE_MARGIN = 6;
@@ -38,11 +39,12 @@ function collect(w: World, kind: number): void {
   switch (kind) {
     case 0: {
       const g = w.gems;
+      const value = Math.max(LANDMARK_RING_VALUE, (LANDMARK_RING_SHARE * xpNeeded(w.level)) / LANDMARK_RING);
       for (let k = 0; k < LANDMARK_RING && g.n < MAX_GEMS; k++) {
         const a = (k / LANDMARK_RING) * Math.PI * 2;
         const s = discScale(p.x + Math.cos(a) * 4, p.z + Math.sin(a) * 4, CELL_RADIUS - 1);
         g.x[g.n] = (p.x + Math.cos(a) * 4) * s; g.z[g.n] = (p.z + Math.sin(a) * 4) * s;
-        g.value[g.n] = LANDMARK_RING_VALUE; g.pull[g.n] = 0;
+        g.value[g.n] = value; g.pull[g.n] = 0;
         g.n++;
       }
       break;

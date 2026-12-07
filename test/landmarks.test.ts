@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   CELL_RADIUS, CORTEX_GUARD, DT, ER_XP_BONUS, LANDMARK_EVERY, LANDMARK_FALLBACK_HEAL, LANDMARK_FAR, LANDMARK_FIRST_AT, LANDMARK_HEAL, LANDMARK_LIFE,
-  LANDMARK_MAX, LANDMARK_NEAR, LANDMARK_NUCLEUS_CLEAR, LANDMARK_RING, LANDMARK_RING_VALUE, REGION_CORTEX_WIDTH, REGION_ER_RADIUS,
+  LANDMARK_MAX, LANDMARK_NEAR, LANDMARK_NUCLEUS_CLEAR, LANDMARK_RING, LANDMARK_RING_SHARE, LANDMARK_RING_VALUE, REGION_CORTEX_WIDTH, REGION_ER_RADIUS,
 } from '../src/sim/config.ts';
 import { CAUSE } from '../src/sim/data.ts';
 import { hurtPlayer } from '../src/sim/combat.ts';
-import { REGION, chooseCard, createGame, regionAt, stepWorld } from '../src/sim/index.ts';
+import { REGION, chooseCard, createGame, regionAt, stepWorld, xpNeeded } from '../src/sim/index.ts';
 import { placeLandmark } from '../src/sim/landmarks.ts';
 import type { World } from '../src/sim/world.ts';
 
@@ -158,6 +158,18 @@ describe('landmarks', () => {
     expect(w.gems.n).toBe(LANDMARK_RING);
     for (let i = 0; i < w.gems.n; i++) expect(w.gems.value[i]).toBe(LANDMARK_RING_VALUE);
     expect(w.events.filter((e) => e.t === 'landmark')).toHaveLength(1);
+  });
+
+  it('a Golgi station keeps its worth late in the run: the ring is a share of the next level once that is more than the floor', () => {
+    const w = calm();
+    w.nextLandmarkAt = 1e9;
+    w.level = 30;
+    dropLandmark(w, 0);
+    tick(w);
+    const expected = (LANDMARK_RING_SHARE * xpNeeded(30)) / LANDMARK_RING;
+    expect(expected).toBeGreaterThan(LANDMARK_RING_VALUE);
+    expect(w.gems.n).toBe(LANDMARK_RING);
+    for (let i = 0; i < w.gems.n; i++) expect(w.gems.value[i]).toBeCloseTo(expected, 4);
   });
 
   it('a lysosome station heals a share of the maximum ATP, never past it', () => {
