@@ -13,7 +13,8 @@
     "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
     "test": "vitest run",
     "check": "node tools/check-boundaries.ts",
-    "verify": "npm run typecheck && npm run test && npm run check && npm run build"
+    "budget": "node tools/check-budget.ts",
+    "verify": "npm run typecheck && npm run test && npm run check && npm run build && npm run budget"
   },
   "dependencies": {
     "three": "0.187.0"

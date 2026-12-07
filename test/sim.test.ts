@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findViolations } from '../tools/check-boundaries.ts';
+import { BUDGET, overBudget } from '../tools/check-budget.ts';
 import { runBot } from '../tools/sim/bot.ts';
 import {
   BACKLASH_EVERY, BLAST_WARNING, BOSS_EVERY, BOSS_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
@@ -805,5 +806,14 @@ describe('droplet spitters', () => {
     }
     for (let k = 0; k < 60 * 3; k++) { w.timers.cloak = 30; w.player.invuln = 1; stepWorld(w, idle); }
     expect(w.shots.n).toBe(0);
+  });
+});
+
+describe('build budget', () => {
+  it('flags a kind over its limit, an unbudgeted kind, and stays quiet within budget', () => {
+    const ok = [{ file: 'a.js', kind: '.js', gzip: BUDGET['.js']! - 1 }, { file: 'b.css', kind: '.css', gzip: 1000 }];
+    expect(overBudget(ok)).toEqual([]);
+    expect(overBudget([...ok, { file: 'c.js', kind: '.js', gzip: 2 }])).toHaveLength(1);
+    expect(overBudget([...ok, { file: 'logo.png', kind: '.png', gzip: 10 }])).toHaveLength(1);
   });
 });
