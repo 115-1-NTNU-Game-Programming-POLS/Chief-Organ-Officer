@@ -1,9 +1,10 @@
 import { MAX_DEBT, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, UPGRADES_PER_DECISION } from './config.ts';
 import {
-  ADAPT, BASE_WEAPON_IDS, cortisol, DECISION_DEF, DECISION_TIER_WEIGHT, DECISIONS, EnemyType, isStrong, MARK_WEAPONS, PERK_IDS,
-  WEAPON_IDS, type Card, type DecisionId, type PerkId, type Stats, type WeaponId,
+  ADAPT, BASE_WEAPON_IDS, cortisol, DECISION_DEF, DECISION_TIER_WEIGHT, DECISIONS, DUTY_IDS, EnemyType, isStrong, MARK_WEAPONS,
+  MAX_DUTIES, MAX_DUTY_LEVEL, PERK_IDS, WEAPON_IDS, type Card, type DecisionId, type PerkId, type Stats, type WeaponId,
 } from './data.ts';
 import { damageEnemy, pushEvent, xpMul } from './combat.ts';
+import type { MetaLevels } from './meta.ts';
 import { baseStats, createWorld, type World } from './world.ts';
 
 export function xpNeeded(level: number): number {
@@ -24,6 +25,13 @@ export function deriveStats(w: World): Stats {
   s.regen += 0.35 * l.regen;
   s.markDuration *= (1 + 0.3 * l.mark) * (w.mods.precise > 0 ? 1.5 : 1);
   s.markDamage += 0.05 * l.mark;
+  const m = w.meta;
+  s.damage *= 1 + 0.03 * m.damage;
+  s.area *= 1 + 0.03 * m.area;
+  s.xpGain *= 1 + 0.04 * m.xp;
+  s.cooldown *= Math.pow(0.98, m.cooldown);
+  s.maxHp += 8 * m.maxhp;
+  s.speed *= 1 + 0.02 * m.speed;
   return s;
 }
 
@@ -49,6 +57,11 @@ export function drawCards(w: World): Card[] {
     if (owned && owned.level < MAX_WEAPON_LEVEL) pool.push({ card: { kind: 'weapon', id, isNew: false }, weight: 3 });
     if (!owned && !isStrong(id) && w.weapons.length < MAX_WEAPONS) pool.push({ card: { kind: 'weapon', id, isNew: true }, weight: 2.5 });
   }
+  for (const id of DUTY_IDS) {
+    const owned = w.duties.find((x) => x.id === id);
+    if (owned && owned.level < MAX_DUTY_LEVEL) pool.push({ card: { kind: 'duty', id, isNew: false }, weight: 2 });
+    if (!owned && w.duties.length < MAX_DUTIES) pool.push({ card: { kind: 'duty', id, isNew: true }, weight: 1.6 });
+  }
   for (const id of PERK_IDS) if (w.perkLevels[id] < MAX_PERK_LEVEL) pool.push({ card: { kind: 'perk', id }, weight: 1.5 });
   if (pool.length < 3) {
     pool.push({ card: { kind: 'heal' }, weight: 1 });
@@ -73,8 +86,14 @@ export function drawOpening(w: World): Card[] {
   return picks.map((id) => ({ kind: 'weapon', id, isNew: true }));
 }
 
-export function createGame(seed: number): World {
+export function createGame(seed: number, meta?: MetaLevels): World {
   const w = createWorld(seed);
+  if (meta) {
+    w.meta = { ...meta };
+    w.stats = deriveStats(w);
+    w.player.hp = w.stats.maxHp;
+    w.rerolls = meta.reroll;
+  }
   w.choices = drawOpening(w);
   w.choiceKind = 'opening';
   return w;
@@ -204,6 +223,14 @@ export function applyCard(w: World, card: Card): void {
       break;
     case 'decline':
       break;
+    case 'duty': {
+      if (card.isNew) w.duties.push({ id: card.id, level: 1, cd: 3 });
+      else {
+        const d = w.duties.find((x) => x.id === card.id);
+        if (d) d.level = Math.min(MAX_DUTY_LEVEL, d.level + 1);
+      }
+      break;
+    }
     case 'weapon': {
       if (card.isNew) addWeapon(w, card.id);
       else {
@@ -248,6 +275,19 @@ export function addXp(w: World, amount: number, raw = false): void {
     w.pendingLevels--;
     beginChoice(w);
   }
+}
+
+/** Redraws the current upgrade or decision cards, once per reroll earned in the meta upgrades. */
+export function rerollChoices(w: World): boolean {
+  if (w.status !== 'choosing' || w.choiceKind === 'opening' || w.rerolls <= 0) return false;
+  w.rerolls--;
+  if (w.choiceKind === 'decision') {
+    w.lifeChoices--;
+    w.choices = drawDecisions(w);
+  } else {
+    w.choices = drawCards(w);
+  }
+  return true;
 }
 
 export function chooseCard(w: World, index: number): boolean {

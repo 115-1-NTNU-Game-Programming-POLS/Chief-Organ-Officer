@@ -1,5 +1,5 @@
 import { BACKLASH_WARNING, backlashSize, MAX_DEBT, OVERTIME_AT, REST_RADIUS, REST_STAND, xpNeeded, type World } from '../sim/index.ts';
-import { describeCard, formatTime, ICONS, WEAPON_NAMES } from './text.ts';
+import { describeCard, DUTY_NAMES, formatTime, ICONS, WEAPON_NAMES } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
 const BOSS_PHASES = ['地毯式清潔', '病毒保鑣', '抗藥大軍'];
@@ -27,6 +27,7 @@ export class Hud {
   private readonly adapt = el('adapt');
   private readonly cardsTitle = el('cardsTitle');
   private readonly cardsHint = el('cardsHint');
+  private readonly rerollBtn = el<HTMLButtonElement>('reroll');
   private readonly debtBox = el('debt');
   private readonly debtN = el('debtN');
   private readonly debtPips = el('debtPips');
@@ -78,11 +79,12 @@ export class Hud {
     if (!this.adapt.hidden) this.adapt.textContent = `病原體正在適應「${WEAPON_NAMES[worstId]}」，傷害 -${Math.round(worst * 100)}%。換用或加入其他武器。`;
     this.updateDebt(w);
     this.updateBoss(w);
-    const key = w.weapons.map((x) => `${x.id}${x.level}`).join() + '|' + Object.entries(w.perkLevels).map(([k, v]) => `${k}${v}`).join();
+    const key = w.weapons.map((x) => `${x.id}${x.level}`).join() + '|' + w.duties.map((x) => `${x.id}${x.level}`).join() + '|' + Object.entries(w.perkLevels).map(([k, v]) => `${k}${v}`).join();
     if (key !== this.chipKey) {
       this.chipKey = key;
       const parts: string[] = [];
       for (const x of w.weapons) parts.push(`<div class="chip" title="${WEAPON_NAMES[x.id]}">${ICONS[x.id]}<small>${x.level}</small></div>`);
+      for (const x of w.duties) parts.push(`<div class="chip duty" title="${DUTY_NAMES[x.id]}">${ICONS[x.id]}<small>${x.level}</small></div>`);
       for (const [id, lv] of Object.entries(w.perkLevels)) if (lv > 0) parts.push(`<div class="chip perk">${ICONS[id]}<small>${lv}</small></div>`);
       this.chips.innerHTML = parts.join('');
     }
@@ -105,7 +107,7 @@ export class Hud {
       this.debtPips.querySelectorAll('i').forEach((pip, i) => pip.classList.toggle('on', i < w.debt));
     }
     const left = w.backlashAt - w.time;
-    const warn = w.debt > 0 && left <= BACKLASH_WARNING && w.mods.skipBacklash === 0;
+    const warn = w.debt > 0 && left <= BACKLASH_WARNING + 3 * w.meta.warning && w.mods.skipBacklash === 0;
     this.backlash.classList.toggle('warn', warn);
     if (w.debt <= 0) this.backlash.textContent = '';
     else if (w.mods.skipBacklash > 0) this.backlash.textContent = '下一次反撲已取消';
@@ -143,7 +145,11 @@ export class Hud {
     this.tint.className = t.sick > 0 ? 'sick' : t.suppress > 0 ? 'suppress' : '';
   }
 
-  showCards(w: World, pick: (index: number) => void): void {
+  showCards(w: World, pick: (index: number) => void, reroll?: () => void): void {
+    const canReroll = w.rerolls > 0 && w.choiceKind !== 'opening';
+    this.rerollBtn.hidden = !canReroll;
+    this.rerollBtn.textContent = `重抽（剩 ${w.rerolls} 次，按 R）`;
+    this.rerollBtn.onclick = canReroll && reroll ? reroll : null;
     if (w.choiceKind === 'opening') {
       this.cardsTitle.textContent = '選擇起始武器';
       this.cardsHint.textContent = '這是隊長的第一件武器，之後還會遇到更多。按 1、2、3 也可以。';

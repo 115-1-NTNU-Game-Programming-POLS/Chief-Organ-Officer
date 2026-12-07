@@ -136,12 +136,16 @@ export class Fx {
           this.shake = Math.max(this.shake, 0.12 * rf);
           break;
         case 'pulse': {
-          const c: Rgb = e.tone === 0 ? [1.0, 0.2, 0.65] : [0.75, 0.85, 1.0];
+          const c: Rgb = e.tone === 0 ? [1.0, 0.2, 0.65] : e.tone === 1 ? [0.75, 0.85, 1.0] : [1.0, 0.9, 0.45];
           this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: e.tone === 0 ? 0.6 : 0.9, follow: true, color: c });
           this.flashLight(e.x, e.z, c, 14, 0.35);
-          this.shake = Math.max(this.shake, (e.tone === 0 ? 0.1 : 0.4) * rf);
+          this.shake = Math.max(this.shake, (e.tone === 0 ? 0.1 : e.tone === 1 ? 0.4 : 0) * rf);
           break;
         }
+        case 'summon':
+          this.emit(e.x, 0.7, e.z, 16, 5, 0.6, 0.25, [0.9, 0.95, 1.0], 1.2, -1);
+          this.flashLight(e.x, e.z, [0.9, 0.95, 1.0], 10, 0.3);
+          break;
         case 'boss':
           this.shake = Math.max(this.shake, 0.7 * rf);
           this.flashLight(this.playerX, this.playerZ, [1.0, 0.5, 0.15], 24, 0.8);

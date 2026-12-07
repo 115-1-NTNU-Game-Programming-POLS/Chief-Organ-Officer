@@ -300,6 +300,11 @@ export class GameRenderer {
     }
     const pr = w.projectiles;
     for (let i = 0; i < pr.n; i++) {
+      if (pr.kind[i] === 1) {
+        put(pr.x[i]!, 0.7, pr.z[i]!, 1.1, 0.95, 0.97, 1.0, 2);
+        put(pr.x[i]!, 0.7, pr.z[i]!, 0.45, 1.0, 1.0, 1.0, 0);
+        continue;
+      }
       const th = Math.atan2(-pr.vz[i]! * SIN_PITCH, pr.vx[i]!);
       const packed = 3 + (((th / (Math.PI * 2)) % 1) + 1) % 1 * 0.999;
       put(pr.x[i]!, 0.8, pr.z[i]!, 2.0, 0.55, 1.0, 0.85, packed);
@@ -334,7 +339,8 @@ export class GameRenderer {
     for (let i = 0; i < z.n; i++) {
       const life = z.life[i]!;
       const prog = life > 0.8 ? 0.2 : 0.2 + 0.8 * (1 - life / 0.8);
-      put(3, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, prog, z.delay[i]! > 0 ? 0.5 : 1.0, [0.35, 0.8, 1.0]);
+      if (z.kind[i] === 1) put(6, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, life < 0.6 ? 1 - life / 0.6 : 0, 1.0, [1.0, 0.28, 0.4]);
+      else put(3, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, prog, z.delay[i]! > 0 ? 0.5 : 1.0, [0.35, 0.8, 1.0]);
     }
     const bl = w.blasts;
     for (let i = 0; i < bl.n; i++) put(5, bl.x[i]!, bl.z[i]!, bl.r[i]! * 1.08, 0, 0, 1 - bl.time[i]! / BLAST_WARNING, 1.0, [1.0, 0.25, 0.15]);

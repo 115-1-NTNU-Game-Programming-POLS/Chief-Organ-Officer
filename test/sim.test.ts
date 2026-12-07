@@ -10,12 +10,14 @@ import {
 import { damageEnemy } from '../src/sim/combat.ts';
 import { backlashSize } from '../src/sim/debt.ts';
 import { bossHpFactor } from '../src/sim/boss.ts';
-import { cytokine, DECISION_DEF, DECISIONS, EnemyType, MARK_WEAPONS, type DecisionId } from '../src/sim/data.ts';
+import { cytokine, DECISION_DEF, DUTY_IDS, DECISIONS, EnemyType, MARK_WEAPONS, type DecisionId } from '../src/sim/data.ts';
 import { spawnEnemy, updateSpawner } from '../src/sim/enemies.ts';
 import { addXp, applyCard, drawCards, drawDecisions, updateAdaptation, xpNeeded } from '../src/sim/progression.ts';
 import { createGrid, queryGrid, rebuildGrid } from '../src/sim/spatial.ts';
 import { ADAPT } from '../src/sim/data.ts';
-import { chooseCard, createGame, createWorld, stepWorld } from '../src/sim/index.ts';
+import {
+  chooseCard, createGame, createWorld, crystalsFor, emptyMeta, META_DEFS, metaCost, rerollChoices, sanitizeMeta, stepWorld,
+} from '../src/sim/index.ts';
 
 function started(seed: number) {
   const w = createGame(seed);
@@ -518,5 +520,141 @@ describe('boss', () => {
     for (let k = 0; k < 60; k++) { w.player.invuln = 1; stepWorld(w, idle); }
     expect(w.boss.active).toBe(true);
     expect(w.boss.maxHp).toBeGreaterThan(firstHp * (bossHpFactor(1) / bossHpFactor(0)));
+  });
+});
+
+describe('duties', () => {
+  const give = (w: ReturnType<typeof running>, id: 'summon' | 'plug' | 'present', level = 1) => {
+    w.weapons.length = 0;
+    applyCard(w, { kind: 'duty', id, isNew: true });
+    w.duties[0]!.level = level;
+    w.duties[0]!.cd = 0;
+  };
+
+  it('offers each duty as a new card, then as upgrades up to the cap', () => {
+    const w = started(2);
+    const seen = new Set<string>();
+    for (let k = 0; k < 80; k++) for (const c of drawCards(w)) if (c.kind === 'duty') seen.add(c.id);
+    expect([...seen].sort()).toEqual([...DUTY_IDS].sort());
+    for (let k = 0; k < 10; k++) applyCard(w, { kind: 'duty', id: 'plug', isNew: k === 0 });
+    expect(w.duties[0]!.level).toBeLessThanOrEqual(4);
+    for (let k = 0; k < 80; k++) {
+      expect(drawCards(w).some((c) => c.kind === 'duty' && c.id === 'plug' && !c.isNew)).toBe(false);
+    }
+  });
+
+  it('antigen presentation marks every enemy near, which lets a virus take damage', () => {
+    const w = running(3);
+    give(w, 'present');
+    spawnEnemy(w, EnemyType.Virus, 6, 0);
+    spawnEnemy(w, EnemyType.Salesman, -6, 3);
+    spawnEnemy(w, EnemyType.Salesman, 40, 0);
+    w.enemies.hp[0] = w.enemies.hp[1] = w.enemies.hp[2] = 1000;
+    for (let k = 0; k < 3; k++) { w.player.invuln = 1; stepWorld(w, idle); }
+    expect(w.enemies.mark[0]!).toBeGreaterThan(0);
+    expect(w.enemies.mark[1]!).toBeGreaterThan(0);
+    expect(w.enemies.mark[2]!).toBe(0);
+    const hp = w.enemies.hp[0]!;
+    damageEnemy(w, 0, 5, {});
+    expect(w.enemies.hp[0]!).toBeLessThan(hp);
+  });
+
+  it('the platelet plug keeps enemies out of its circle', () => {
+    const w = running(3);
+    give(w, 'plug', 3);
+    w.player.dirX = 1; w.player.dirZ = 0;
+    spawnEnemy(w, EnemyType.Salesman, 9, 0);
+    w.enemies.hp[0] = 1e6;
+    w.enemies.n = 1;
+    for (let k = 0; k < 5; k++) { w.player.invuln = 1; stepWorld(w, idle); }
+    expect(w.zones.n).toBe(1);
+    const z = w.zones;
+    let inside = 0, closest = 99;
+    for (let k = 0; k < 200; k++) {
+      w.player.invuln = 1;
+      stepWorld(w, idle);
+      for (let i = 0; i < w.enemies.n; i++) {
+        if (!w.enemies.alive[i] || w.zones.n === 0) continue;
+        const d = Math.hypot(w.enemies.x[i]! - z.x[0]!, w.enemies.z[i]! - z.z[0]!);
+        closest = Math.min(closest, d);
+        if (d < z.r[0]! - 0.05) inside++;
+      }
+    }
+    expect(closest).toBeLessThan(z.r[0]! + 1);
+    expect(inside).toBe(0);
+  });
+
+  it('white-cell allies hurt enemies without feeding the adaptation counter', () => {
+    const w = running(3);
+    give(w, 'summon');
+    spawnEnemy(w, EnemyType.Salesman, 5, 0);
+    w.enemies.hp[0] = 400;
+    w.timers.disarm = 0;
+    for (let k = 0; k < 180; k++) { w.player.invuln = 1; stepWorld(w, idle); w.enemies.n = Math.min(w.enemies.n, 1); }
+    expect(w.projectiles.n).toBeGreaterThan(0);
+    expect(w.enemies.hp[0]!).toBeLessThan(400);
+    for (const id of ['macrophage', 'complement', 'inflammation', 'nets', 'antibody'] as const) expect(w.recent[id]).toBe(0);
+  });
+});
+
+describe('permanent upgrades', () => {
+  it('start a run stronger, without touching overdraft or timers', () => {
+    const base = createGame(5);
+    const meta = { ...emptyMeta(), damage: 5, maxhp: 5, speed: 5, cooldown: 5, xp: 5, area: 5 };
+    const boosted = createGame(5, meta);
+    expect(boosted.stats.damage).toBeGreaterThan(base.stats.damage);
+    expect(boosted.stats.maxHp).toBe(base.stats.maxHp + 40);
+    expect(boosted.player.hp).toBe(boosted.stats.maxHp);
+    expect(boosted.stats.speed).toBeGreaterThan(base.stats.speed);
+    expect(boosted.stats.cooldown).toBeLessThan(base.stats.cooldown);
+    expect(boosted.debt).toBe(0);
+    expect(boosted.timers).toEqual(base.timers);
+  });
+
+  it('keep their strength after a perk card recalculates the stats', () => {
+    const w = createGame(5, { ...emptyMeta(), maxhp: 5 });
+    chooseCard(w, 0);
+    applyCard(w, { kind: 'perk', id: 'damage' });
+    expect(w.stats.maxHp).toBe(140);
+  });
+
+  it('cost more at each level, pay out more for longer and braver runs, and ignore corrupt storage', () => {
+    expect(metaCost(1)).toBeGreaterThan(metaCost(0));
+    expect(crystalsFor({ time: 600, kills: 3000, boss: { defeated: 1 } })).toBeGreaterThan(crystalsFor({ time: 300, kills: 1000, boss: { defeated: 0 } }));
+    const clean = sanitizeMeta({ damage: 99, area: -3, xp: 'x', reroll: 2.7, bogus: 4 });
+    expect(clean.damage).toBe(META_DEFS.find((d) => d.id === 'damage')!.max);
+    expect(clean.area).toBe(0);
+    expect(clean.xp).toBe(0);
+    expect(clean.reroll).toBe(2);
+    expect(sanitizeMeta(null)).toEqual(emptyMeta());
+  });
+
+  it('let a player redraw the cards a limited number of times', () => {
+    const w = createGame(8, { ...emptyMeta(), reroll: 2 });
+    chooseCard(w, 0);
+    addXp(w, xpNeeded(w.level) + 1, true);
+    expect(w.status).toBe('choosing');
+    const first = JSON.stringify(w.choices);
+    expect(rerollChoices(w)).toBe(true);
+    expect(w.rerolls).toBe(1);
+    expect(w.choices).toHaveLength(3);
+    expect(rerollChoices(w)).toBe(true);
+    expect(rerollChoices(w)).toBe(false);
+    expect(w.rerolls).toBe(0);
+    expect(first).toBeTypeOf('string');
+    const opening = createGame(8, { ...emptyMeta(), reroll: 3 });
+    expect(rerollChoices(opening)).toBe(false);
+  });
+
+  it('keep life decisions on the same tier when redrawn', () => {
+    const w = createGame(8, { ...emptyMeta(), reroll: 3 });
+    chooseCard(w, 0);
+    w.upgrades = 4;
+    addXp(w, xpNeeded(w.level) + 1, true);
+    expect(w.choiceKind).toBe('decision');
+    const lifeBefore = w.lifeChoices;
+    rerollChoices(w);
+    expect(w.lifeChoices).toBe(lifeBefore);
+    expect(w.choices.at(-1)).toEqual({ kind: 'decline' });
   });
 });

@@ -1,9 +1,10 @@
 import './ui/style.css';
 import { GameRenderer } from './render/renderer.ts';
-import { chooseCard, createGame, DT, stepWorld, type World } from './sim/index.ts';
+import { chooseCard, createGame, crystalsFor, DT, rerollChoices, stepWorld, type World } from './sim/index.ts';
 import { spawnEnemy } from './sim/enemies.ts';
 import { Hud } from './ui/hud.ts';
-import { formatTime, WEAPON_NAMES } from './ui/text.ts';
+import { MetaStore } from './ui/meta.ts';
+import { DUTY_NAMES, formatTime, WEAPON_NAMES } from './ui/text.ts';
 
 type Phase = 'title' | 'playing' | 'paused' | 'over';
 
@@ -39,7 +40,8 @@ function newSeed(): number {
   return (Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0;
 }
 
-let world: World = createGame(newSeed());
+const meta = new MetaStore();
+let world: World = createGame(newSeed(), meta.levels);
 let phase: Phase = 'title';
 let deadAt = 0;
 let acc = 0;
@@ -49,11 +51,12 @@ const show = (id: string, visible: boolean): void => { $(id).hidden = !visible; 
 
 function refreshBest(): void {
   $('best').textContent = best > 0 ? `最佳紀錄：${formatTime(best)}` : '';
+  $('crystals').textContent = meta.crystals > 0 ? `經驗結晶：${meta.crystals}` : '';
 }
 refreshBest();
 
 function begin(): void {
-  world = createGame(newSeed());
+  world = createGame(newSeed(), meta.levels);
   acc = 0;
   alpha = 1;
   phase = 'playing';
@@ -89,8 +92,11 @@ function finish(): void {
   $('oLevel').textContent = String(world.level);
   $('oBoss').textContent = String(world.boss.defeated);
   $('oBest').textContent = formatTime(best);
-  $('oWeapons').textContent = world.weapons.map((x) => `${WEAPON_NAMES[x.id]} Lv${x.level}`).join('　');
+  $('oWeapons').textContent = [...world.weapons.map((x) => `${WEAPON_NAMES[x.id]} Lv${x.level}`), ...world.duties.map((x) => `${DUTY_NAMES[x.id]} Lv${x.level}`)].join('　');
   $('oNew').hidden = !isNew;
+  const earned = crystalsFor(world);
+  meta.award(earned);
+  $('oCrystals').textContent = `獲得 ${earned} 經驗結晶（累計 ${meta.crystals}）`;
   refreshBest();
   hud.show(false);
   show('over', true);
@@ -102,6 +108,29 @@ function pickCard(index: number): void {
   hud.hideCards();
 }
 
+function openMeta(): void {
+  show('title', false);
+  show('meta', true);
+  const draw = (): void => {
+    $('metaCrystals').textContent = `經驗結晶：${meta.crystals}`;
+    meta.render($('metaRows'), draw);
+  };
+  draw();
+}
+
+function closeMeta(): void {
+  show('meta', false);
+  show('title', true);
+  refreshBest();
+}
+
+function rerollCards(): void {
+  if (!rerollChoices(world)) return;
+  hud.showCards(world, pickCard, rerollCards);
+}
+
+$('metaOpen').addEventListener('click', openMeta);
+$('metaClose').addEventListener('click', closeMeta);
 $('start').addEventListener('click', begin);
 $('again').addEventListener('click', begin);
 $('resume').addEventListener('click', resume);
@@ -116,9 +145,11 @@ addEventListener('keydown', (ev) => {
   } else if (k === 'escape') {
     if (phase === 'playing') pause();
     else if (phase === 'paused') resume();
+  } else if (phase === 'playing' && hud.cardsOpen && k === 'r') {
+    rerollCards();
   } else if (phase === 'playing' && hud.cardsOpen && (k === '1' || k === '2' || k === '3' || k === '4')) {
     pickCard(Number(k) - 1);
-  } else if ((k === 'enter' || k === ' ') && phase === 'title' && document.activeElement === document.body) {
+  } else if ((k === 'enter' || k === ' ') && phase === 'title' && document.activeElement === document.body && $('meta').hidden) {
     begin();
   }
 });
@@ -175,7 +206,7 @@ function frame(now: number): void {
       if (steps === 5) acc = 0;
     }
     alpha = world.status === 'running' ? acc / DT : 1;
-    if (world.status === 'choosing' && !hud.cardsOpen) hud.showCards(world, pickCard);
+    if (world.status === 'choosing' && !hud.cardsOpen) hud.showCards(world, pickCard, rerollCards);
     if (world.status === 'dead') {
       if (deadAt === 0) deadAt = now;
       if (now - deadAt > 1400) { deadAt = 0; finish(); }

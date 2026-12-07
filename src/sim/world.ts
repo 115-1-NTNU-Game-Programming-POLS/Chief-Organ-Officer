@@ -2,7 +2,8 @@ import {
   BACKLASH_EVERY, BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_REFORMS, MAX_ZONES, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
   REST_FIRST_AT,
 } from './config.ts';
-import { PERK_IDS, WEAPON_IDS, type Card, type PerkId, type Stats, type WeaponId } from './data.ts';
+import { PERK_IDS, WEAPON_IDS, type Card, type DutyId, type PerkId, type Stats, type WeaponId } from './data.ts';
+import { emptyMeta, type MetaLevels } from './meta.ts';
 import { createRng, type Rng } from './rng.ts';
 import { createGrid, type Grid } from './spatial.ts';
 
@@ -22,7 +23,8 @@ export type SimEvent =
   | { t: 'boss'; variant: number }
   | { t: 'bossDown'; x: number; z: number }
   | { t: 'blast'; x: number; z: number; radius: number }
-  | { t: 'pulse'; x: number; z: number; radius: number; tone: 0 | 1 }
+  | { t: 'pulse'; x: number; z: number; radius: number; tone: 0 | 1 | 2 }
+  | { t: 'summon'; x: number; z: number }
   | { t: 'backlash'; n: number }
   | { t: 'levelup' }
   | { t: 'reform'; x: number; z: number };
@@ -66,6 +68,8 @@ export interface Gems {
 
 export interface Projectiles {
   n: number;
+  /** 0 antibody, 1 white-cell ally. */
+  kind: Uint8Array;
   x: Float32Array;
   z: Float32Array;
   vx: Float32Array;
@@ -80,6 +84,8 @@ export interface Projectiles {
 
 export interface Zones {
   n: number;
+  /** 0 neutrophil web, 1 platelet plug. */
+  kind: Uint8Array;
   x: Float32Array;
   z: Float32Array;
   r: Float32Array;
@@ -119,6 +125,12 @@ export interface BossState {
   blastClock: number;
   summonClock: number;
   nextAt: number;
+}
+
+export interface DutyState {
+  id: DutyId;
+  level: number;
+  cd: number;
 }
 
 export interface WeaponState {
@@ -177,6 +189,7 @@ export interface World {
   boss: BossState;
   grid: Grid;
   weapons: WeaponState[];
+  duties: DutyState[];
   perkLevels: Record<PerkId, number>;
   stats: Stats;
   xp: number;
@@ -186,6 +199,8 @@ export interface World {
   upgrades: number;
   lifeChoices: number;
   debt: number;
+  meta: MetaLevels;
+  rerolls: number;
   timers: Timers;
   mods: Mods;
   backlashAt: number;
@@ -241,16 +256,17 @@ export function createWorld(seed: number): World {
     enemies: createEnemies(),
     gems: { n: 0, x: new Float32Array(g), z: new Float32Array(g), value: new Float32Array(g), pull: new Uint8Array(g) },
     projectiles: {
-      n: 0, x: new Float32Array(p), z: new Float32Array(p), vx: new Float32Array(p), vz: new Float32Array(p),
+      n: 0, kind: new Uint8Array(p), x: new Float32Array(p), z: new Float32Array(p), vx: new Float32Array(p), vz: new Float32Array(p),
       life: new Float32Array(p), dmg: new Float32Array(p), pierce: new Uint8Array(p), mark: new Float32Array(p),
       targetUid: new Uint32Array(p), lastUid: new Uint32Array(p),
     },
-    zones: { n: 0, x: new Float32Array(z), z: new Float32Array(z), r: new Float32Array(z), life: new Float32Array(z), delay: new Float32Array(z), tick: new Float32Array(z) },
+    zones: { n: 0, kind: new Uint8Array(z), x: new Float32Array(z), z: new Float32Array(z), r: new Float32Array(z), life: new Float32Array(z), delay: new Float32Array(z), tick: new Float32Array(z) },
     reforms: { n: 0, time: new Float32Array(r), x: new Float32Array(r), z: new Float32Array(r), type: new Uint8Array(r) },
     blasts: { n: 0, x: new Float32Array(MAX_BLASTS), z: new Float32Array(MAX_BLASTS), r: new Float32Array(MAX_BLASTS), time: new Float32Array(MAX_BLASTS), dmg: new Float32Array(MAX_BLASTS) },
     boss: { active: false, uid: 0, variant: 0, defeated: 0, maxHp: 1, hp: 1, phase: 0, blastClock: 0, summonClock: 0, nextAt: BOSS_FIRST_AT },
     grid: createGrid(MAX_ENEMIES),
     weapons: [],
+    duties: [],
     perkLevels,
     stats: baseStats(),
     xp: 0,
@@ -260,6 +276,8 @@ export function createWorld(seed: number): World {
     upgrades: 0,
     lifeChoices: 0,
     debt: 0,
+    meta: emptyMeta(),
+    rerolls: 0,
     timers: {
       disarm: 0, shield: 0, cloak: 0, overdrive: 0, xpBoost: 0, triple: 0, sick: 0, sickSlow: 1, sickDrain: 0,
       stress: 0, stressMul: 1, suppress: 0, suppressCd: 1,

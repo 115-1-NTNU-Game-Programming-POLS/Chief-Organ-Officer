@@ -38,6 +38,7 @@
     <h2 id="cardsTitle">升級</h2>
     <p class="hint" id="cardsHint">選擇一項。按 1、2、3 也可以。</p>
     <div class="row"></div>
+    <div class="actions"><button id="reroll" class="ghost" hidden>重抽</button></div>
   </section>
 
   <section id="title" class="overlay">
@@ -45,10 +46,21 @@
       <p class="kicker">人體股份有限公司 外傳</p>
       <h1>Chief Organ Officer</h1>
       <p class="sub">你是免疫保全隊長。你只負責移動，所有武器都會自動出擊。<br />撐得越久越好。</p>
-      <div class="actions"><button id="start" class="primary">開始值班</button></div>
+      <div class="actions"><button id="start" class="primary">開始值班</button> <button id="metaOpen" class="ghost">體質養成</button></div>
       <p class="keys">移動：W A S D 或方向鍵　暫停：Esc　</p>
       <label class="opt"><input type="checkbox" id="reduce" /> 減少閃光與震動</label>
       <p id="best" class="best"></p>
+      <p id="crystals" class="best"></p>
+    </div>
+  </section>
+
+  <section id="meta" class="overlay" hidden>
+    <div class="titlebox metabox">
+      <h2>體質養成</h2>
+      <p class="hint">用每局得到的經驗結晶永久強化隊長。強化不會減輕透支的代價，也不會抵銷任何副作用。</p>
+      <p id="metaCrystals" class="best"></p>
+      <div id="metaRows"></div>
+      <div class="actions"><button id="metaClose" class="primary">返回</button></div>
     </div>
   </section>
 
@@ -71,6 +83,7 @@
       </dl>
       <p id="oWeapons" class="weaponsLine"></p>
       <p id="oNew" class="newbest" hidden>刷新個人最佳紀錄</p>
+      <p id="oCrystals" class="weaponsLine"></p>
       <div class="actions"><button id="again" class="primary">再值一班</button></div>
     </div>
   </section>

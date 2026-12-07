@@ -46,6 +46,23 @@ export const ADAPT = {
   maxCut: 0.45,
 } as const;
 
+/** Skills the captain casts by himself on a cooldown, drawn from the same upgrade cards as weapons. */
+export const DUTY_IDS = ['summon', 'plug', 'present'] as const;
+export type DutyId = (typeof DUTY_IDS)[number];
+export const MAX_DUTIES = 3;
+export const MAX_DUTY_LEVEL = 4;
+
+export interface SummonStats { cd: number; count: number; life: number; dmg: number; speed: number }
+export interface PlugStats { cd: number; radius: number; life: number; ahead: number }
+export interface PresentStats { cd: number; radius: number; mark: number }
+
+/** Cytokines call white cells over to help for a while. */
+export const summon = (lv: number): SummonStats => ({ cd: 22 - 2 * (lv - 1), count: 2 + lv, life: 10, dmg: 4 + 1.5 * (lv - 1), speed: 7 });
+/** Platelets clot into a plug ahead of the captain that enemies cannot walk through. */
+export const plug = (lv: number): PlugStats => ({ cd: 15 - 1.5 * (lv - 1), radius: 2.2 + 0.4 * (lv - 1), life: 3.5 + 0.7 * (lv - 1), ahead: 3.6 });
+/** A dendritic cell shows the pathogen to the others, so every enemy near is marked. */
+export const present = (lv: number): PresentStats => ({ cd: 16 - 1.5 * (lv - 1), radius: 14, mark: 3 + 0.6 * (lv - 1) });
+
 export const PERK_IDS = ['speed', 'magnet', 'damage', 'cooldown', 'area', 'maxhp', 'xp', 'regen', 'mark'] as const;
 export type PerkId = (typeof PERK_IDS)[number];
 
@@ -67,6 +84,7 @@ export type Card =
   | { kind: 'perk'; id: PerkId }
   | { kind: 'heal' }
   | { kind: 'bonus' }
+  | { kind: 'duty'; id: DutyId; isNew: boolean }
   | { kind: 'decision'; id: DecisionId }
   | { kind: 'decline' };
 

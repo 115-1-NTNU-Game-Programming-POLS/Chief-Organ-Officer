@@ -212,6 +212,14 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           vec2 f = fract(pc) - 0.5 - (hash22(id) - 0.5) * 0.5;
           float dots = smoothstep(0.26, 0.06, length(f)) * step(0.4, hash21(id));
           v = (dots * 1.0 + 0.06) * inside * (1.0 - r * 0.55) * (1.0 - prog) * step(r, 1.0);
+        } else if (kind > 5.5) {                // platelet plug: a dense clot of rounded cells with a bright rim
+          vec2 cell = vLocal * 5.0;
+          vec2 id = floor(cell);
+          vec2 f = fract(cell) - 0.5 - (hash22(id) - 0.5) * 0.45;
+          float blobs = smoothstep(0.42, 0.18, length(f));
+          float rimP = smoothstep(0.07, 0.0, abs(r - 0.94));
+          float fade = 1.0 - max(prog, 0.0);
+          v = (blobs * 0.55 + (1.0 - r) * 0.18 + rimP * 0.9) * step(r, 1.0) * fade;
         } else if (kind > 4.5) {                // boss blast: a hazard circle that fills up until it goes off
           float ringB = smoothstep(0.07, 0.0, abs(r - 0.97));
           float fillB = smoothstep(prog, prog - 0.08, r);

@@ -1,4 +1,4 @@
-import { DECISION_DEF, type Card, type DecisionId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
+import { DECISION_DEF, type Card, type DecisionId, type DutyId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -31,6 +31,9 @@ export const ICONS: Record<string, string> = {
   mark: svg('<circle cx="16" cy="16" r="10"/><circle cx="16" cy="16" r="3"/><path d="M16 3 v5 M16 24 v5 M3 16 h5 M24 16 h5"/>'),
   heal: svg('<rect x="6" y="6" width="20" height="20" rx="4"/><path d="M16 11 v10 M11 16 h10"/>'),
   bonus: svg('<circle cx="16" cy="16" r="11"/><path d="M12 12 c1 -3 7 -3 8 0 c1 3 -8 3 -8 8 c0 3 7 3 8 0"/>'),
+  summon: svg('<circle cx="16" cy="16" r="4"/><circle cx="7" cy="9" r="2.6"/><circle cx="25" cy="9" r="2.6"/><circle cx="16" cy="27" r="2.6"/><path d="M13 13 L9 10 M19 13 L23 10 M16 20 V24"/>'),
+  plug: svg('<ellipse cx="16" cy="16" rx="12" ry="9"/><ellipse cx="11" cy="14" rx="3.5" ry="2.4"/><ellipse cx="20" cy="18" rx="3.5" ry="2.4"/><ellipse cx="19" cy="12" rx="2.2" ry="1.6"/>'),
+  present: svg('<path d="M16 16 L16 4 M16 16 L26 22 M16 16 L6 22"/><circle cx="16" cy="16" r="3"/><circle cx="16" cy="4" r="2"/><circle cx="26" cy="22" r="2"/><circle cx="6" cy="22" r="2"/>'),
   cytokine: svg('<path d="M9 21 a6 6 0 0 1 1 -11 a7 7 0 0 1 13 2 a5 5 0 0 1 0 9 z"/><path d="M17 13 l-4 6 h5 l-3 6"/>'),
   cortisol: svg('<path d="M16 4 C21 11 25 15 25 20 a9 9 0 0 1 -18 0 C7 15 11 11 16 4 z"/><path d="M12 20 a4 4 0 0 0 4 4"/>'),
   decline: svg('<circle cx="16" cy="16" r="11"/><path d="M10 10 L22 22"/>'),
@@ -74,6 +77,14 @@ const DECISION_TEXT: Record<DecisionId, DecisionText> = {
 
 const TIER_NAMES = ['一般', '重大', '極端'] as const;
 
+const DUTIES: Record<DutyId, { title: string; body: string }> = {
+  summon: { title: '細胞激素召援', body: '細胞激素是免疫細胞求援的訊號。定時召來白血球協防約 10 秒，自動追擊附近的病原體。' },
+  plug: { title: '血小板栓', body: '血小板會聚集成栓塞住破口。定時在前進方向設一道短暫的屏障，敵人無法穿過。' },
+  present: { title: '抗原呈現', body: '樹突細胞把病原體的特徵展示給其他免疫細胞。定時標記附近所有敵人。' },
+};
+
+export const DUTY_NAMES: Record<DutyId, string> = { summon: DUTIES.summon.title, plug: DUTIES.plug.title, present: DUTIES.present.title };
+
 const PERKS: Record<PerkId, { title: string; body: string }> = {
   speed: { title: '疾行訓練', body: '移動速度 +8%。' },
   magnet: { title: '磁吸腰帶', body: '經驗結晶的吸附範圍 +30%。' },
@@ -108,6 +119,18 @@ export function describeCard(card: Card, w: World): CardView {
     case 'perk': {
       const t = PERKS[card.id];
       return { title: t.title, tag: '被動能力', body: t.body, level: `Lv ${w.perkLevels[card.id]} → ${w.perkLevels[card.id] + 1}`, icon: ICONS[card.id]!, tone: 'perk' };
+    }
+    case 'duty': {
+      const owned = w.duties.find((x) => x.id === card.id);
+      const t = DUTIES[card.id];
+      return {
+        title: t.title,
+        tag: card.isNew ? '新勤務' : '勤務升級',
+        body: t.body,
+        level: card.isNew ? 'Lv 1' : `Lv ${owned?.level ?? 1} → ${(owned?.level ?? 1) + 1}`,
+        icon: ICONS[card.id]!,
+        tone: 'weapon',
+      };
     }
     case 'decision': {
       const d = DECISION_DEF[card.id], t = DECISION_TEXT[card.id];

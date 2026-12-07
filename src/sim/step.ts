@@ -4,7 +4,7 @@ import { updateBacklash, updateRest, updateTimers } from './debt.ts';
 import { compactEnemies, moveEnemies, updateReforms, updateSpawner } from './enemies.ts';
 import { updateAdaptation, updateGems } from './progression.ts';
 import { rebuildGrid } from './spatial.ts';
-import { updateProjectiles, updateWeapons, updateZones } from './weapons.ts';
+import { updateDuties, updateProjectiles, updateWeapons, updateZones } from './weapons.ts';
 import type { World } from './world.ts';
 
 export interface Input {
@@ -42,6 +42,7 @@ export function stepWorld(w: World, input: Input): void {
   moveEnemies(w, DT);
   if (w.status !== 'running') return;
   updateWeapons(w, DT);
+  updateDuties(w, DT);
   updateProjectiles(w, DT);
   updateZones(w, DT);
   compactEnemies(w);

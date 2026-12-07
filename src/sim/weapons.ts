@@ -1,6 +1,7 @@
 import { MAX_PROJECTILES, MAX_ZONES } from './config.ts';
 import {
-  antibody, complement, cortisol, cytokine, inflammation, isStrong, macrophage, nets, type BaseWeaponId, type StrongWeaponId,
+  antibody, complement, cortisol, cytokine, inflammation, isStrong, macrophage, nets, plug, present, summon,
+  type BaseWeaponId, type StrongWeaponId,
 } from './data.ts';
 import { damageEnemy, pushEvent } from './combat.ts';
 import { queryGrid } from './spatial.ts';
@@ -81,6 +82,7 @@ function fire(w: World, id: BaseWeaponId, lv: number): boolean {
       }
       if (best < 0) return false;
       const z = w.zones, k = z.n++;
+      z.kind[k] = 0;
       z.x[k] = e.x[best]!; z.z[k] = e.z[best]!; z.r[k] = radius; z.life[k] = n.life; z.delay[k] = 0.45; z.tick[k] = 0;
       pushEvent(w, { t: 'netThrow', x: p.x, z: p.z, tx: z.x[k]!, tz: z.z[k]!, radius });
       return true;
@@ -102,6 +104,7 @@ function fire(w: World, id: BaseWeaponId, lv: number): boolean {
         taken.push(best);
         const dir = Math.atan2(e.z[best]! - p.z, e.x[best]! - p.x) + (shot - (a.count - 1) / 2) * 0.18;
         const pr = w.projectiles, j = pr.n++;
+        pr.kind[j] = 0;
         pr.x[j] = p.x; pr.z[j] = p.z;
         pr.vx[j] = Math.cos(dir) * a.speed; pr.vz[j] = Math.sin(dir) * a.speed;
         pr.life[j] = 2.5; pr.dmg[j] = a.dmg; pr.pierce[j] = a.pierce; pr.mark[j] = a.mark;
@@ -171,6 +174,67 @@ function updateStrong(w: World, wp: WeaponState, dt: number): void {
   t.suppress = c.suppress; t.suppressCd = c.cdMul;
 }
 
+function dutyCooldownMul(w: World): number {
+  return w.timers.suppress > 0 ? w.timers.suppressCd : 1;
+}
+
+export function updateDuties(w: World, dt: number): void {
+  if (w.timers.disarm > 0) return;
+  const p = w.player, e = w.enemies;
+  for (const d of w.duties) {
+    d.cd -= dt;
+    if (d.cd > 0) continue;
+    let fired = false;
+    let cd = 0;
+    switch (d.id) {
+      case 'present': {
+        const s = present(d.level);
+        cd = s.cd;
+        const r2 = s.radius * s.radius;
+        let n = 0;
+        for (let i = 0; i < e.n; i++) {
+          if (!e.alive[i]) continue;
+          const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z;
+          if (dx * dx + dz * dz > r2) continue;
+          if (w.timers.suppress <= 0) e.mark[i] = Math.max(e.mark[i]!, s.mark * w.stats.markDuration);
+          n++;
+        }
+        if (n > 0) { fired = true; pushEvent(w, { t: 'pulse', x: p.x, z: p.z, radius: s.radius, tone: 2 }); }
+        break;
+      }
+      case 'plug': {
+        const s = plug(d.level);
+        cd = s.cd;
+        if (w.zones.n >= MAX_ZONES || w.enemies.n === 0) break;
+        const z = w.zones, k = z.n++;
+        z.kind[k] = 1;
+        z.x[k] = p.x + p.dirX * s.ahead; z.z[k] = p.z + p.dirZ * s.ahead;
+        z.r[k] = s.radius * w.stats.area; z.life[k] = s.life; z.delay[k] = 0; z.tick[k] = 0;
+        fired = true;
+        break;
+      }
+      case 'summon': {
+        const s = summon(d.level);
+        cd = s.cd;
+        if (w.enemies.n === 0) break;
+        const pr = w.projectiles;
+        for (let c = 0; c < s.count && pr.n < MAX_PROJECTILES; c++) {
+          const a = (c / s.count) * Math.PI * 2, j = pr.n++;
+          pr.kind[j] = 1;
+          pr.x[j] = p.x + Math.cos(a) * 1.2; pr.z[j] = p.z + Math.sin(a) * 1.2;
+          pr.vx[j] = Math.cos(a) * s.speed; pr.vz[j] = Math.sin(a) * s.speed;
+          pr.life[j] = s.life; pr.dmg[j] = s.dmg; pr.pierce[j] = 99; pr.mark[j] = 0;
+          pr.targetUid[j] = 0; pr.lastUid[j] = 0;
+        }
+        pushEvent(w, { t: 'summon', x: p.x, z: p.z });
+        fired = true;
+        break;
+      }
+    }
+    d.cd = fired ? cd * w.stats.cooldown * dutyCooldownMul(w) : 0.5;
+  }
+}
+
 export function updateWeapons(w: World, dt: number): void {
   const armed = w.timers.disarm <= 0;
   for (const wp of w.weapons) {
@@ -197,6 +261,12 @@ export function updateProjectiles(w: World, dt: number): void {
         target = nearestEnemy(w, pr.x[k]!, pr.z[k]!, 8);
         pr.targetUid[k] = target >= 0 ? e.uid[target]! : 0;
       }
+      if (target < 0 && pr.kind[k] === 1) {
+        const px = w.player.x - pr.x[k]!, pz = w.player.z - pr.z[k]!, pd = Math.hypot(px, pz) || 1;
+        const sp = Math.hypot(pr.vx[k]!, pr.vz[k]!) || 1, f = pd < 2.5 ? 0.25 : 1;
+        pr.vx[k] = pr.vx[k]! + ((px / pd) * sp * f - pr.vx[k]!) * Math.min(1, 6 * dt);
+        pr.vz[k] = pr.vz[k]! + ((pz / pd) * sp * f - pr.vz[k]!) * Math.min(1, 6 * dt);
+      }
       if (target >= 0) {
         const dx = e.x[target]! - pr.x[k]!, dz = e.z[target]! - pr.z[k]!, d = Math.hypot(dx, dz) || 1;
         const speed = Math.hypot(pr.vx[k]!, pr.vz[k]!) || 1;
@@ -208,10 +278,19 @@ export function updateProjectiles(w: World, dt: number): void {
       }
       pr.x[k] = pr.x[k]! + pr.vx[k]! * dt;
       pr.z[k] = pr.z[k]! + pr.vz[k]! * dt;
-      const cnt = queryGrid(w.grid, e.x, e.z, pr.x[k]!, pr.z[k]!, 0.7, w.scratch);
+      const ally = pr.kind[k] === 1;
+      if (ally) pr.mark[k] = pr.mark[k]! - dt;
+      const cnt = queryGrid(w.grid, e.x, e.z, pr.x[k]!, pr.z[k]!, ally ? 0.9 : 0.7, w.scratch);
       for (let c = 0; c < cnt; c++) {
         const i = w.scratch[c]!;
-        if (!e.alive[i] || e.uid[i] === pr.lastUid[k]) continue;
+        if (!e.alive[i]) continue;
+        if (ally) {
+          if (pr.mark[k]! > 0) break;
+          pr.mark[k] = 0.3;
+          damageEnemy(w, i, pr.dmg[k]!, { area: true, knock: 2, kx: pr.vx[k]! * 0.1, kz: pr.vz[k]! * 0.1 });
+          break;
+        }
+        if (e.uid[i] === pr.lastUid[k]) continue;
         damageEnemy(w, i, pr.dmg[k]!, { src: 'antibody', mark: pr.mark[k]!, knock: 1.5, kx: pr.vx[k]! * 0.1, kz: pr.vz[k]! * 0.1 });
         pr.lastUid[k] = e.uid[i]!;
         if (pr.pierce[k]! > 0) pr.pierce[k] = pr.pierce[k]! - 1;
@@ -222,6 +301,7 @@ export function updateProjectiles(w: World, dt: number): void {
     if (remove) {
       const last = --pr.n;
       if (k !== last) {
+        pr.kind[k] = pr.kind[last]!;
         pr.x[k] = pr.x[last]!; pr.z[k] = pr.z[last]!; pr.vx[k] = pr.vx[last]!; pr.vz[k] = pr.vz[last]!;
         pr.life[k] = pr.life[last]!; pr.dmg[k] = pr.dmg[last]!; pr.pierce[k] = pr.pierce[last]!;
         pr.mark[k] = pr.mark[last]!; pr.targetUid[k] = pr.targetUid[last]!; pr.lastUid[k] = pr.lastUid[last]!;
@@ -240,10 +320,16 @@ export function updateZones(w: World, dt: number): void {
       z.tick[k] = z.tick[k]! - dt;
       const strike = z.tick[k]! <= 0;
       if (strike) z.tick[k] = 0.5;
-      const cnt = queryGrid(w.grid, e.x, e.z, z.x[k]!, z.z[k]!, z.r[k]!, w.scratch);
+      const plugged = z.kind[k] === 1;
+      const cnt = queryGrid(w.grid, e.x, e.z, z.x[k]!, z.z[k]!, z.r[k]! + (plugged ? 0.6 : 0), w.scratch);
       for (let c = 0; c < cnt; c++) {
         const i = w.scratch[c]!;
         if (!e.alive[i]) continue;
+        if (plugged) {
+          const dx = e.x[i]! - z.x[k]!, dz = e.z[i]! - z.z[k]!, d = Math.hypot(dx, dz) || 0.01;
+          if (d < z.r[k]!) { e.x[i] = z.x[k]! + (dx / d) * z.r[k]!; e.z[i] = z.z[k]! + (dz / d) * z.r[k]!; }
+          continue;
+        }
         e.slow[i] = 0.25;
         if (strike) damageEnemy(w, i, nets(1).dmg, { src: 'nets', area: true });
       }
@@ -251,6 +337,7 @@ export function updateZones(w: World, dt: number): void {
     if (z.life[k]! <= 0) {
       const last = --z.n;
       if (k !== last) {
+        z.kind[k] = z.kind[last]!;
         z.x[k] = z.x[last]!; z.z[k] = z.z[last]!; z.r[k] = z.r[last]!; z.life[k] = z.life[last]!;
         z.delay[k] = z.delay[last]!; z.tick[k] = z.tick[last]!;
       }
