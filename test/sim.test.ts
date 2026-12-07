@@ -1055,7 +1055,7 @@ describe('fever, cough and adrenaline', () => {
   });
 });
 
-describe('gut events', () => {
+describe('terrain events', () => {
   const calm = () => {
     const w = running(81);
     w.weapons.length = 0;

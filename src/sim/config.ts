@@ -12,11 +12,11 @@ export const REFORM_CAPACITY = MAX_REFORMS + 24;
 export const MAX_EVENTS_PER_TICK = 256;
 
 /** The cell is a disc; nothing walks or spawns outside the membrane. */
-export const CELL_RADIUS = 58;
+export const CELL_RADIUS = 120;
 /** Microtubules radiate from the centre; walking along one in your own direction is faster. */
-export const MT_COUNT = 12;
+export const MT_COUNT = 20;
 export const MT_OFFSET = 0.2;
-export const MT_INNER = 10;
+export const MT_INNER = 14;
 export const MT_LANE = 1.6;
 export const MT_BOOST = 1.18;
 export const GRID_CELL = 2;

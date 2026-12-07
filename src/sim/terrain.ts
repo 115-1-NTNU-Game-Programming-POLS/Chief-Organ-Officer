@@ -8,7 +8,7 @@ import { discScale } from './geometry.ts';
 import { spawnBurst } from './enemies.ts';
 import type { World } from './world.ts';
 
-/** Gut events, in the order the `terrain` event reports them. */
+/** Terrain events in the order the `terrain` event reports them. Internal ids are predecessor names: meal = 養分湧入, flow = 細胞質流動, bile = 氧化壓力區, gas = 病毒附著. */
 export const TERRAIN_KINDS = ['meal', 'flow', 'bile', 'gas'] as const;
 export type TerrainKind = (typeof TERRAIN_KINDS)[number];
 

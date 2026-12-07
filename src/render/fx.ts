@@ -7,7 +7,7 @@ const LIGHT_SLOTS = 6;
 
 export type Rgb = readonly [number, number, number];
 
-/** Ring colours for gut events: meal, flow, bile, gas. */
+/** Ring colours for terrain events: meal, flow, bile, gas. */
 const TERRAIN_COLORS: readonly Rgb[] = [[1.0, 0.85, 0.35], [0.4, 0.95, 1.0], [0.75, 0.9, 0.2], [1.0, 0.4, 0.7]];
 
 /** Ring colours by pulse tone: inflammasome, stress response, antigen presentation, interferon, exocytosis, mitochondrial sprint, kinesin-5 slide, cortical dynein pull. */

@@ -101,10 +101,10 @@ const DUTIES: Record<DutyId, { title: string; body: string }> = {
 
 /** Banner text for each gut event, in the order of `TERRAIN_KINDS`. */
 export const TERRAIN_LINES = [
-  `用餐時間：食物抵達腸道，經驗值加倍 ${MEAL_DURATION} 秒，周圍多了一圈經驗結晶。`,
-  `腸液湧動：腸壁變得滑溜，移動速度 +${Math.round((FLOW_SPEED - 1) * 100)}%，持續 ${FLOW_DURATION} 秒。`,
-  `膽汁湧出：地上出現膽汁池，${BILE_WARNING} 秒後生效，你與敵人踩進去都會受傷。`,
-  `發酵產氣：腸內菌群大量發酵，${GAS_WARNING} 秒後一波敵人湧入，準備好走位。`,
+  `養分湧入：葡萄糖經細胞膜上的轉運蛋白進入細胞，經驗值加倍 ${MEAL_DURATION} 秒，周圍多了一圈經驗結晶。`,
+  `細胞質流動：大型細胞裡馬達蛋白會推著細胞質一起流動，移動速度 +${Math.round((FLOW_SPEED - 1) * 100)}%，持續 ${FLOW_DURATION} 秒。`,
+  `氧化壓力區：局部的活性氧濃度升高，${BILE_WARNING} 秒後生效，過多的活性氧會損傷蛋白質、脂質與 DNA，你與敵人踩進去都會受傷。`,
+  `病毒附著：多個病毒顆粒附著在細胞膜表面，${GAS_WARNING} 秒後一波敵人湧入，準備好走位。`,
 ] as const;
 
 /** Lines for the giant virus. The tip in `guards` is a game rule, not a medical claim. */
@@ -241,7 +241,7 @@ export const ADVANCE_TEXT: Record<AdvanceId, { title: string; first: string; sec
 
 export const modTitle = (id: ModId): string => MOD_TEXT[id].title;
 
-const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '蛋白質聚集體', '巨型病毒', '出芽病毒', '病毒工廠', '出芽顆粒', '巨型病毒的囊泡炸彈', '膽汁池'];
+const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '蛋白質聚集體', '巨型病毒', '出芽病毒', '病毒工廠', '出芽顆粒', '巨型病毒的囊泡炸彈', '氧化壓力區'];
 
 /** Fixed advice for causes where the counter table says nothing useful; the rest is built from `COUNTER`. */
 const CAUSE_TIPS: Record<number, string> = {
@@ -251,7 +251,7 @@ const CAUSE_TIPS: Record<number, string> = {
   6: '出芽病毒會保持距離射出顆粒，優先清掉它。',
   [CAUSE.Droplet]: '出芽顆粒瞄準發射當下的位置，橫向移動就能躲開；直線後退通常躲不掉。',
   [CAUSE.Bomb]: `預警圈亮起 ${BLAST_WARNING} 秒後爆炸，只有圈內會受傷，看到圈就走出去。`,
-  [CAUSE.Bile]: `膽汁池會在出現 ${BILE_WARNING} 秒後生效，預警期間就要走出去；敵人踩進去也會受傷，可以把敵人引進去。`,
+  [CAUSE.Bile]: `氧化壓力區會在出現 ${BILE_WARNING} 秒後生效，預警期間就要走出去；敵人踩進去也會受傷（免疫細胞也會利用活性氧殺死入侵的微生物），可以把敵人引進去。`,
 };
 
 export interface Investigation {

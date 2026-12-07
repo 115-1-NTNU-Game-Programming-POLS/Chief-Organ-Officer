@@ -278,7 +278,7 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           vec2 f = fract(pc) - 0.5 - (hash22(id) - 0.5) * 0.5;
           float dots = smoothstep(0.26, 0.06, length(f)) * step(0.4, hash21(id));
           v = (dots * 1.0 + 0.06) * inside * (1.0 - r * 0.55) * (1.0 - prog) * step(r, 1.0);
-        } else if (kind > 6.5) {                // bile pool: a faint hatched circle while it warns, then a bubbling yellow-green pool
+        } else if (kind > 6.5) {                // oxidative stress zone (internal id bile): a faint hatched circle while it warns, then a bubbling yellow-green pool
           float armed = vA.y;
           float rimB = smoothstep(0.07, 0.0, abs(r - 0.95));
           vec2 bc = vLocal * 4.0 + vec2(0.0, uTime * 0.6);
@@ -389,7 +389,7 @@ export function createVeinMaterial(): THREE.ShaderMaterial {
  * The cell itself: nucleus, the microtubule lanes with dashes that flow the way the walker is heading, scattered
  * mitochondria, and the membrane with darkness outside it. Output is premultiplied so one pass can add glow and darken.
  */
-export function createCellMaterial(radius: number, count: number, offset: number, inner: number, lane: number, mito: Float32Array): THREE.ShaderMaterial {
+export function createCellMaterial(radius: number, count: number, offset: number, inner: number, lane: number): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
@@ -401,9 +401,7 @@ export function createCellMaterial(radius: number, count: number, offset: number
       uOffset: { value: offset },
       uInner: { value: inner },
       uLane: { value: lane },
-      uMito: { value: Array.from({ length: mito.length / 4 }, (_, i) => new THREE.Vector4(mito[i * 4]!, mito[i * 4 + 1]!, mito[i * 4 + 2]!, mito[i * 4 + 3]!)) },
     },
-    defines: { MITO_N: mito.length / 4 },
     vertexShader: /* glsl */ `
       varying vec2 vWorld;
       void main() {
@@ -415,9 +413,15 @@ export function createCellMaterial(radius: number, count: number, offset: number
     fragmentShader: /* glsl */ `
       uniform float uTime, uBoost, uSense, uRadius, uCount, uOffset, uInner, uLane;
       uniform vec2 uPlayer;
-      uniform vec4 uMito[MITO_N];
       varying vec2 vWorld;
       const float TAU = 6.2831853;
+      float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      vec2 h22(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+      float vn(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
       void main() {
         vec2 w = vWorld;
         float r = length(w);
@@ -449,17 +453,61 @@ export function createCellMaterial(radius: number, count: number, offset: number
         float under = uBoost * (1.0 - smoothstep(3.0, 9.0, length(w - uPlayer)));
         col += tc * live * (core * (0.22 + 0.5 * dash) * lit + band * 0.025 * lit + band * under * 0.22);
 
-        for (int i = 0; i < MITO_N; i++) {
-          vec4 m = uMito[i];
-          vec2 d = w - m.xy;
-          if (dot(d, d) > m.w * m.w * 1.5) continue;
-          float c = cos(m.z), s = sin(m.z);
-          vec2 q = vec2(c * d.x + s * d.y, -s * d.x + c * d.y);
-          float e = length(vec2(q.x / m.w, q.y / (m.w * 0.4)));
-          float body = 1.0 - smoothstep(0.9, 1.0, e);
-          float edge = exp(-pow((e - 0.96) / 0.07, 2.0));
-          float folds = pow(0.5 + 0.5 * sin(q.x * 3.4 + sin(q.y * 2.2) * 0.9), 5.0) * body * (1.0 - smoothstep(0.45, 0.8, abs(q.y) / (m.w * 0.4)));
-          col += vec3(0.95, 0.5, 0.18) * (edge * 0.32 + body * 0.035 + folds * 0.1);
+        // rough endoplasmic reticulum around the nucleus: warped membrane sheets studded with ribosomes
+        float er = smoothstep(8.8, 13.0, r) * (1.0 - smoothstep(34.0, 56.0, r));
+        float wob = vn(vec2(atan(w.y, w.x) * 2.5, r * 0.07)) * 4.0;
+        float sheet = pow(0.5 + 0.5 * sin(r * 1.35 + wob * 2.0), 10.0);
+        vec2 rg = w * 2.6;
+        vec2 rid = floor(rg);
+        float ribo = step(0.8, h21(rid)) * exp(-pow(length(rg - (rid + 0.2 + 0.6 * h22(rid))) / 0.2, 2.0)) * smoothstep(0.2, 0.8, sheet + 0.3);
+        col += vec3(0.35, 0.5, 1.0) * er * (sheet * 0.16 + ribo * 0.45);
+
+        // actin cortex under the membrane: a crossing meshwork
+        float cortex = smoothstep(uRadius - 15.0, uRadius - 5.0, r) * step(r, uRadius);
+        vec2 cp = w * 0.55;
+        float m1 = abs(sin(cp.x * 1.3 + sin(cp.y * 0.9) * 2.0));
+        float m2 = abs(sin(cp.y * 1.1 + sin(cp.x * 1.2) * 2.0 + 1.5));
+        float m3 = abs(sin((cp.x + cp.y) * 0.9 + sin(cp.x - cp.y) * 1.5));
+        float mesh = pow(1.0 - min(min(m1, m2), m3), 12.0);
+        col += vec3(0.25, 1.0, 0.65) * cortex * (mesh * 0.34 + 0.03);
+
+        // scattered organelles, one candidate per grid cell: mitochondria, Golgi stacks and lysosome clusters
+        const float CELLSZ = 17.0;
+        vec2 gid = floor(w / CELLSZ);
+        for (int j = -1; j <= 1; j++) {
+          for (int i = -1; i <= 1; i++) {
+            vec2 id = gid + vec2(float(i), float(j));
+            vec2 c = (id + 0.2 + 0.6 * h22(id)) * CELLSZ;
+            float cr = length(c);
+            if (cr < 15.0 || cr > uRadius - 7.0) continue;
+            vec2 d = w - c;
+            if (dot(d, d) > 64.0) continue;
+            float ty = h21(id + 13.7);
+            float golgi = 0.03 + 0.35 * (1.0 - smoothstep(30.0, 100.0, cr));
+            float ang = h21(id + 3.3) * 3.14159;
+            vec2 q = vec2(cos(ang) * d.x + sin(ang) * d.y, -sin(ang) * d.x + cos(ang) * d.y);
+            if (ty < 0.32) {
+              float L = 2.6 + 2.4 * h21(id + 5.1);
+              float e = length(vec2(q.x / L, q.y / (L * 0.4)));
+              float body = 1.0 - smoothstep(0.9, 1.0, e);
+              float edge = exp(-pow((e - 0.96) / 0.07, 2.0));
+              float folds = pow(0.5 + 0.5 * sin(q.x * 3.4 + sin(q.y * 2.2) * 0.9), 5.0) * body * (1.0 - smoothstep(0.45, 0.8, abs(q.y) / (L * 0.4)));
+              col += vec3(0.95, 0.5, 0.18) * (edge * 0.32 + body * 0.035 + folds * 0.1);
+            } else if (ty < 0.32 + golgi) {
+              vec2 o = q - vec2(0.0, -3.4);
+              float rr = length(o);
+              float arc = smoothstep(0.3, 0.55, o.y / max(rr, 0.01));
+              float stack = 0.0;
+              for (int k = 0; k < 4; k++) stack = max(stack, exp(-pow((rr - 3.4 - 0.62 * float(k)) / 0.1, 2.0)));
+              col += vec3(0.95, 0.35, 0.8) * stack * arc * 0.34;
+            } else if (ty < 0.52 + golgi) {
+              for (int k = 0; k < 5; k++) {
+                vec2 o = (h22(id + float(k) * 1.7) - 0.5) * 5.0;
+                float dd = length(d - o);
+                col += vec3(1.0, 0.85, 0.35) * (exp(-pow(dd / 0.4, 2.0)) * 0.45 + exp(-dd * 1.6) * 0.06);
+              }
+            }
+          }
         }
         gl_FragColor = vec4(col, dark);
       }

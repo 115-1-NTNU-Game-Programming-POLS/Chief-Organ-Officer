@@ -22,15 +22,6 @@ const SPRITE_CAP = 3600;
 const GROUNDFX_CAP = 96;
 const SPORES = 70;
 const hash01 = (n: number): number => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
-/** Static mitochondria for the cell floor: x, z, angle and half length, placed by a fixed hash so every run looks alike. */
-function scatterMitochondria(): Float32Array {
-  const out = new Float32Array(12 * 4);
-  for (let i = 0; i < 12; i++) {
-    const a = hash01(i * 3.1 + 1) * Math.PI * 2, r = 16 + hash01(i * 7.7 + 2) * 36;
-    out.set([Math.cos(a) * r, Math.sin(a) * r, hash01(i * 5.3 + 3) * Math.PI, 2.2 + hash01(i * 2.9 + 4) * 1.6], i * 4);
-  }
-  return out;
-}
 const ENEMY_SIZE = [2.0, 1.7, 1.9, 2.5, 3.0, 7.0, 2.1, 2.7] as const;
 
 function noiseNormalMap(size: number): THREE.DataTexture {
@@ -92,7 +83,7 @@ export class GameRenderer {
   private readonly spriteMat = createSpriteMaterial();
   private readonly groundFxMat = createGroundFxMaterial();
   private readonly veinMat = createVeinMaterial();
-  private readonly cellMat = createCellMaterial(CELL_RADIUS, MT_COUNT, MT_OFFSET, MT_INNER, MT_LANE, scatterMitochondria());
+  private readonly cellMat = createCellMaterial(CELL_RADIUS, MT_COUNT, MT_OFFSET, MT_INNER, MT_LANE);
   private readonly restSite: Mitochondrion = createMitochondrion();
   private boost = 0;
   private readonly player = new THREE.Group();
@@ -133,9 +124,9 @@ export class GameRenderer {
     this.scene.add(sun);
 
     const normal = noiseNormalMap(256);
-    normal.repeat.set(34, 34);
+    normal.repeat.set(43, 43);
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(260, 260),
+      new THREE.PlaneGeometry(330, 330),
       new THREE.MeshStandardMaterial({
         color: 0x0f2f3a, roughness: 0.45, metalness: 0.05, normalMap: normal, normalScale: new THREE.Vector2(0.9, 0.9),
       }),
@@ -143,13 +134,13 @@ export class GameRenderer {
     ground.rotation.x = -Math.PI / 2;
     this.scene.add(ground);
 
-    const veins = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), this.veinMat);
+    const veins = new THREE.Mesh(new THREE.PlaneGeometry(330, 330), this.veinMat);
     veins.rotation.x = -Math.PI / 2;
     veins.position.y = 0.02;
     veins.renderOrder = 2;
     this.scene.add(veins);
 
-    const cell = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), this.cellMat);
+    const cell = new THREE.Mesh(new THREE.PlaneGeometry(330, 330), this.cellMat);
     cell.rotation.x = -Math.PI / 2;
     cell.position.y = 0.03;
     cell.renderOrder = 2.5;
