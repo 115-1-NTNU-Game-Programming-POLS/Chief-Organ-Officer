@@ -3,6 +3,7 @@ import { updateBlasts, updateBoss } from './boss.ts';
 import { updateBacklash, updateRest, updateTimers } from './debt.ts';
 import { compactEnemies, moveEnemies, updateReforms, updateSpawner } from './enemies.ts';
 import { updateAdaptation, updateGems } from './progression.ts';
+import { updateShots } from './shots.ts';
 import { rebuildGrid } from './spatial.ts';
 import { updateDuties, updateProjectiles, updateWeapons, updateZones } from './weapons.ts';
 import type { World } from './world.ts';
@@ -40,6 +41,7 @@ export function stepWorld(w: World, input: Input): void {
   updateReforms(w, DT);
   rebuildGrid(w.grid, w.enemies.x, w.enemies.z, w.enemies.n);
   moveEnemies(w, DT);
+  updateShots(w, DT);
   if (w.status !== 'running') return;
   updateWeapons(w, DT);
   updateDuties(w, DT);

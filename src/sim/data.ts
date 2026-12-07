@@ -1,4 +1,4 @@
-export const EnemyType = { Salesman: 0, Flyer: 1, Opportunist: 2, Virus: 3, Collector: 4, Boss: 5 } as const;
+export const EnemyType = { Salesman: 0, Flyer: 1, Opportunist: 2, Virus: 3, Collector: 4, Boss: 5, Sneezer: 6 } as const;
 export type EnemyTypeId = (typeof EnemyType)[keyof typeof EnemyType];
 
 export interface EnemyDef {
@@ -19,6 +19,7 @@ export const ENEMY_DEFS: readonly EnemyDef[] = [
   { key: 'virus', hp: 24, speed: 1.7, radius: 0.55, contact: 7, xp: 5, immune: true, reforms: false },
   { key: 'collector', hp: 60, speed: 2.4, radius: 0.6, contact: 14, xp: 10, immune: false, reforms: false },
   { key: 'boss', hp: 1500, speed: 1.5, radius: 1.5, contact: 18, xp: 60, immune: false, reforms: false },
+  { key: 'sneezer', hp: 14, speed: 2.4, radius: 0.4, contact: 3, xp: 3, immune: false, reforms: false },
 ];
 
 export const BASE_WEAPON_IDS = ['macrophage', 'complement', 'inflammation', 'nets', 'antibody'] as const;
@@ -37,6 +38,8 @@ export const COUNTER: ReadonlyArray<Partial<Record<WeaponId, number>>> = [
   { inflammation: 1.4, nets: 1.4 },
   { antibody: 1.5 },
   { nets: 1.4, macrophage: 0.7 },
+  {},
+  { complement: 1.4, antibody: 1.2 },
 ];
 
 export const ADAPT = {

@@ -71,6 +71,13 @@ export function createEnemyMaterial(): THREE.ShaderMaterial {
           col = vec3(1.0, 0.8, 0.25);
           p = rot(-t * 0.35) * p;
           d = min(sdNgon(p, 0.5, 6.0), abs(length(p) - 0.78) - 0.025);
+        } else if (vType > 5.5) {     // sneezer: a ring with a pulsing core and three orbiting droplets
+          col = vec3(0.5, 1.0, 0.2);
+          d = min(abs(length(p) - 0.34) - 0.035, length(p) - (0.12 + 0.05 * sin(t * 6.0)));
+          for (int k = 0; k < 3; k++) {
+            float a = t * 1.3 + float(k) * 2.094;
+            d = min(d, length(p - 0.52 * vec2(cos(a), sin(a))) - 0.09);
+          }
         } else {                      // boss: a hexagonal seal with an orbiting ring and a counter-rotating triangle
           col = vec3(1.0, 0.5, 0.15);
           vec2 q = rot(t * 0.25) * p;

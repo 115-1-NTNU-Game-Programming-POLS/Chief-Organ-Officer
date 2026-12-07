@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { findViolations } from '../tools/check-boundaries.ts';
 import { runBot } from '../tools/sim/bot.ts';
 import {
-  BACKLASH_EVERY, BLAST_WARNING, BOSS_EVERY, BOSS_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
+  BACKLASH_EVERY, BLAST_WARNING, BOSS_EVERY, BOSS_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
 } from '../src/sim/config.ts';
 import { damageEnemy } from '../src/sim/combat.ts';
 import { backlashSize } from '../src/sim/debt.ts';
@@ -705,5 +705,105 @@ describe('sound', () => {
     const muted = made.nodes;
     s.handle([{ t: 'hurt', x: 0, z: 0 }, { t: 'boss', variant: 0 }]);
     expect(made.nodes).toBe(muted);
+  });
+});
+
+describe('droplet spitters', () => {
+  const quiet = () => {
+    const w = running(21);
+    w.weapons.length = 0;
+    w.spawnAcc = -1e9;
+    w.burstAcc = 1e9;
+    w.tick = Math.round(300 * 60); w.time = 300;
+    w.rest.active = false; w.nextRestAt = 1e9;
+    return w;
+  };
+  const alive = (w: ReturnType<typeof quiet>, type: number) => {
+    let n = 0;
+    for (let i = 0; i < w.enemies.n; i++) if (w.enemies.alive[i] && w.enemies.type[i] === type) n++;
+    return n;
+  };
+
+  it('stay out of the mix before the first spitter time, then join it', () => {
+    const early = quiet();
+    early.time = SNEEZER_FIRST_AT - 1;
+    early.spawnAcc = 0; early.burstAcc = 1e9;
+    for (let k = 0; k < 4000; k++) { early.time = SNEEZER_FIRST_AT - 1; early.player.invuln = 1; early.player.hp = 100; early.weapons.length = 0; updateSpawner(early, 1 / 60); early.spawnAcc += 0.5; }
+    expect(alive(early, EnemyType.Sneezer)).toBe(0);
+    expect(early.enemies.n).toBeGreaterThan(50);
+    const late = quiet();
+    late.spawnAcc = 0;
+    for (let k = 0; k < 4000; k++) { late.time = 400; late.enemies.n = Math.min(late.enemies.n, 200); updateSpawner(late, 1 / 60); late.spawnAcc += 0.5; }
+    expect(alive(late, EnemyType.Sneezer)).toBeGreaterThan(0);
+  });
+
+  it('hold their distance and spit at the player on a cooldown', () => {
+    const w = quiet();
+    spawnEnemy(w, EnemyType.Sneezer, 14, 0);
+    let spat = 0, minD = 99, maxD = 0;
+    for (let k = 0; k < 60 * 14; k++) {
+      w.player.invuln = 1;
+      stepWorld(w, idle);
+      for (const e of w.events) if (e.t === 'spit') spat++;
+      w.events.length = 0;
+      if (k > 60 * 5) {
+        const d = Math.hypot(w.enemies.x[0]! - w.player.x, w.enemies.z[0]! - w.player.z);
+        minD = Math.min(minD, d); maxD = Math.max(maxD, d);
+      }
+    }
+    expect(spat).toBeGreaterThanOrEqual(3);
+    expect(minD).toBeGreaterThan(5);
+    expect(maxD).toBeLessThan(10.5);
+  });
+
+  it('back away from a player who closes in on them', () => {
+    const w = quiet();
+    spawnEnemy(w, EnemyType.Sneezer, 3, 0);
+    for (let k = 0; k < 60 * 5; k++) { w.player.invuln = 1; stepWorld(w, idle); }
+    const d = Math.hypot(w.enemies.x[0]! - w.player.x, w.enemies.z[0]! - w.player.z);
+    expect(d).toBeGreaterThan(6);
+  });
+
+  it('hurt a player who stands still but miss one who steps aside', () => {
+    const still = quiet();
+    spawnEnemy(still, EnemyType.Sneezer, 8, 0);
+    still.enemies.cd[0] = 0;
+    stepWorld(still, idle);
+    expect(still.shots.n).toBe(1);
+    const hp = still.player.hp;
+    for (let k = 0; k < 120; k++) stepWorld(still, idle);
+    expect(still.player.hp).toBeLessThan(hp);
+
+    const mover = quiet();
+    spawnEnemy(mover, EnemyType.Sneezer, 8, 0);
+    mover.enemies.cd[0] = 0;
+    stepWorld(mover, idle);
+    const before = mover.player.hp;
+    for (let k = 0; k < 120; k++) stepWorld(mover, { x: 0, z: 1 });
+    expect(mover.player.hp).toBe(before);
+  });
+
+  it('go quiet while the captain is cloaked, and droplets never outlive their life or the pool', () => {
+    const w = quiet();
+    spawnEnemy(w, EnemyType.Sneezer, 8, 0);
+    w.enemies.cd[0] = 0;
+    w.timers.cloak = 30;
+    let spat = 0;
+    for (let k = 0; k < 600; k++) {
+      w.player.invuln = 1;
+      stepWorld(w, idle);
+      w.timers.cloak = 30;
+      for (const e of w.events) if (e.t === 'spit') spat++;
+      w.events.length = 0;
+    }
+    expect(spat).toBe(0);
+    w.timers.cloak = 0;
+    for (let k = 0; k < 60 * 30; k++) {
+      w.player.invuln = 1;
+      stepWorld(w, idle);
+      expect(w.shots.n).toBeLessThanOrEqual(w.shots.x.length);
+    }
+    for (let k = 0; k < 60 * 3; k++) { w.timers.cloak = 30; w.player.invuln = 1; stepWorld(w, idle); }
+    expect(w.shots.n).toBe(0);
   });
 });

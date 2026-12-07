@@ -18,7 +18,7 @@ const SPRITE_CAP = 3600;
 const GROUNDFX_CAP = 96;
 const SPORES = 70;
 const hash01 = (n: number): number => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
-const ENEMY_SIZE = [2.0, 1.7, 1.9, 2.5, 3.0, 7.0] as const;
+const ENEMY_SIZE = [2.0, 1.7, 1.9, 2.5, 3.0, 7.0, 2.1] as const;
 
 function noiseNormalMap(size: number): THREE.DataTexture {
   const hash = (x: number, y: number, seed: number): number => {
@@ -308,6 +308,11 @@ export class GameRenderer {
       const th = Math.atan2(-pr.vz[i]! * SIN_PITCH, pr.vx[i]!);
       const packed = 3 + (((th / (Math.PI * 2)) % 1) + 1) % 1 * 0.999;
       put(pr.x[i]!, 0.8, pr.z[i]!, 2.0, 0.55, 1.0, 0.85, packed);
+    }
+    const sh = w.shots;
+    for (let i = 0; i < sh.n; i++) {
+      put(sh.x[i]!, 0.7, sh.z[i]!, 1.2, 0.5, 1.0, 0.2, 2);
+      put(sh.x[i]!, 0.7, sh.z[i]!, 0.5, 1.0, 1.0, 0.85, 0);
     }
     if (w.rest.active) {
       const flick = 0.75 + 0.25 * Math.sin(time * 3);

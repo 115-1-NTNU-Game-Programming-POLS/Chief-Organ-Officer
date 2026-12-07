@@ -42,3 +42,14 @@ export const MAX_BLASTS = 24;
 export const BOSS_FIRST_AT = 600;
 export const BOSS_EVERY = 300;
 export const BLAST_WARNING = 1.4;
+
+export const MAX_SHOTS = 96;
+/** Droplet spitters join the mix at this time, then hold their distance and spit on a cooldown. */
+export const SNEEZER_FIRST_AT = 270;
+export const SNEEZER_RANGE_MIN = 6.5;
+export const SNEEZER_RANGE_MAX = 9;
+export const SNEEZER_EVERY = 3.2;
+export const SHOT_SPEED = 6;
+export const SHOT_LIFE = 2.6;
+export const SHOT_RADIUS = 0.32;
+export const SHOT_DAMAGE = 6;

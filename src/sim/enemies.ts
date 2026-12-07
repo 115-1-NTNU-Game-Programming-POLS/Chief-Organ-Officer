@@ -1,9 +1,11 @@
 import {
-  DESPAWN_DIST, ENEMY_SOFT_CAP, MAX_ENEMIES, PLAYER_RADIUS, SPAWN_RING_MAX, SPAWN_RING_MIN, WORLD_HALF,
+  DESPAWN_DIST, ENEMY_SOFT_CAP, MAX_ENEMIES, PLAYER_RADIUS, SNEEZER_EVERY, SNEEZER_FIRST_AT, SNEEZER_RANGE_MAX,
+  SNEEZER_RANGE_MIN, SPAWN_RING_MAX, SPAWN_RING_MIN, WORLD_HALF,
 } from './config.ts';
 import { ENEMY_DEFS, EnemyType, type EnemyTypeId } from './data.ts';
 import { burstSize, contactScale, hpScale, spawnRate, speedScale } from './difficulty.ts';
 import { hurtPlayer } from './combat.ts';
+import { spawnShot } from './shots.ts';
 import { queryGrid } from './spatial.ts';
 import type { World } from './world.ts';
 
@@ -24,6 +26,7 @@ export function spawnEnemy(w: World, type: number, x: number, z: number, hpFacto
   e.alive[i] = 1;
   e.mark[i] = 0; e.slow[i] = 0; e.flash[i] = 0;
   e.reformed[i] = reformed ? 1 : 0;
+  e.cd[i] = type === EnemyType.Sneezer ? w.rng.range(1, SNEEZER_EVERY) : 0;
   return true;
 }
 
@@ -32,12 +35,14 @@ function pickType(w: World): EnemyTypeId {
   const flyer = t > 40 ? 0.45 : 0;
   const opp = t > 100 ? 0.4 + Math.min(0.4, (t - 100) / 600) : 0;
   const virus = t > 180 ? 0.1 + Math.min(0.15, (t - 180) / 1200) : 0;
-  const total = 1 + flyer + opp + virus;
+  const sneezer = t > SNEEZER_FIRST_AT ? 0.08 + Math.min(0.12, (t - SNEEZER_FIRST_AT) / 1500) : 0;
+  const total = 1 + flyer + opp + virus + sneezer;
   let r = w.rng.next() * total;
   if ((r -= 1) < 0) return EnemyType.Salesman;
   if ((r -= flyer) < 0) return EnemyType.Flyer;
   if ((r -= opp) < 0) return EnemyType.Opportunist;
-  return EnemyType.Virus;
+  if ((r -= virus) < 0) return EnemyType.Virus;
+  return EnemyType.Sneezer;
 }
 
 function ringPoint(w: World, angle: number): [number, number] {
@@ -118,7 +123,17 @@ export function moveEnemies(w: World, dt: number): void {
     }
     const d = Math.sqrt(d2) || 1;
     dx /= d; dz /= d;
-    const sp = def.speed * speedMul * (e.slow[i]! > 0 ? 0.35 : 1) * cloak;
+    let sp = def.speed * speedMul * (e.slow[i]! > 0 ? 0.35 : 1) * cloak;
+    if (e.type[i] === EnemyType.Sneezer) {
+      // Keeps its distance: closes in when far, backs away when near, and spits while holding position.
+      if (d < SNEEZER_RANGE_MIN) sp = -sp * 0.7;
+      else if (d < SNEEZER_RANGE_MAX) sp = 0;
+      e.cd[i] = e.cd[i]! - dt * (e.slow[i]! > 0 ? 0.35 : 1);
+      if (e.cd[i]! <= 0 && d < SNEEZER_RANGE_MAX + 2 && w.timers.cloak <= 0) {
+        e.cd[i] = SNEEZER_EVERY;
+        spawnShot(w, e.x[i]!, e.z[i]!);
+      }
+    }
     e.x[i] = clampWorld(e.x[i]! + (dx * sp + e.vx[i]!) * dt);
     e.z[i] = clampWorld(e.z[i]! + (dz * sp + e.vz[i]!) * dt);
     e.vx[i] = e.vx[i]! * damp; e.vz[i] = e.vz[i]! * damp;
@@ -159,6 +174,6 @@ export function compactEnemies(w: World): void {
     e.x[i] = e.x[last]!; e.z[i] = e.z[last]!; e.px[i] = e.px[last]!; e.pz[i] = e.pz[last]!;
     e.vx[i] = e.vx[last]!; e.vz[i] = e.vz[last]!; e.hp[i] = e.hp[last]!; e.type[i] = e.type[last]!;
     e.uid[i] = e.uid[last]!; e.alive[i] = e.alive[last]!; e.mark[i] = e.mark[last]!; e.slow[i] = e.slow[last]!;
-    e.flash[i] = e.flash[last]!; e.reformed[i] = e.reformed[last]!;
+    e.flash[i] = e.flash[last]!; e.reformed[i] = e.reformed[last]!; e.cd[i] = e.cd[last]!;
   }
 }

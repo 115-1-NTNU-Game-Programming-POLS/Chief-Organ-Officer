@@ -14,6 +14,7 @@ export const ENEMY_COLORS: readonly Rgb[] = [
   [1.0, 0.18, 0.2],
   [1.0, 0.8, 0.25],
   [1.0, 0.5, 0.15],
+  [0.5, 1.0, 0.2],
 ];
 
 interface Transient {
@@ -115,6 +116,9 @@ export class Fx {
           if (Math.random() < 0.12) this.flashLight(e.x, e.z, c, 6, 0.18);
           break;
         }
+        case 'spit':
+          this.emit(e.x, 0.7, e.z, 3, 2.5, 0.3, 0.2, [0.5, 1.0, 0.2]);
+          break;
         case 'pickup':
           this.emit(e.x, 0.4, e.z, 2, 2.2, 0.3, 0.16, [0.3, 1.0, 0.95], 1.2);
           break;

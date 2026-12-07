@@ -167,6 +167,9 @@ export class Sound {
         case 'swing':
           if (this.ready_('swing', 80)) this.burst('bandpass', 700, 1800, 0.14, 0.1);
           break;
+        case 'spit':
+          if (this.ready_('spit', 90)) this.burst('bandpass', 1500, 500, 0.12, 0.07);
+          break;
         case 'beam':
           if (this.ready_('beam', 80)) this.tone('sine', 520, 1000, 0.16, 0.06);
           break;

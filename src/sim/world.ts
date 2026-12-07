@@ -1,5 +1,5 @@
 import {
-  BACKLASH_EVERY, BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_REFORMS, MAX_ZONES, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
+  BACKLASH_EVERY, BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_REFORMS, MAX_SHOTS, MAX_ZONES, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
   REST_FIRST_AT,
 } from './config.ts';
 import { PERK_IDS, WEAPON_IDS, type Card, type DutyId, type PerkId, type Stats, type WeaponId } from './data.ts';
@@ -25,6 +25,7 @@ export type SimEvent =
   | { t: 'blast'; x: number; z: number; radius: number }
   | { t: 'pulse'; x: number; z: number; radius: number; tone: 0 | 1 | 2 }
   | { t: 'summon'; x: number; z: number }
+  | { t: 'spit'; x: number; z: number }
   | { t: 'backlash'; n: number }
   | { t: 'levelup' }
   | { t: 'reform'; x: number; z: number };
@@ -38,6 +39,12 @@ export interface Player {
   dirZ: number;
   hp: number;
   invuln: number;
+}
+
+export interface Shots {
+  n: number;
+  x: Float32Array; z: Float32Array; px: Float32Array; pz: Float32Array;
+  vx: Float32Array; vz: Float32Array; life: Float32Array;
 }
 
 export interface Enemies {
@@ -56,6 +63,7 @@ export interface Enemies {
   slow: Float32Array;
   flash: Float32Array;
   reformed: Uint8Array;
+  cd: Float32Array;
 }
 
 export interface Gems {
@@ -181,6 +189,7 @@ export interface World {
   status: Status;
   player: Player;
   enemies: Enemies;
+  shots: Shots;
   gems: Gems;
   projectiles: Projectiles;
   zones: Zones;
@@ -219,13 +228,21 @@ export interface World {
   scratch: Int32Array;
 }
 
+function createShots(): Shots {
+  const n = MAX_SHOTS;
+  return {
+    n: 0, x: new Float32Array(n), z: new Float32Array(n), px: new Float32Array(n), pz: new Float32Array(n),
+    vx: new Float32Array(n), vz: new Float32Array(n), life: new Float32Array(n),
+  };
+}
+
 function createEnemies(): Enemies {
   const n = MAX_ENEMIES;
   return {
     n: 0, x: new Float32Array(n), z: new Float32Array(n), px: new Float32Array(n), pz: new Float32Array(n),
     vx: new Float32Array(n), vz: new Float32Array(n), hp: new Float32Array(n), type: new Uint8Array(n),
     uid: new Uint32Array(n), alive: new Uint8Array(n), mark: new Float32Array(n), slow: new Float32Array(n),
-    flash: new Float32Array(n), reformed: new Uint8Array(n),
+    flash: new Float32Array(n), reformed: new Uint8Array(n), cd: new Float32Array(n),
   };
 }
 
@@ -254,6 +271,7 @@ export function createWorld(seed: number): World {
     status: 'choosing',
     player: { x: 0, z: 0, px: 0, pz: 0, dirX: 0, dirZ: 1, hp: PLAYER_MAX_HP, invuln: 0 },
     enemies: createEnemies(),
+    shots: createShots(),
     gems: { n: 0, x: new Float32Array(g), z: new Float32Array(g), value: new Float32Array(g), pull: new Uint8Array(g) },
     projectiles: {
       n: 0, kind: new Uint8Array(p), x: new Float32Array(p), z: new Float32Array(p), vx: new Float32Array(p), vz: new Float32Array(p),

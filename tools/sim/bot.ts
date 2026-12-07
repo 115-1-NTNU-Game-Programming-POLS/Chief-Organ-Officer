@@ -18,6 +18,13 @@ export function botInput(w: World, seekRest = false): Input {
     fx += ((e.x[nearest]! - p.x) / d) * 0.5;
     fz += ((e.z[nearest]! - p.z) / d) * 0.5;
   }
+  const s = w.shots;
+  for (let k = 0; k < s.n; k++) {
+    const dx = p.x - s.x[k]!, dz = p.z - s.z[k]!, d2 = dx * dx + dz * dz;
+    if (d2 > 9 || d2 < 1e-4) continue;
+    const kk = 2.5 / d2;
+    fx += dx * kk; fz += dz * kk;
+  }
   const g = w.gems;
   let best = -1, bestD = 100;
   for (let k = 0; k < g.n; k++) {
