@@ -8,7 +8,7 @@ import {
 import { createMitochondrion, type Mitochondrion } from './organelle.ts';
 import { createAvatar, type Avatar } from './avatar.ts';
 import { DualBloomPass } from './dualbloom.ts';
-import { Fx } from './fx.ts';
+import { Fx, skinColor } from './fx.ts';
 import { createInstancedLayer, type InstancedLayer } from './instanced.ts';
 import {
   createCellMaterial, createEnemyMaterial, createGroundFxMaterial, createSpriteMaterial, createVeinMaterial,
@@ -335,6 +335,7 @@ export class GameRenderer {
       else put(g.x[i]!, bob, g.z[i]!, 0.7, 0.2, 1.0, 0.9, 1);
     }
     const pr = w.projectiles;
+    const ligase = skinColor(w.weapons.find((x) => x.id === 'antibody')?.skin ?? 0, [0.55, 1.0, 0.85]);
     for (let i = 0; i < pr.n; i++) {
       if (pr.kind[i] === 1) {
         put(pr.x[i]!, 0.7, pr.z[i]!, 1.1, 0.95, 0.97, 1.0, 2);
@@ -343,7 +344,7 @@ export class GameRenderer {
       }
       const th = Math.atan2(-pr.vz[i]! * SIN_PITCH, pr.vx[i]!);
       const packed = 3 + (((th / (Math.PI * 2)) % 1) + 1) % 1 * 0.999;
-      put(pr.x[i]!, 0.8, pr.z[i]!, 2.0, 0.55, 1.0, 0.85, packed);
+      put(pr.x[i]!, 0.8, pr.z[i]!, pr.kind[i] === 2 ? 2.6 : 2.0, ligase[0]!, ligase[1]!, ligase[2]!, packed);
     }
     const sh = w.shots;
     for (let i = 0; i < sh.n; i++) {
@@ -373,12 +374,13 @@ export class GameRenderer {
     };
     for (const t of this.fx.transients) put(t.kind, t.x, t.z, t.radius, t.dir, t.half, t.t / t.dur, 1.0, t.color);
     const z = w.zones;
+    const netColor = skinColor(w.weapons.find((x) => x.id === 'nets')?.skin ?? 0, [0.35, 0.8, 1.0]);
     for (let i = 0; i < z.n; i++) {
       const life = z.life[i]!;
       const prog = life > 0.8 ? 0.2 : 0.2 + 0.8 * (1 - life / 0.8);
       if (z.kind[i] === 2) put(7, z.x[i]!, z.z[i]!, z.r[i]!, 0, z.delay[i]! > 0 ? 0 : 1, life < 0.8 ? 1 - life / 0.8 : 0, 1.0, [0.75, 0.9, 0.2]);
       else if (z.kind[i] === 1) put(6, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, life < 0.6 ? 1 - life / 0.6 : 0, 1.0, [1.0, 0.28, 0.4]);
-      else put(3, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, prog, z.delay[i]! > 0 ? 0.5 : 1.0, [0.35, 0.8, 1.0]);
+      else put(3, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, prog, z.delay[i]! > 0 ? 0.5 : 1.0, netColor);
     }
     const bl = w.blasts;
     for (let i = 0; i < bl.n; i++) put(5, bl.x[i]!, bl.z[i]!, bl.r[i]! * 1.08, 0, 0, 1 - bl.time[i]! / BLAST_WARNING, 1.0, [1.0, 0.25, 0.15]);

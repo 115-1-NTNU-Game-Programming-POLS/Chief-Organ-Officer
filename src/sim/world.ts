@@ -11,11 +11,11 @@ export type Status = 'running' | 'choosing' | 'dead';
 export type ChoiceKind = 'opening' | 'level' | 'decision';
 
 export type SimEvent =
-  | { t: 'swing'; x: number; z: number; dir: number; range: number; half: number }
-  | { t: 'beam'; x: number; z: number; dir: number; range: number; half: number }
-  | { t: 'ring'; x: number; z: number; radius: number }
-  | { t: 'netThrow'; x: number; z: number; tx: number; tz: number; radius: number }
-  | { t: 'shot'; x: number; z: number }
+  | { t: 'swing'; x: number; z: number; dir: number; range: number; half: number; skin: number }
+  | { t: 'beam'; x: number; z: number; dir: number; range: number; half: number; skin: number }
+  | { t: 'ring'; x: number; z: number; radius: number; skin: number }
+  | { t: 'netThrow'; x: number; z: number; tx: number; tz: number; radius: number; skin: number }
+  | { t: 'shot'; x: number; z: number; skin: number }
   | { t: 'hit'; x: number; z: number; marked: boolean; immune: boolean }
   | { t: 'kill'; x: number; z: number; type: number }
   | { t: 'pickup'; x: number; z: number }
@@ -79,7 +79,7 @@ export interface Gems {
 
 export interface Projectiles {
   n: number;
-  /** 0 antibody, 1 white-cell ally. */
+  /** 0 antibody, 1 white-cell ally, 2 antibody that splashes on impact. */
   kind: Uint8Array;
   x: Float32Array;
   z: Float32Array;
@@ -95,7 +95,7 @@ export interface Projectiles {
 
 export interface Zones {
   n: number;
-  /** 0 neutrophil web, 1 platelet plug, 2 bile pool. */
+  /** 0 net, 1 plug, 2 bile pool, 3 net with a stronger tick. */
   kind: Uint8Array;
   x: Float32Array;
   z: Float32Array;
@@ -151,6 +151,10 @@ export interface WeaponState {
   cd: number;
   /** Strong weapons only: seconds until the next strike inside a phase. */
   aux: number;
+  /** Bit set of the mods taken, see MOD_BIT. */
+  mods: number;
+  /** Colour skin of the latest mod taken, 0 for the default look. */
+  skin: number;
 }
 
 /** Seconds left on each temporary effect; the magnitude of an effect lives next to its timer. */

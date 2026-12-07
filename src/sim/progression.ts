@@ -1,6 +1,6 @@
 import { DECLINE_HEAL, MAX_DEBT, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, UPGRADES_PER_DECISION } from './config.ts';
 import {
-  ADAPT, BASE_WEAPON_IDS, CHARACTER_DEFS, cortisol, DECISION_DEF, DECISION_TIER_WEIGHT, DECISIONS, DUTY_IDS, EnemyType, isCharacter, isStrong, MARK_WEAPONS,
+  ADAPT, BASE_WEAPON_IDS, CHARACTER_DEFS, cortisol, MAX_MODS_PER_WEAPON, MOD_BIT, MOD_MIN_LEVEL, modCount, MODS, DECISION_DEF, DECISION_TIER_WEIGHT, DECISIONS, DUTY_IDS, EnemyType, isCharacter, isStrong, MARK_WEAPONS,
   MAX_DUTIES, MAX_DUTY_LEVEL, PERK_IDS, WEAPON_IDS, type Card, type DecisionId, type PerkId, type Stats, type WeaponId,
 } from './data.ts';
 import { damageEnemy, pushEvent, xpMul } from './combat.ts';
@@ -61,6 +61,11 @@ export function drawCards(w: World): Card[] {
     const owned = w.weapons.find((x) => x.id === id);
     if (owned && owned.level < MAX_WEAPON_LEVEL) pool.push({ card: { kind: 'weapon', id, isNew: false }, weight: 3 });
     if (!owned && !isStrong(id) && w.weapons.length < MAX_WEAPONS) pool.push({ card: { kind: 'weapon', id, isNew: true }, weight: 2.5 });
+  }
+  for (const wp of w.weapons) {
+    if (isStrong(wp.id) || wp.level < MOD_MIN_LEVEL || modCount(wp) >= MAX_MODS_PER_WEAPON) continue;
+    const open = MODS.filter((m) => m.weapon === wp.id && (wp.mods & MOD_BIT[m.id]) === 0);
+    if (open.length > 0) pool.push({ card: { kind: 'mod', id: w.rng.pick(open).id }, weight: 2.2 });
   }
   for (const id of DUTY_IDS) {
     const owned = w.duties.find((x) => x.id === id);
@@ -166,7 +171,7 @@ function heal(w: World, fraction: number): void {
 }
 
 function addWeapon(w: World, id: WeaponId): void {
-  w.weapons.push({ id, level: 1, cd: id === 'cortisol' ? cortisol(1).cycle - 1 : id === 'cytokine' ? 0 : 0.2, aux: 0 });
+  w.weapons.push({ id, level: 1, cd: id === 'cortisol' ? cortisol(1).cycle - 1 : id === 'cytokine' ? 0 : 0.2, aux: 0, mods: 0, skin: 0 });
 }
 
 function applyDecision(w: World, id: DecisionId): void {
@@ -256,6 +261,12 @@ export function applyCard(w: World, card: Card): void {
         const wp = w.weapons.find((x) => x.id === card.id);
         if (wp) wp.level = Math.min(MAX_WEAPON_LEVEL, wp.level + 1);
       }
+      break;
+    }
+    case 'mod': {
+      const def = MODS.find((m) => m.id === card.id)!;
+      const wp = w.weapons.find((x) => x.id === def.weapon);
+      if (wp) { wp.mods |= MOD_BIT[def.id]; wp.skin = def.skin; }
       break;
     }
     case 'perk': {

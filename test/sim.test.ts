@@ -409,7 +409,7 @@ describe('cortisol', () => {
   it('bursts across the screen, then suppresses marks and slows the other weapons', () => {
     const w = running(6);
     w.weapons.length = 0;
-    w.weapons.push({ id: 'complement', level: 1, cd: 0, aux: 0 });
+    w.weapons.push({ id: 'complement', level: 1, cd: 0, aux: 0, mods: 0, skin: 0 });
     applyCard(w, { kind: 'decision', id: 'cortisol' });
     spawnEnemy(w, EnemyType.Salesman, 9, 0);
     w.enemies.hp[0] = 1000;

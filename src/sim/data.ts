@@ -126,8 +126,64 @@ export interface Stats {
   maxHp: number;
 }
 
+/**
+ * Modifications a base weapon can take on top of its levels. Each changes one axis (damage, range, count, pierce, speed,
+ * shape or a special effect) and gives the weapon a colour skin; a weapon takes at most MAX_MODS_PER_WEAPON of them.
+ */
+export const MODS = [
+  { id: 'macrophage.acid', weapon: 'macrophage', axis: 'damage', skin: 6 },
+  { id: 'macrophage.reach', weapon: 'macrophage', axis: 'range', skin: 4 },
+  { id: 'macrophage.ring', weapon: 'macrophage', axis: 'shape', skin: 7 },
+  { id: 'macrophage.twin', weapon: 'macrophage', axis: 'count', skin: 2 },
+  { id: 'macrophage.rapid', weapon: 'macrophage', axis: 'speed', skin: 8 },
+  { id: 'complement.fan', weapon: 'complement', axis: 'count', skin: 3 },
+  { id: 'complement.long', weapon: 'complement', axis: 'range', skin: 4 },
+  { id: 'complement.wide', weapon: 'complement', axis: 'shape', skin: 5 },
+  { id: 'complement.deep', weapon: 'complement', axis: 'effect', skin: 2 },
+  { id: 'complement.rapid', weapon: 'complement', axis: 'speed', skin: 8 },
+  { id: 'inflammation.echo', weapon: 'inflammation', axis: 'count', skin: 4 },
+  { id: 'inflammation.broad', weapon: 'inflammation', axis: 'range', skin: 1 },
+  { id: 'inflammation.surge', weapon: 'inflammation', axis: 'damage', skin: 6 },
+  { id: 'inflammation.lull', weapon: 'inflammation', axis: 'effect', skin: 5 },
+  { id: 'inflammation.rapid', weapon: 'inflammation', axis: 'speed', skin: 8 },
+  { id: 'nets.twin', weapon: 'nets', axis: 'count', skin: 3 },
+  { id: 'nets.big', weapon: 'nets', axis: 'range', skin: 1 },
+  { id: 'nets.lasting', weapon: 'nets', axis: 'effect', skin: 5 },
+  { id: 'nets.digest', weapon: 'nets', axis: 'damage', skin: 6 },
+  { id: 'nets.rapid', weapon: 'nets', axis: 'speed', skin: 8 },
+  { id: 'antibody.volley', weapon: 'antibody', axis: 'count', skin: 3 },
+  { id: 'antibody.pierce', weapon: 'antibody', axis: 'pierce', skin: 7 },
+  { id: 'antibody.heavy', weapon: 'antibody', axis: 'damage', skin: 6 },
+  { id: 'antibody.swift', weapon: 'antibody', axis: 'speed', skin: 4 },
+  { id: 'antibody.burst', weapon: 'antibody', axis: 'effect', skin: 2 },
+] as const;
+export type ModId = (typeof MODS)[number]['id'];
+export type ModDef = (typeof MODS)[number];
+export const MAX_MODS_PER_WEAPON = 3;
+export const MOD_MIN_LEVEL = 2;
+
+/** One bit per mod, numbered inside its own weapon, so a weapon's mods fit in a single integer. */
+export const MOD_BIT: Record<ModId, number> = (() => {
+  const seen: Partial<Record<BaseWeaponId, number>> = {};
+  const out = {} as Record<ModId, number>;
+  for (const m of MODS) {
+    const n = seen[m.weapon] ?? 0;
+    seen[m.weapon] = n + 1;
+    out[m.id] = 1 << n;
+  }
+  return out;
+})();
+
+export const hasMod = (wp: { mods: number }, id: ModId): boolean => (wp.mods & MOD_BIT[id]) !== 0;
+export const modCount = (wp: { mods: number }): number => {
+  let n = 0;
+  for (let b = wp.mods; b > 0; b >>= 1) n += b & 1;
+  return n;
+};
+
 export type Card =
   | { kind: 'weapon'; id: WeaponId; isNew: boolean }
+  | { kind: 'mod'; id: ModId }
   | { kind: 'perk'; id: PerkId }
   | { kind: 'heal' }
   | { kind: 'bonus' }

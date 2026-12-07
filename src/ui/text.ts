@@ -1,4 +1,4 @@
-import { ADRENALINE_TRIGGER, BACKLASH_EVERY, CHARACTER_DEFS, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, MEAL_DURATION, type Card, type CharacterId, type DecisionId, type DutyId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
+import { ADRENALINE_TRIGGER, BACKLASH_EVERY, CHARACTER_DEFS, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, hasMod, modCount, type Card, type CharacterId, type DecisionId, type DutyId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -138,7 +138,10 @@ export interface BuildItem {
 /** Everything the walker carries, for the pause screen: weapons, duties, then passive perks. */
 export function buildSummary(w: World): BuildItem[] {
   const items: BuildItem[] = [];
-  for (const x of w.weapons) items.push({ icon: ICONS[x.id] ?? '', name: WEAPONS[x.id].title, level: x.level, body: WEAPONS[x.id].body, kind: 'weapon' });
+  for (const x of w.weapons) {
+    const taken = MODS.filter((m) => m.weapon === x.id && hasMod(x, m.id)).map((m) => MOD_TEXT[m.id].title);
+    items.push({ icon: ICONS[x.id] ?? '', name: WEAPONS[x.id].title, level: x.level, body: taken.length > 0 ? `改造：${taken.join('、')}` : WEAPONS[x.id].body, kind: 'weapon' });
+  }
   for (const x of w.duties) items.push({ icon: ICONS[x.id] ?? '', name: DUTIES[x.id].title, level: x.level, body: DUTIES[x.id].body, kind: 'duty' });
   for (const [id, lv] of Object.entries(w.perkLevels)) {
     const p = PERKS[id as PerkId];
@@ -151,6 +154,40 @@ export const WEAPON_NAMES: Record<WeaponId, string> = {
   macrophage: WEAPONS.macrophage.title, complement: WEAPONS.complement.title, inflammation: WEAPONS.inflammation.title,
   nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title, cytokine: WEAPONS.cytokine.title, cortisol: WEAPONS.cortisol.title,
 };
+
+const MOD_AXIS: Record<ModDef['axis'], string> = {
+  damage: '傷害', range: '範圍', count: '數量', pierce: '穿透', speed: '速度', shape: '形狀', effect: '特效',
+};
+
+const MOD_TEXT: Record<ModId, { title: string; body: string }> = {
+  'macrophage.acid': { title: '強酸環境', body: '傷害 +40%。' },
+  'macrophage.reach': { title: '遠端釋放', body: '範圍 +35%。' },
+  'macrophage.ring': { title: '環形釋放', body: '改成朝四面八方一整圈，傷害 -15%。' },
+  'macrophage.twin': { title: '雙向釋放', body: '同時朝相反方向再釋放一次。' },
+  'macrophage.rapid': { title: '快速循環', body: '冷卻時間縮短 25%。' },
+  'complement.fan': { title: '分叉標記', body: '同時朝兩側各多噴一束，共三束。' },
+  'complement.long': { title: '長程標記', body: '射程 +40%。' },
+  'complement.wide': { title: '寬幅附著', body: '扇形角度加寬 80%。' },
+  'complement.deep': { title: '深度標記', body: '標記時間 +80%，傷害 +25%。' },
+  'complement.rapid': { title: '快速循環', body: '冷卻時間縮短 25%。' },
+  'inflammation.echo': { title: '回波', body: '緊接著再擴散一圈更大的波，傷害為 60%。' },
+  'inflammation.broad': { title: '擴大波幅', body: '半徑 +35%。' },
+  'inflammation.surge': { title: '強訊號', body: '傷害 +40%，擊退 +50%。' },
+  'inflammation.lull': { title: '滯留抑制', body: '被波掃到的敵人減速 2 秒。' },
+  'inflammation.rapid': { title: '快速循環', body: '冷卻時間縮短 25%。' },
+  'nets.twin': { title: '雙重包裹', body: '一次投出兩個自噬體，落在不同的敵群上。' },
+  'nets.big': { title: '大型自噬體', body: '範圍 +40%。' },
+  'nets.lasting': { title: '緩慢降解', body: '持續時間 +60%。' },
+  'nets.digest': { title: '強力降解', body: '每次傷害變成 2.5 倍。' },
+  'nets.rapid': { title: '快速循環', body: '冷卻時間縮短 25%。' },
+  'antibody.volley': { title: '齊射', body: '每次多發射 2 顆。' },
+  'antibody.pierce': { title: '穿透', body: '每顆可多穿透 2 隻敵人。' },
+  'antibody.heavy': { title: '重鏈', body: '傷害 +50%。' },
+  'antibody.swift': { title: '高速', body: '冷卻時間縮短 25%，飛行速度 +30%。' },
+  'antibody.burst': { title: '連鎖爆裂', body: '命中時對周圍的敵人造成 50% 傷害。' },
+};
+
+export const modTitle = (id: ModId): string => MOD_TEXT[id].title;
 
 const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '蛋白質聚集體', '巨型病毒', '出芽病毒', '病毒工廠', '出芽顆粒', '巨型病毒的囊泡炸彈', '膽汁池'];
 
@@ -200,6 +237,19 @@ export function describeCard(card: Card, w: World): CardView {
         body: t.body,
         level: card.isNew ? 'Lv 1' : `Lv ${owned?.level ?? 1} → ${(owned?.level ?? 1) + 1}`,
         icon: ICONS[card.id]!,
+        tone: 'weapon',
+      };
+    }
+    case 'mod': {
+      const def = MODS.find((m) => m.id === card.id)!;
+      const own = w.weapons.find((x) => x.id === def.weapon);
+      const have = own ? modCount(own) : 0;
+      return {
+        title: MOD_TEXT[card.id].title,
+        tag: `改造・${MOD_AXIS[def.axis]}`,
+        body: `${WEAPONS[def.weapon].title}：${MOD_TEXT[card.id].body}`,
+        level: `改造 ${have} → ${have + 1} / ${MAX_MODS_PER_WEAPON}`,
+        icon: ICONS[def.weapon]!,
         tone: 'weapon',
       };
     }

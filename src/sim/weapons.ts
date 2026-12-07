@@ -1,7 +1,7 @@
 import { BILE_ENEMY_DAMAGE, BILE_PLAYER_DAMAGE, BILE_TICK, MAX_PROJECTILES, MAX_ZONES } from './config.ts';
 import { contactScale, hpScale } from './difficulty.ts';
 import {
-  ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, complement, cortisol, cough, cytokine, fever, inflammation, isStrong, macrophage, nets, plug, present, summon,
+  ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, complement, cortisol, cough, cytokine, fever, hasMod, inflammation, isStrong, macrophage, nets, plug, present, summon,
   type BaseWeaponId, type StrongWeaponId,
 } from './data.ts';
 import { damageEnemy, hurtPlayer, pushEvent } from './combat.ts';
@@ -34,66 +34,103 @@ function hitCone(w: World, dir: number, range: number, half: number, apply: (i: 
   }
 }
 
-function fire(w: World, id: BaseWeaponId, lv: number): boolean {
-  const p = w.player, e = w.enemies, s = w.stats;
-  switch (id) {
+/** Reach of the burst mod around the enemy a ligase hits. */
+const SPLASH_RADIUS = 1.8;
+
+/** Distance from the captain at which a net can be thrown. */
+const NET_REACH = 10;
+
+type BaseWeapon = WeaponState & { id: BaseWeaponId };
+
+function fire(w: World, wp: BaseWeapon): boolean {
+  const p = w.player, e = w.enemies, s = w.stats, lv = wp.level, skin = wp.skin;
+  switch (wp.id) {
     case 'macrophage': {
-      const b = macrophage(lv), range = b.range * s.area;
+      const b = macrophage(lv), range = b.range * s.area * (hasMod(wp, 'macrophage.reach') ? 1.35 : 1);
+      const ring = hasMod(wp, 'macrophage.ring');
+      const half = ring ? Math.PI : b.half;
+      const dmg = b.dmg * (hasMod(wp, 'macrophage.acid') ? 1.4 : 1) * (ring ? 0.85 : 1);
       const t = nearestEnemy(w, p.x, p.z, range + 1.5);
       if (t < 0) return false;
       const dir = Math.atan2(e.z[t]! - p.z, e.x[t]! - p.x);
-      pushEvent(w, { t: 'swing', x: p.x, z: p.z, dir, range, half: b.half });
-      hitCone(w, dir, range, b.half, (i, nx, nz) => damageEnemy(w, i, b.dmg, { src: 'macrophage', knock: b.knock, kx: nx, kz: nz }));
+      const swings = hasMod(wp, 'macrophage.twin') && !ring ? [dir, dir + Math.PI] : [dir];
+      for (const d of swings) {
+        pushEvent(w, { t: 'swing', x: p.x, z: p.z, dir: d, range, half, skin });
+        hitCone(w, d, range, half, (i, nx, nz) => damageEnemy(w, i, dmg, { src: 'macrophage', knock: b.knock, kx: nx, kz: nz }));
+      }
       return true;
     }
     case 'complement': {
-      const f = complement(lv), range = f.range * s.area;
+      const f = complement(lv), range = f.range * s.area * (hasMod(wp, 'complement.long') ? 1.4 : 1);
+      const half = f.half * (hasMod(wp, 'complement.wide') ? 1.8 : 1);
+      const deep = hasMod(wp, 'complement.deep');
       const t = nearestEnemy(w, p.x, p.z, range);
       if (t < 0) return false;
       const dir = Math.atan2(e.z[t]! - p.z, e.x[t]! - p.x);
-      pushEvent(w, { t: 'beam', x: p.x, z: p.z, dir, range, half: f.half });
-      hitCone(w, dir, range, f.half, (i) => damageEnemy(w, i, f.dmg, { src: 'complement', mark: f.mark }));
+      const fan = hasMod(wp, 'complement.fan') ? [0, half * 1.8, -half * 1.8] : [0];
+      for (const off of fan) {
+        pushEvent(w, { t: 'beam', x: p.x, z: p.z, dir: dir + off, range, half, skin });
+        hitCone(w, dir + off, range, half, (i) => damageEnemy(w, i, f.dmg * (deep ? 1.25 : 1), { src: 'complement', mark: f.mark * (deep ? 1.8 : 1) }));
+      }
       return true;
     }
     case 'inflammation': {
-      const r = inflammation(lv), radius = r.radius * s.area;
+      const r = inflammation(lv), radius = r.radius * s.area * (hasMod(wp, 'inflammation.broad') ? 1.35 : 1);
+      const surge = hasMod(wp, 'inflammation.surge'), lull = hasMod(wp, 'inflammation.lull');
       if (nearestEnemy(w, p.x, p.z, radius * 1.2) < 0) return false;
-      pushEvent(w, { t: 'ring', x: p.x, z: p.z, radius });
-      const cnt = queryGrid(w.grid, e.x, e.z, p.x, p.z, radius, w.scratch);
-      for (let k = 0; k < cnt; k++) {
-        const i = w.scratch[k]!;
-        const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z, d = Math.hypot(dx, dz) || 1;
-        damageEnemy(w, i, r.dmg, { src: 'inflammation', area: true, knock: r.knock, kx: dx / d, kz: dz / d });
+      const waves = hasMod(wp, 'inflammation.echo') ? [[1, 1], [1.5, 0.6]] : [[1, 1]];
+      for (const [scale, power] of waves) {
+        const rr = radius * scale!;
+        pushEvent(w, { t: 'ring', x: p.x, z: p.z, radius: rr, skin });
+        const cnt = queryGrid(w.grid, e.x, e.z, p.x, p.z, rr, w.scratch);
+        for (let k = 0; k < cnt; k++) {
+          const i = w.scratch[k]!;
+          const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z, d = Math.hypot(dx, dz) || 1;
+          damageEnemy(w, i, r.dmg * (surge ? 1.4 : 1) * power!, { src: 'inflammation', area: true, knock: r.knock * (surge ? 1.5 : 1), kx: dx / d, kz: dz / d });
+          if (lull && e.alive[i]) e.slow[i] = Math.max(e.slow[i]!, 2);
+        }
       }
       return true;
     }
     case 'nets': {
-      const n = nets(lv), radius = n.radius * s.area;
-      if (w.zones.n >= MAX_ZONES) return false;
+      const n = nets(lv), radius = n.radius * s.area * (hasMod(wp, 'nets.big') ? 1.4 : 1);
+      const life = n.life * (hasMod(wp, 'nets.lasting') ? 1.6 : 1);
+      const kind = hasMod(wp, 'nets.digest') ? 3 : 0;
       const pool = w.scratch.subarray(0, 100);
-      const cnt = queryGrid(w.grid, e.x, e.z, p.x, p.z, 10, pool);
+      const cnt = queryGrid(w.grid, e.x, e.z, p.x, p.z, NET_REACH, pool);
       if (cnt === 0) return false;
-      let best = -1, bestN = -1;
-      const tries = Math.min(6, cnt);
-      for (let k = 0; k < tries; k++) {
-        const i = pool[w.rng.int(cnt)]!;
-        if (!e.alive[i]) continue;
-        const near = queryGrid(w.grid, e.x, e.z, e.x[i]!, e.z[i]!, radius, w.scratch.subarray(100));
-        if (near > bestN) { bestN = near; best = i; }
+      const throws = hasMod(wp, 'nets.twin') ? 2 : 1;
+      let placed = 0;
+      for (let rep = 0; rep < throws && w.zones.n < MAX_ZONES; rep++) {
+        let best = -1, bestN = -1;
+        const tries = Math.min(6, cnt);
+        for (let k = 0; k < tries; k++) {
+          const i = pool[w.rng.int(cnt)]!;
+          if (!e.alive[i]) continue;
+          if (rep > 0 && Math.hypot(e.x[i]! - w.zones.x[w.zones.n - 1]!, e.z[i]! - w.zones.z[w.zones.n - 1]!) < radius) continue;
+          const near = queryGrid(w.grid, e.x, e.z, e.x[i]!, e.z[i]!, radius, w.scratch.subarray(100));
+          if (near > bestN) { bestN = near; best = i; }
+        }
+        if (best < 0) continue;
+        const z = w.zones, k = z.n++;
+        z.kind[k] = kind;
+        z.x[k] = e.x[best]!; z.z[k] = e.z[best]!; z.r[k] = radius; z.life[k] = life; z.delay[k] = 0.45; z.tick[k] = 0;
+        pushEvent(w, { t: 'netThrow', x: p.x, z: p.z, tx: z.x[k]!, tz: z.z[k]!, radius, skin });
+        placed++;
       }
-      if (best < 0) return false;
-      const z = w.zones, k = z.n++;
-      z.kind[k] = 0;
-      z.x[k] = e.x[best]!; z.z[k] = e.z[best]!; z.r[k] = radius; z.life[k] = n.life; z.delay[k] = 0.45; z.tick[k] = 0;
-      pushEvent(w, { t: 'netThrow', x: p.x, z: p.z, tx: z.x[k]!, tz: z.z[k]!, radius });
-      return true;
+      return placed > 0;
     }
     case 'antibody': {
       const a = antibody(lv);
+      const count = a.count + (hasMod(wp, 'antibody.volley') ? 2 : 0);
+      const pierce = a.pierce + (hasMod(wp, 'antibody.pierce') ? 2 : 0);
+      const dmg = a.dmg * (hasMod(wp, 'antibody.heavy') ? 1.5 : 1);
+      const speed = a.speed * (hasMod(wp, 'antibody.swift') ? 1.3 : 1);
+      const kind = hasMod(wp, 'antibody.burst') ? 2 : 0;
       const cnt = queryGrid(w.grid, e.x, e.z, p.x, p.z, 12, w.scratch);
       if (cnt === 0) return false;
       const taken: number[] = [];
-      for (let shot = 0; shot < a.count && w.projectiles.n < MAX_PROJECTILES; shot++) {
+      for (let shot = 0; shot < count && w.projectiles.n < MAX_PROJECTILES; shot++) {
         let best = -1, bestD = Infinity;
         for (let k = 0; k < cnt; k++) {
           const i = w.scratch[k]!;
@@ -103,14 +140,14 @@ function fire(w: World, id: BaseWeaponId, lv: number): boolean {
         }
         if (best < 0) break;
         taken.push(best);
-        const dir = Math.atan2(e.z[best]! - p.z, e.x[best]! - p.x) + (shot - (a.count - 1) / 2) * 0.18;
+        const dir = Math.atan2(e.z[best]! - p.z, e.x[best]! - p.x) + (shot - (count - 1) / 2) * 0.18;
         const pr = w.projectiles, j = pr.n++;
-        pr.kind[j] = 0;
+        pr.kind[j] = kind;
         pr.x[j] = p.x; pr.z[j] = p.z;
-        pr.vx[j] = Math.cos(dir) * a.speed; pr.vz[j] = Math.sin(dir) * a.speed;
-        pr.life[j] = 2.5; pr.dmg[j] = a.dmg; pr.pierce[j] = a.pierce; pr.mark[j] = a.mark;
+        pr.vx[j] = Math.cos(dir) * speed; pr.vz[j] = Math.sin(dir) * speed;
+        pr.life[j] = 2.5; pr.dmg[j] = dmg; pr.pierce[j] = pierce; pr.mark[j] = a.mark;
         pr.targetUid[j] = e.uid[best]!; pr.lastUid[j] = 0;
-        pushEvent(w, { t: 'shot', x: p.x, z: p.z });
+        pushEvent(w, { t: 'shot', x: p.x, z: p.z, skin });
       }
       return taken.length > 0;
     }
@@ -125,10 +162,16 @@ const COOLDOWN: Record<BaseWeaponId, (lv: number) => number> = {
   antibody: (lv) => antibody(lv).cd,
 };
 
-function cooldownMul(w: World, id: BaseWeaponId): number {
+const RAPID: Record<BaseWeaponId, 'macrophage.rapid' | 'complement.rapid' | 'inflammation.rapid' | 'nets.rapid' | 'antibody.swift'> = {
+  macrophage: 'macrophage.rapid', complement: 'complement.rapid', inflammation: 'inflammation.rapid', nets: 'nets.rapid', antibody: 'antibody.swift',
+};
+
+function cooldownMul(w: World, wp: BaseWeapon): number {
+  const id = wp.id;
   const t = w.timers;
   let m = t.suppress > 0 ? t.suppressCd : 1;
   if (t.overdrive > 0 && (id === 'antibody' || id === 'inflammation')) m *= 1.5;
+  if (hasMod(wp, RAPID[id])) m *= 0.75;
   return m;
 }
 
@@ -294,7 +337,8 @@ export function updateWeapons(w: World, dt: number): void {
     }
     wp.cd -= dt;
     if (wp.cd > 0 || !armed) continue;
-    if (fire(w, wp.id, wp.level)) wp.cd = COOLDOWN[wp.id](wp.level) * w.stats.cooldown * cooldownMul(w, wp.id);
+    const bw = wp as BaseWeapon;
+    if (fire(w, bw)) wp.cd = COOLDOWN[bw.id](wp.level) * w.stats.cooldown * cooldownMul(w, bw);
     else wp.cd = 0;
   }
 }
@@ -343,6 +387,13 @@ export function updateProjectiles(w: World, dt: number): void {
         if (e.uid[i] === pr.lastUid[k]) continue;
         damageEnemy(w, i, pr.dmg[k]!, { src: 'antibody', mark: pr.mark[k]!, knock: 1.5, kx: pr.vx[k]! * 0.1, kz: pr.vz[k]! * 0.1 });
         pr.lastUid[k] = e.uid[i]!;
+        if (pr.kind[k] === 2) {
+          const hx = e.x[i]!, hz = e.z[i]!, near = queryGrid(w.grid, e.x, e.z, hx, hz, SPLASH_RADIUS, w.scratch);
+          for (let s = 0; s < near; s++) {
+            const o = w.scratch[s]!;
+            if (o !== i && e.alive[o]) damageEnemy(w, o, pr.dmg[k]! * 0.5, { src: 'antibody', area: true });
+          }
+        }
         if (pr.pierce[k]! > 0) pr.pierce[k] = pr.pierce[k]! - 1;
         else remove = true;
         break;
@@ -393,7 +444,7 @@ export function updateZones(w: World, dt: number): void {
           continue;
         }
         e.slow[i] = Math.max(e.slow[i]!, 0.25);
-        if (strike) damageEnemy(w, i, nets(1).dmg, { src: 'nets', area: true });
+        if (strike) damageEnemy(w, i, nets(1).dmg * (z.kind[k] === 3 ? 2.5 : 1), { src: 'nets', area: true });
       }
     }
     if (z.life[k]! <= 0) {

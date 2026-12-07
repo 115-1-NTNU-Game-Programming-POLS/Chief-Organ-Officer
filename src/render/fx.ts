@@ -15,6 +15,12 @@ const PULSE_COLORS: readonly Rgb[] = [
   [1.0, 0.2, 0.65], [0.75, 0.85, 1.0], [1.0, 0.9, 0.45], [1.0, 0.45, 0.2], [0.9, 1.0, 0.9], [0.5, 1.0, 0.5],
 ];
 
+/** Colour skins a weapon takes on from its latest mod; 0 keeps the weapon's own colour. */
+const SKIN_COLORS: readonly Rgb[] = [
+  [1, 1, 1], [0.3, 1.0, 0.6], [1.0, 0.8, 0.3], [1.0, 0.35, 0.8], [0.4, 0.75, 1.0], [0.7, 0.5, 1.0], [1.0, 0.3, 0.3], [0.7, 1.0, 0.3], [1.0, 1.0, 1.0],
+];
+export const skinColor = (skin: number, fallback: Rgb): Rgb => (skin > 0 ? SKIN_COLORS[skin] ?? fallback : fallback);
+
 export const ENEMY_COLORS: readonly Rgb[] = [
   [1.0, 0.28, 0.52],
   [1.0, 0.72, 0.2],
@@ -137,15 +143,15 @@ export class Fx {
           this.shake = Math.max(this.shake, 0.35 * rf);
           break;
         case 'swing':
-          this.addTransient({ kind: 1, x: e.x, z: e.z, radius: e.range + 0.3, dir: e.dir, half: e.half, t: 0, dur: 0.2, follow: true, color: [0.6, 1.0, 0.95] });
+          this.addTransient({ kind: 1, x: e.x, z: e.z, radius: e.range + 0.3, dir: e.dir, half: e.half, t: 0, dur: 0.2, follow: true, color: skinColor(e.skin, [0.6, 1.0, 0.95]) });
           break;
         case 'beam':
-          this.addTransient({ kind: 2, x: e.x, z: e.z, radius: e.range, dir: e.dir, half: e.half, t: 0, dur: 0.25, follow: true, color: [1.0, 0.95, 0.7] });
-          this.flashLight(e.x + Math.cos(e.dir) * 3, e.z + Math.sin(e.dir) * 3, [1.0, 0.95, 0.7], 5, 0.2);
+          this.addTransient({ kind: 2, x: e.x, z: e.z, radius: e.range, dir: e.dir, half: e.half, t: 0, dur: 0.25, follow: true, color: skinColor(e.skin, [1.0, 0.95, 0.7]) });
+          this.flashLight(e.x + Math.cos(e.dir) * 3, e.z + Math.sin(e.dir) * 3, skinColor(e.skin, [1.0, 0.95, 0.7]), 5, 0.2);
           break;
         case 'ring':
-          this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: 0.55, follow: true, color: [0.45, 0.8, 1.0] });
-          this.flashLight(e.x, e.z, [0.45, 0.8, 1.0], 8, 0.3);
+          this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: 0.55, follow: true, color: skinColor(e.skin, [0.45, 0.8, 1.0]) });
+          this.flashLight(e.x, e.z, skinColor(e.skin, [0.45, 0.8, 1.0]), 8, 0.3);
           this.shake = Math.max(this.shake, 0.12 * rf);
           break;
         case 'pulse': {
@@ -188,12 +194,12 @@ export class Fx {
           const steps = 6;
           for (let s = 1; s <= steps; s++) {
             const f = s / steps;
-            this.emit(e.x + (e.tx - e.x) * f, 0.9 - 0.5 * f, e.z + (e.tz - e.z) * f, 1, 0.5, 0.25, 0.2, [0.4, 0.8, 1.0], 0.3);
+            this.emit(e.x + (e.tx - e.x) * f, 0.9 - 0.5 * f, e.z + (e.tz - e.z) * f, 1, 0.5, 0.25, 0.2, skinColor(e.skin, [0.4, 0.8, 1.0]), 0.3);
           }
           break;
         }
         case 'shot':
-          this.emit(e.x, 0.8, e.z, 3, 3, 0.2, 0.18, [0.5, 1.0, 0.8]);
+          this.emit(e.x, 0.8, e.z, 3, 3, 0.2, 0.18, skinColor(e.skin, [0.5, 1.0, 0.8]));
           break;
         case 'levelup':
           this.emit(this.playerX, 0.8, this.playerZ, 40, 9, 0.9, 0.4, [0.5, 1.0, 0.9], 1.4, -1);

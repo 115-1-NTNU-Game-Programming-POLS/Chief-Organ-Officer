@@ -1,0 +1,189 @@
+import { describe, expect, it } from 'vitest';
+import { applyCard, drawCards } from '../src/sim/progression.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import {
+  BASE_WEAPON_IDS, EnemyType, hasMod, MAX_MODS_PER_WEAPON, MOD_BIT, MOD_MIN_LEVEL, modCount, MODS, type BaseWeaponId, type ModId,
+} from '../src/sim/data.ts';
+import { chooseCard, createGame, stepWorld } from '../src/sim/index.ts';
+import type { World } from '../src/sim/world.ts';
+
+const idle = { x: 0, z: 0 };
+
+function armed(id: BaseWeaponId, mods: readonly ModId[], level: number): World {
+  const w = createGame(31);
+  chooseCard(w, 0);
+  w.enemies.n = 0;
+  w.weapons.length = 0;
+  w.spawnAcc = -1e9;
+  w.burstAcc = 1e9;
+  w.player.hp = w.stats.maxHp = 1e6;
+  const wp = { id, level, cd: 0, aux: 0, mods: 0, skin: 0 };
+  for (const m of mods) wp.mods |= MOD_BIT[m];
+  w.weapons.push(wp);
+  return w;
+}
+
+function put(w: World, x: number, z: number): number {
+  spawnEnemy(w, EnemyType.Collector, x, z);
+  return w.enemies.n - 1;
+}
+
+const polar = (r: number, deg: number): [number, number] => [r * Math.cos((deg * Math.PI) / 180), r * Math.sin((deg * Math.PI) / 180)];
+
+function tick(w: World, n = 1): void {
+  for (let k = 0; k < n; k++) { w.player.invuln = 1; stepWorld(w, idle); }
+}
+
+const count = (w: World, t: string) => w.events.filter((e) => e.t === t).length;
+
+type Probe = Record<string, number>;
+
+function probe(id: BaseWeaponId, mods: readonly ModId[]): Probe {
+  switch (id) {
+    case 'macrophage': {
+      const w = armed(id, mods, 3);
+      const spots = [polar(1.5, 0), polar(4.4, 0), polar(2, 180)];
+      const ids = spots.map(([x, z]) => put(w, x!, z!));
+      const hp0 = ids.map((i) => w.enemies.hp[i]!);
+      tick(w);
+      const hit = ids.map((i, k) => hp0[k]! - w.enemies.hp[i]!);
+      return { near: hit[0]!, far: hit[1]!, behind: hit[2]!, swings: count(w, 'swing'), cd: w.weapons[0]!.cd };
+    }
+    case 'complement': {
+      const w = armed(id, mods, 3);
+      const spots = [polar(4, 0), polar(11, 0), polar(5, 30), polar(5, 38)];
+      const ids = spots.map(([x, z]) => put(w, x!, z!));
+      const hp0 = ids.map((i) => w.enemies.hp[i]!);
+      tick(w);
+      const hit = ids.map((i, k) => hp0[k]! - w.enemies.hp[i]!);
+      return { near: hit[0]!, far: hit[1]!, side30: hit[2]!, side38: hit[3]!, mark: w.enemies.mark[ids[0]!]!, beams: count(w, 'beam'), cd: w.weapons[0]!.cd };
+    }
+    case 'inflammation': {
+      const w = armed(id, mods, 3);
+      const spots = [polar(3, 0), polar(6.2, 90), polar(7.2, 180)];
+      const ids = spots.map(([x, z]) => put(w, x!, z!));
+      const hp0 = ids.map((i) => w.enemies.hp[i]!);
+      tick(w);
+      const hit = ids.map((i, k) => hp0[k]! - w.enemies.hp[i]!);
+      return { inner: hit[0]!, mid: hit[1]!, outer: hit[2]!, slow: w.enemies.slow[ids[0]!]!, rings: count(w, 'ring'), cd: w.weapons[0]!.cd };
+    }
+    case 'nets': {
+      const w = armed(id, mods, 3);
+      for (const [x, z] of [polar(5, 0), polar(5.3, 12), polar(4.7, -10), polar(6, 180), polar(6.3, 190), polar(5.8, 170)]) put(w, x!, z!);
+      tick(w);
+      const z = w.zones;
+      return { zones: z.n, kind: z.kind[0]!, radius: z.r[0]!, life: z.life[0]!, cd: w.weapons[0]!.cd };
+    }
+    case 'antibody': {
+      const w = armed(id, mods, 1);
+      put(w, 4, 0);
+      const b = put(w, 4, 1.2);
+      put(w, -6, 0);
+      const hp0 = w.enemies.hp[b]!;
+      tick(w);
+      const pr = w.projectiles;
+      const out = { shots: pr.n, pierce: pr.pierce[0]!, dmg: pr.dmg[0]!, speed: Math.hypot(pr.vx[0]!, pr.vz[0]!), kind: pr.kind[0]!, cd: w.weapons[0]!.cd };
+      tick(w, 45);
+      return { ...out, splash: hp0 - w.enemies.hp[b]! };
+    }
+  }
+}
+
+const base: Record<BaseWeaponId, Probe> = Object.fromEntries(BASE_WEAPON_IDS.map((id) => [id, probe(id, [])])) as Record<BaseWeaponId, Probe>;
+
+/** What each mod must change, read against the same fight without it. */
+const EXPECT: Record<ModId, (m: Probe, b: Probe) => boolean> = {
+  'macrophage.acid': (m, b) => m.near > b.near * 1.3,
+  'macrophage.reach': (m, b) => m.far > 0 && b.far === 0,
+  'macrophage.ring': (m, b) => m.behind > 0 && b.behind === 0 && m.near < b.near,
+  'macrophage.twin': (m, b) => m.behind > 0 && b.behind === 0 && m.swings === 2 && m.near >= b.near,
+  'macrophage.rapid': (m, b) => m.cd < b.cd * 0.8,
+  'complement.fan': (m, b) => m.beams === 3 && b.beams === 1 && m.side38 > 0 && b.side38 === 0,
+  'complement.long': (m, b) => m.far > 0 && b.far === 0,
+  'complement.wide': (m, b) => m.side30 > 0 && b.side30 === 0 && m.beams === 1,
+  'complement.deep': (m, b) => m.mark > b.mark * 1.5 && m.near > b.near,
+  'complement.rapid': (m, b) => m.cd < b.cd * 0.8,
+  'inflammation.echo': (m, b) => m.rings === 2 && b.rings === 1 && m.outer > 0 && b.outer === 0,
+  'inflammation.broad': (m, b) => m.mid > 0 && b.mid === 0,
+  'inflammation.surge': (m, b) => m.inner > b.inner * 1.3,
+  'inflammation.lull': (m, b) => m.slow > 1 && b.slow === 0,
+  'inflammation.rapid': (m, b) => m.cd < b.cd * 0.8,
+  'nets.twin': (m, b) => m.zones === 2 && b.zones === 1,
+  'nets.big': (m, b) => m.radius > b.radius * 1.3,
+  'nets.lasting': (m, b) => m.life > b.life * 1.4,
+  'nets.digest': (m, b) => m.kind === 3 && b.kind === 0,
+  'nets.rapid': (m, b) => m.cd < b.cd * 0.8,
+  'antibody.volley': (m, b) => m.shots === b.shots + 2,
+  'antibody.pierce': (m, b) => m.pierce === b.pierce + 2,
+  'antibody.heavy': (m, b) => m.dmg > b.dmg * 1.4,
+  'antibody.swift': (m, b) => m.speed > b.speed * 1.2 && m.cd < b.cd * 0.8,
+  'antibody.burst': (m, b) => m.kind === 2 && m.splash > b.splash,
+};
+
+describe('weapon mods', () => {
+  it('has a distinct bit for every mod of a weapon and an expectation for every mod', () => {
+    for (const id of BASE_WEAPON_IDS) {
+      const own = MODS.filter((m) => m.weapon === id);
+      expect(new Set(own.map((m) => MOD_BIT[m.id])).size).toBe(own.length);
+    }
+    expect(Object.keys(EXPECT).sort()).toEqual(MODS.map((m) => m.id).sort());
+  });
+
+  for (const def of MODS) {
+    it(`${def.id} changes the fight the way it says`, () => {
+      const m = probe(def.weapon, [def.id]);
+      expect(EXPECT[def.id](m, base[def.weapon])).toBe(true);
+    });
+  }
+
+  it('leaves the baseline fights doing something, so the comparisons mean anything', () => {
+    expect(base.macrophage.near).toBeGreaterThan(0);
+    expect(base.complement.near).toBeGreaterThan(0);
+    expect(base.inflammation.inner).toBeGreaterThan(0);
+    expect(base.nets.zones).toBe(1);
+    expect(base.antibody.shots).toBe(1);
+  });
+
+  it('applies a mod card to the weapon and gives it the mod skin', () => {
+    const w = armed('macrophage', [], 2);
+    applyCard(w, { kind: 'mod', id: 'macrophage.ring' });
+    const wp = w.weapons[0]!;
+    expect(hasMod(wp, 'macrophage.ring')).toBe(true);
+    expect(hasMod(wp, 'macrophage.acid')).toBe(false);
+    expect(wp.skin).toBe(MODS.find((m) => m.id === 'macrophage.ring')!.skin);
+    expect(modCount(wp)).toBe(1);
+  });
+
+  it('offers mods only for weapons at the minimum level, never more than the cap, and never ones already taken', () => {
+    const seen = new Set<string>();
+    const low = armed('macrophage', [], MOD_MIN_LEVEL - 1);
+    for (let k = 0; k < 60; k++) for (const c of drawCards(low)) if (c.kind === 'mod') seen.add(c.id);
+    expect(seen.size).toBe(0);
+
+    const mid = armed('macrophage', ['macrophage.acid'], MOD_MIN_LEVEL);
+    for (let k = 0; k < 120; k++) for (const c of drawCards(mid)) if (c.kind === 'mod') seen.add(c.id);
+    expect(seen.size).toBeGreaterThan(1);
+    expect(seen.has('macrophage.acid')).toBe(false);
+    for (const id of seen) expect(MODS.find((m) => m.id === id)!.weapon).toBe('macrophage');
+
+    const full = armed('macrophage', ['macrophage.acid', 'macrophage.reach', 'macrophage.rapid'], 5);
+    expect(modCount(full.weapons[0]!)).toBe(MAX_MODS_PER_WEAPON);
+    for (let k = 0; k < 60; k++) for (const c of drawCards(full)) expect(c.kind).not.toBe('mod');
+  });
+
+  it('never offers mods for strong weapons', () => {
+    const w = armed('macrophage', [], 3);
+    w.weapons.length = 0;
+    w.weapons.push({ id: 'cytokine', level: 3, cd: 0, aux: 0, mods: 0, skin: 0 });
+    for (let k = 0; k < 60; k++) for (const c of drawCards(w)) expect(c.kind).not.toBe('mod');
+  });
+
+  it('cancels out when removed again: the same fight without the bit equals the baseline', () => {
+    for (const def of MODS) {
+      const wp = { id: def.weapon, level: 3, cd: 0, aux: 0, mods: MOD_BIT[def.id], skin: 0 };
+      wp.mods &= ~MOD_BIT[def.id];
+      expect(hasMod(wp, def.id)).toBe(false);
+    }
+    expect(probe('nets', [])).toEqual(base.nets);
+  });
+});
