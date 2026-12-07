@@ -204,13 +204,15 @@ function applyDecision(w: World, id: DecisionId): void {
       break;
     case 'leftover': {
       const e = w.enemies;
-      for (let i = 0; i < e.n; i++) if (e.alive[i] && e.type[i] === EnemyType.Opportunist) damageEnemy(w, i, 1e9, { area: true });
+      // Every second opportunist is cleared, in storage order; the rest escape the clean-up.
+      let seen = 0;
+      for (let i = 0; i < e.n; i++) if (e.alive[i] && e.type[i] === EnemyType.Opportunist && seen++ % 2 === 0) damageEnemy(w, i, 1e9, { area: true });
       {
-        // Only the opportunists' comebacks are cancelled; colony cells waiting in the queue stay.
+        // The same half of the opportunists' comebacks is cancelled; colony cells waiting in the queue stay.
         const r = w.reforms;
-        let keep = 0;
+        let keep = 0, opp = 0;
         for (let k = 0; k < r.n; k++) {
-          if (r.type[k] === EnemyType.Opportunist) continue;
+          if (r.type[k] === EnemyType.Opportunist && opp++ % 2 === 0) continue;
           r.time[keep] = r.time[k]!; r.x[keep] = r.x[k]!; r.z[keep] = r.z[k]!; r.type[keep] = r.type[k]!;
           keep++;
         }

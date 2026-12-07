@@ -117,7 +117,7 @@ export function moveEnemies(w: World, dt: number): void {
   const speedMul = speedScale(w.time);
   const contactMul = contactScale(w.time);
   const damp = Math.max(0, 1 - 9 * dt);
-  const cloak = w.timers.cloak > 0 ? 0.2 : 1;
+  const ironLock = w.timers.cloak > 0 ? 0.2 : 1;
   const despawn2 = DESPAWN_DIST * DESPAWN_DIST;
   for (let i = 0; i < e.n; i++) {
     if (!e.alive[i]) continue;
@@ -135,14 +135,13 @@ export function moveEnemies(w: World, dt: number): void {
     }
     const d = Math.sqrt(d2) || 1;
     dx /= d; dz /= d;
-    let sp = def.speed * speedMul * (e.slow[i]! > 0 ? 0.35 : 1) * cloak;
+    let sp = def.speed * speedMul * (e.slow[i]! > 0 ? 0.35 : 1) * (e.type[i] === EnemyType.Opportunist ? ironLock : 1);
     if (e.type[i] === EnemyType.Sneezer) {
       // Keeps its distance: closes in when far, backs away when near, and spits while holding position.
       if (d < SNEEZER_RANGE_MIN) sp = -sp * 0.7;
       else if (d < SNEEZER_RANGE_MAX) sp = 0;
-      // The reload pauses while the captain is hidden, so a crowd of spitters does not all fire on the same tick afterwards.
-      if (w.timers.cloak <= 0) e.cd[i] = e.cd[i]! - dt * (e.slow[i]! > 0 ? 0.35 : 1);
-      if (e.cd[i]! <= 0 && d < SNEEZER_RANGE_MAX + 2 && w.timers.cloak <= 0) {
+      e.cd[i] = e.cd[i]! - dt * (e.slow[i]! > 0 ? 0.35 : 1);
+      if (e.cd[i]! <= 0 && d < SNEEZER_RANGE_MAX + 2) {
         e.cd[i] = SNEEZER_EVERY;
         spawnShot(w, e.x[i]!, e.z[i]!);
       }

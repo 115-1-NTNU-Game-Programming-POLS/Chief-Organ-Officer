@@ -181,7 +181,7 @@ export class Hud {
       [false, '加速合成：傷害 +40%，泛素連接酶與鈣離子波變慢', t.overdrive],
       [false, '經驗加倍', t.xpBoost],
       [false, '腸液湧動：移動 +25%', t.flow],
-      [false, '鎖住鐵離子：敵人移動速度降為 20%', t.cloak],
+      [false, '鎖住鐵離子：入侵細菌移動速度降為 20%', t.cloak],
       [false, '自噬回收：受到的傷害 -20%', t.shield],
     ];
     const live = items.filter((x) => x[2] > 0);

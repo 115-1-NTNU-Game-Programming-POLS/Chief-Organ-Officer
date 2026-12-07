@@ -428,18 +428,48 @@ describe('cortisol', () => {
   });
 });
 
-describe('antibiotics decision', () => {
-  it('clears opportunists for good, and later ones are tougher', () => {
+describe('forced autophagy decision', () => {
+  it('clears about half of the opportunists, and later ones are tougher', () => {
     const w = running(9);
-    spawnEnemy(w, EnemyType.Opportunist, 5, 0);
+    for (let k = 0; k < 5; k++) spawnEnemy(w, EnemyType.Opportunist, 5 + k, 0);
     spawnEnemy(w, EnemyType.Salesman, -5, 0);
     const plain = w.enemies.hp[0]!;
     applyCard(w, { kind: 'decision', id: 'leftover' });
-    expect(w.enemies.alive[0]).toBe(0);
-    expect(w.enemies.alive[1]).toBe(1);
+    let left = 0;
+    for (let i = 0; i < 5; i++) left += w.enemies.alive[i] ? 1 : 0;
+    expect(left).toBe(2);
+    expect(w.enemies.alive[5]).toBe(1);
     expect(w.reforms.n).toBe(0);
     spawnEnemy(w, EnemyType.Opportunist, 5, 0);
     expect(w.enemies.hp[w.enemies.n - 1]!).toBeCloseTo(plain * 1.5, 4);
+  });
+
+  it('cancels about half of the queued comebacks as well', () => {
+    const w = running(9);
+    const r = w.reforms;
+    for (let k = 0; k < 6; k++) { r.time[k] = 50; r.x[k] = 0; r.z[k] = 0; r.type[k] = EnemyType.Opportunist; }
+    r.n = 6;
+    applyCard(w, { kind: 'decision', id: 'leftover' });
+    expect(r.n).toBe(3);
+  });
+});
+
+describe('iron lock decision', () => {
+  it('slows invading bacteria and nothing else', () => {
+    const travel = (locked: boolean): [number, number] => {
+      const w = running(9);
+      w.weapons.length = 0;
+      w.spawnAcc = -1e9; w.burstAcc = 1e9;
+      spawnEnemy(w, EnemyType.Opportunist, 20, 0);
+      spawnEnemy(w, EnemyType.Salesman, -20, 0);
+      const x0 = [w.enemies.x[0]!, w.enemies.x[1]!];
+      for (let k = 0; k < 60; k++) { w.player.invuln = 1; if (locked) w.timers.cloak = 30; stepWorld(w, idle); }
+      return [Math.abs(w.enemies.x[0]! - x0[0]!), Math.abs(w.enemies.x[1]! - x0[1]!)];
+    };
+    const free = travel(false), locked = travel(true);
+    expect(free[0]).toBeGreaterThan(1);
+    expect(locked[0]).toBeLessThan(free[0] * 0.35);
+    expect(locked[1]).toBeCloseTo(free[1], 3);
   });
 });
 
@@ -789,11 +819,10 @@ describe('droplet spitters', () => {
     expect(mover.player.hp).toBe(before);
   });
 
-  it('go quiet while the captain is cloaked, and droplets never outlive their life or the pool', () => {
+  it('keep spitting under the iron lock, and droplets never outlive their life or the pool', () => {
     const w = quiet();
     spawnEnemy(w, EnemyType.Sneezer, 8, 0);
     w.enemies.cd[0] = 0;
-    w.timers.cloak = 30;
     let spat = 0;
     for (let k = 0; k < 600; k++) {
       w.player.invuln = 1;
@@ -802,14 +831,15 @@ describe('droplet spitters', () => {
       for (const e of w.events) if (e.t === 'spit') spat++;
       w.events.length = 0;
     }
-    expect(spat).toBe(0);
+    expect(spat).toBeGreaterThan(0);
     w.timers.cloak = 0;
     for (let k = 0; k < 60 * 30; k++) {
       w.player.invuln = 1;
       stepWorld(w, idle);
       expect(w.shots.n).toBeLessThanOrEqual(w.shots.x.length);
     }
-    for (let k = 0; k < 60 * 3; k++) { w.timers.cloak = 30; w.player.invuln = 1; stepWorld(w, idle); }
+    damageEnemy(w, 0, 1e9, {});
+    for (let k = 0; k < 60 * 3; k++) { w.player.invuln = 1; stepWorld(w, idle); }
     expect(w.shots.n).toBe(0);
   });
 });
@@ -1191,14 +1221,13 @@ describe('fixes from the adversarial review', () => {
     expect(w.enemies.slow[0]!).toBeGreaterThan(3);
   });
 
-  it('spitters that waited out a cloak do not all spit on the same tick', () => {
+  it('spitters with staggered reloads do not all spit on the same tick', () => {
     const w = calm(94);
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
       spawnEnemy(w, EnemyType.Sneezer, w.player.x + Math.cos(a) * 8, w.player.z + Math.sin(a) * 8);
       w.enemies.cd[i] = 1 + i * 0.4;
     }
-    w.timers.cloak = 6;
     let worst = 0, total = 0;
     for (let k = 0; k < 60 * 12; k++) {
       for (let i = 0; i < w.enemies.n; i++) { const a = (i / 12) * Math.PI * 2; w.enemies.x[i] = w.player.x + Math.cos(a) * 8; w.enemies.z[i] = w.player.z + Math.sin(a) * 8; }
@@ -1241,7 +1270,7 @@ describe('fixes from the adversarial review', () => {
     }
   });
 
-  it('colony cells are queued even when the reform queue is nearly full, and survive the leftover antibiotics', () => {
+  it('colony cells are queued even when the reform queue is nearly full, and survive the forced autophagy', () => {
     const w = calm(98);
     const r = w.reforms;
     for (let k = 0; k < MAX_REFORMS - 1; k++) { r.time[k] = 50; r.x[k] = 0; r.z[k] = 0; r.type[k] = EnemyType.Opportunist; }
@@ -1252,7 +1281,7 @@ describe('fixes from the adversarial review', () => {
     expect(cells()).toBe(COLONY_CELLS);
     applyCard(w, { kind: 'decision', id: 'leftover' });
     expect(cells()).toBe(COLONY_CELLS);
-    expect(r.n).toBe(COLONY_CELLS);
+    expect(r.n).toBe(COLONY_CELLS + Math.floor((MAX_REFORMS - 1) / 2));
   });
 
   it('keeps a run sane when handed incomplete or hostile upgrade levels', () => {
