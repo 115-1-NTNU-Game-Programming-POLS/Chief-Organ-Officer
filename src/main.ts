@@ -1,6 +1,7 @@
 import './ui/style.css';
 import { GameRenderer } from './render/renderer.ts';
 import { chooseCard, createWorld, DT, stepWorld, type World } from './sim/index.ts';
+import { spawnEnemy } from './sim/enemies.ts';
 import { Hud } from './ui/hud.ts';
 import { formatTime, WEAPON_NAMES } from './ui/text.ts';
 
@@ -135,7 +136,13 @@ function readInput(): { x: number; z: number } {
 }
 
 function exposeDebug(): void {
-  (window as unknown as { __coo: unknown }).__coo = { world, renderer, hud, pick: pickCard, setPhase: (p: Phase) => { phase = p; } };
+  const spawn = (n: number, type: number): void => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      spawnEnemy(world, type, world.player.x + Math.cos(a) * (9 + (i % 7)), world.player.z + Math.sin(a) * (7 + (i % 5)));
+    }
+  };
+  (window as unknown as { __coo: unknown }).__coo = { world, renderer, hud, spawn, pick: pickCard, setPhase: (p: Phase) => { phase = p; } };
 }
 if (debug) exposeDebug();
 
