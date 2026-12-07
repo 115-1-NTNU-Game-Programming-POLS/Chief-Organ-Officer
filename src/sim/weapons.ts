@@ -1,6 +1,6 @@
 import { MAX_PROJECTILES, MAX_ZONES } from './config.ts';
 import {
-  antibody, baton, flashlight, net, siren, type WeaponId,
+  antibody, complement, inflammation, macrophage, nets, type WeaponId,
 } from './data.ts';
 import { damageEnemy, pushEvent } from './combat.ts';
 import { queryGrid } from './spatial.ts';
@@ -35,8 +35,8 @@ function hitCone(w: World, dir: number, range: number, half: number, apply: (i: 
 function fire(w: World, id: WeaponId, lv: number): boolean {
   const p = w.player, e = w.enemies, s = w.stats;
   switch (id) {
-    case 'baton': {
-      const b = baton(lv), range = b.range * s.area;
+    case 'macrophage': {
+      const b = macrophage(lv), range = b.range * s.area;
       const t = nearestEnemy(w, p.x, p.z, range + 1.5);
       if (t < 0) return false;
       const dir = Math.atan2(e.z[t]! - p.z, e.x[t]! - p.x);
@@ -44,8 +44,8 @@ function fire(w: World, id: WeaponId, lv: number): boolean {
       hitCone(w, dir, range, b.half, (i, nx, nz) => damageEnemy(w, i, b.dmg, { knock: b.knock, kx: nx, kz: nz }));
       return true;
     }
-    case 'flashlight': {
-      const f = flashlight(lv), range = f.range * s.area;
+    case 'complement': {
+      const f = complement(lv), range = f.range * s.area;
       const t = nearestEnemy(w, p.x, p.z, range);
       if (t < 0) return false;
       const dir = Math.atan2(e.z[t]! - p.z, e.x[t]! - p.x);
@@ -53,8 +53,8 @@ function fire(w: World, id: WeaponId, lv: number): boolean {
       hitCone(w, dir, range, f.half, (i) => damageEnemy(w, i, f.dmg, { mark: f.mark }));
       return true;
     }
-    case 'siren': {
-      const r = siren(lv), radius = r.radius * s.area;
+    case 'inflammation': {
+      const r = inflammation(lv), radius = r.radius * s.area;
       if (nearestEnemy(w, p.x, p.z, radius * 1.2) < 0) return false;
       pushEvent(w, { t: 'ring', x: p.x, z: p.z, radius });
       const cnt = queryGrid(w.grid, e.x, e.z, p.x, p.z, radius, w.scratch);
@@ -65,8 +65,8 @@ function fire(w: World, id: WeaponId, lv: number): boolean {
       }
       return true;
     }
-    case 'net': {
-      const n = net(lv), radius = n.radius * s.area;
+    case 'nets': {
+      const n = nets(lv), radius = n.radius * s.area;
       if (w.zones.n >= MAX_ZONES) return false;
       const pool = w.scratch.subarray(0, 100);
       const cnt = queryGrid(w.grid, e.x, e.z, p.x, p.z, 10, pool);
@@ -114,10 +114,10 @@ function fire(w: World, id: WeaponId, lv: number): boolean {
 }
 
 const COOLDOWN: Record<WeaponId, (lv: number) => number> = {
-  baton: (lv) => baton(lv).cd,
-  flashlight: (lv) => flashlight(lv).cd,
-  siren: (lv) => siren(lv).cd,
-  net: (lv) => net(lv).cd,
+  macrophage: (lv) => macrophage(lv).cd,
+  complement: (lv) => complement(lv).cd,
+  inflammation: (lv) => inflammation(lv).cd,
+  nets: (lv) => nets(lv).cd,
   antibody: (lv) => antibody(lv).cd,
 };
 
@@ -190,7 +190,7 @@ export function updateZones(w: World, dt: number): void {
         const i = w.scratch[c]!;
         if (!e.alive[i]) continue;
         e.slow[i] = 0.25;
-        if (strike) damageEnemy(w, i, net(1).dmg, { area: true });
+        if (strike) damageEnemy(w, i, nets(1).dmg, { area: true });
       }
     }
     if (z.life[k]! <= 0) {

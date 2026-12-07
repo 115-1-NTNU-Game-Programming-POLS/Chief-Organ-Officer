@@ -20,9 +20,9 @@ export const ENEMY_DEFS: readonly EnemyDef[] = [
   { key: 'collector', hp: 60, speed: 2.4, radius: 0.6, contact: 14, xp: 10, immune: false, reforms: false },
 ];
 
-export const WEAPON_IDS = ['baton', 'flashlight', 'siren', 'net', 'antibody'] as const;
+export const WEAPON_IDS = ['macrophage', 'complement', 'inflammation', 'nets', 'antibody'] as const;
 export type WeaponId = (typeof WEAPON_IDS)[number];
-export const MARK_WEAPONS: readonly WeaponId[] = ['flashlight', 'antibody'];
+export const MARK_WEAPONS: readonly WeaponId[] = ['complement', 'antibody'];
 
 export const PERK_IDS = ['speed', 'magnet', 'damage', 'cooldown', 'area', 'maxhp', 'xp', 'regen', 'mark'] as const;
 export type PerkId = (typeof PERK_IDS)[number];
@@ -46,16 +46,16 @@ export type Card =
   | { kind: 'heal' }
   | { kind: 'bonus' };
 
-export interface BatonStats { cd: number; dmg: number; range: number; half: number; knock: number }
-export interface FlashStats { cd: number; dmg: number; range: number; half: number; mark: number }
-export interface SirenStats { cd: number; dmg: number; radius: number; knock: number }
-export interface NetStats { cd: number; dmg: number; radius: number; life: number }
+export interface MacrophageStats { cd: number; dmg: number; range: number; half: number; knock: number }
+export interface ComplementStats { cd: number; dmg: number; range: number; half: number; mark: number }
+export interface InflammationStats { cd: number; dmg: number; radius: number; knock: number }
+export interface NetsStats { cd: number; dmg: number; radius: number; life: number }
 export interface AntibodyStats { cd: number; dmg: number; count: number; speed: number; pierce: number; mark: number }
 
 const deg = (d: number): number => (d * Math.PI) / 180;
 
-export const baton = (lv: number): BatonStats => ({ cd: 0.85 - 0.07 * (lv - 1), dmg: 8 + 2 * (lv - 1), range: 3.0 + 0.3 * (lv - 1), half: deg(80 + 6 * (lv - 1)), knock: 4 });
-export const flashlight = (lv: number): FlashStats => ({ cd: 1.4 - 0.1 * (lv - 1), dmg: 1.5 + 0.5 * (lv - 1), range: 8 + 0.5 * (lv - 1), half: deg(14 + 2 * (lv - 1)), mark: 4 + 0.6 * (lv - 1) });
-export const siren = (lv: number): SirenStats => ({ cd: 4.5 - 0.35 * (lv - 1), dmg: 3 + (lv - 1), radius: 3.5 + 0.5 * (lv - 1), knock: 7 });
-export const net = (lv: number): NetStats => ({ cd: 5.0 - 0.4 * (lv - 1), dmg: 1.5, radius: 2.0 + 0.2 * (lv - 1), life: 2.5 + 0.3 * (lv - 1) });
+export const macrophage = (lv: number): MacrophageStats => ({ cd: 0.85 - 0.07 * (lv - 1), dmg: 8 + 2 * (lv - 1), range: 3.0 + 0.3 * (lv - 1), half: deg(80 + 6 * (lv - 1)), knock: 4 });
+export const complement = (lv: number): ComplementStats => ({ cd: 1.4 - 0.1 * (lv - 1), dmg: 1.5 + 0.5 * (lv - 1), range: 8 + 0.5 * (lv - 1), half: deg(14 + 2 * (lv - 1)), mark: 4 + 0.6 * (lv - 1) });
+export const inflammation = (lv: number): InflammationStats => ({ cd: 4.5 - 0.35 * (lv - 1), dmg: 3 + (lv - 1), radius: 3.5 + 0.5 * (lv - 1), knock: 7 });
+export const nets = (lv: number): NetsStats => ({ cd: 5.0 - 0.4 * (lv - 1), dmg: 1.5, radius: 2.0 + 0.2 * (lv - 1), life: 2.5 + 0.3 * (lv - 1) });
 export const antibody = (lv: number): AntibodyStats => ({ cd: 1.8 - 0.12 * (lv - 1), dmg: 4 + (lv - 1), count: 1 + Math.floor(lv / 2), speed: 10, pierce: lv >= 5 ? 1 : 0, mark: 3 });

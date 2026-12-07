@@ -13,10 +13,10 @@ const stroke = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-line
 const svg = (inner: string): string => `<svg viewBox="0 0 32 32" width="34" height="34" ${stroke}>${inner}</svg>`;
 
 export const ICONS: Record<string, string> = {
-  baton: svg('<path d="M8 25 L22 9"/><path d="M20 7 L25 12"/><path d="M6 27 L9 24"/>'),
-  flashlight: svg('<path d="M6 12 h9 l3 -3 v14 l-3 -3 h-9 z"/><path d="M22 12 l6 -3 M22 16 h7 M22 20 l6 3"/>'),
-  siren: svg('<path d="M10 24 v-7 a6 6 0 0 1 12 0 v7 z"/><path d="M8 27 h16"/><path d="M16 5 v3 M6 9 l2 2 M26 9 l-2 2"/>'),
-  net: svg('<path d="M5 8 L16 4 L27 8 L27 22 L16 28 L5 22 z"/><path d="M5 8 L27 22 M27 8 L5 22 M16 4 V28"/>'),
+  macrophage: svg('<path d="M7 19 C3 14 7 8 12 9 C14 4 21 5 22 10 C28 10 29 18 24 21 C23 27 14 28 11 24 C9 24 8 22 7 19 z"/><circle cx="15" cy="16" r="3.2"/>'),
+  complement: svg('<path d="M21 8 a9 9 0 1 0 0 16"/><circle cx="22" cy="7" r="1.8"/><circle cx="22" cy="25" r="1.8"/><circle cx="16" cy="16" r="2"/><path d="M26 13 h3 M26 16 h4 M26 19 h3"/>'),
+  inflammation: svg('<path d="M16 4 C18 10 25 12 25 20 a9 9 0 0 1 -18 0 C7 15 11 13 12 9 C14 11 15 12 17 12 C17 9 15 7 16 4 z"/><path d="M16 27 c-3 0 -5 -2 -5 -5 c0 -3 3 -4 5 -8 c2 4 5 5 5 8 c0 3 -2 5 -5 5 z"/>'),
+  nets: svg('<circle cx="16" cy="16" r="3.5"/><circle cx="16" cy="16" r="9"/><path d="M16 4 V28 M4 16 H28 M7.5 7.5 L24.5 24.5 M24.5 7.5 L7.5 24.5"/>'),
   antibody: svg('<path d="M16 28 V15"/><path d="M16 15 L8 6 M16 15 L24 6"/><circle cx="8" cy="5" r="2"/><circle cx="24" cy="5" r="2"/>'),
   speed: svg('<path d="M5 22 q5 -14 22 -12 q-4 6 -10 7 q-4 1 -6 5"/><path d="M5 27 h9"/>'),
   magnet: svg('<path d="M8 6 v10 a8 8 0 0 0 16 0 V6"/><path d="M8 11 h5 M19 11 h5"/>'),
@@ -32,11 +32,11 @@ export const ICONS: Record<string, string> = {
 };
 
 const WEAPONS: Record<WeaponId, { title: string; body: string }> = {
-  baton: { title: '警棍', body: '自動揮擊最近敵人所在的扇形範圍，並將敵人擊退。' },
-  flashlight: { title: '手電筒', body: '向遠處照射錐形光束並標記敵人。被標記的敵人受到的傷害增加。' },
-  siren: { title: '警報器', body: '定時發出環狀音波，傷害周圍所有敵人並大幅擊退。' },
-  net: { title: '電擊網', body: '將電擊網拋向敵群，網內敵人持續受傷並大幅減速。' },
-  antibody: { title: '抗體', body: '發射會追蹤敵人的抗體，命中時留下標記。' },
+  macrophage: { title: '巨噬細胞', body: '伸出偽足橫掃最近敵人所在的扇形範圍，吞噬並推開病原體。' },
+  complement: { title: '補體', body: '向前方錐形範圍噴出補體蛋白，附著並標記病原體。被標記的敵人受到的傷害增加。' },
+  inflammation: { title: '發炎反應', body: '定時向四周擴散紅熱的炎症波，傷害周圍所有敵人並將其推開。' },
+  nets: { title: '嗜中性球網', body: '拋出由 DNA 纖維織成的捕捉網，網內敵人持續受傷並大幅減速。' },
+  antibody: { title: '抗體', body: '發射 Y 形抗體，會追蹤病原體，命中時留下標記。' },
 };
 
 const PERKS: Record<PerkId, { title: string; body: string }> = {
@@ -52,8 +52,8 @@ const PERKS: Record<PerkId, { title: string; body: string }> = {
 };
 
 export const WEAPON_NAMES: Record<WeaponId, string> = {
-  baton: WEAPONS.baton.title, flashlight: WEAPONS.flashlight.title, siren: WEAPONS.siren.title,
-  net: WEAPONS.net.title, antibody: WEAPONS.antibody.title,
+  macrophage: WEAPONS.macrophage.title, complement: WEAPONS.complement.title, inflammation: WEAPONS.inflammation.title,
+  nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title,
 };
 
 export function describeCard(card: Card, w: World): CardView {

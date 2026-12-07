@@ -123,15 +123,15 @@ export class Fx {
           this.shake = Math.max(this.shake, 0.35 * rf);
           break;
         case 'swing':
-          this.addTransient({ kind: 1, x: e.x, z: e.z, radius: e.range + 0.3, dir: e.dir, half: e.half, t: 0, dur: 0.2, follow: true, color: [0.5, 0.95, 1.0] });
+          this.addTransient({ kind: 1, x: e.x, z: e.z, radius: e.range + 0.3, dir: e.dir, half: e.half, t: 0, dur: 0.2, follow: true, color: [0.6, 1.0, 0.95] });
           break;
         case 'beam':
           this.addTransient({ kind: 2, x: e.x, z: e.z, radius: e.range, dir: e.dir, half: e.half, t: 0, dur: 0.25, follow: true, color: [1.0, 0.95, 0.7] });
           this.flashLight(e.x + Math.cos(e.dir) * 3, e.z + Math.sin(e.dir) * 3, [1.0, 0.95, 0.7], 5, 0.2);
           break;
         case 'ring':
-          this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: 0.5, follow: true, color: [1.0, 0.55, 0.2] });
-          this.flashLight(e.x, e.z, [1.0, 0.55, 0.2], 8, 0.3);
+          this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: 0.55, follow: true, color: [1.0, 0.4, 0.14] });
+          this.flashLight(e.x, e.z, [1.0, 0.4, 0.14], 8, 0.3);
           this.shake = Math.max(this.shake, 0.12 * rf);
           break;
         case 'netThrow': {

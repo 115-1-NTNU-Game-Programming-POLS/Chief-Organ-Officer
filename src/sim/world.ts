@@ -162,7 +162,7 @@ export function createWorld(seed: number): World {
     zones: { n: 0, x: new Float32Array(z), z: new Float32Array(z), r: new Float32Array(z), life: new Float32Array(z), delay: new Float32Array(z), tick: new Float32Array(z) },
     reforms: { n: 0, time: new Float32Array(r), x: new Float32Array(r), z: new Float32Array(r), type: new Uint8Array(r) },
     grid: createGrid(MAX_ENEMIES),
-    weapons: [{ id: 'baton', level: 1, cd: 0.3 }],
+    weapons: [{ id: 'macrophage', level: 1, cd: 0.3 }],
     perkLevels,
     stats: baseStats(),
     xp: 0,

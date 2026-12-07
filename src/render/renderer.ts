@@ -13,8 +13,11 @@ import {
 const VIEW_HEIGHT = 19;
 const PITCH = (55 * Math.PI) / 180;
 const CAM_DIST = 60;
+const SIN_PITCH = Math.sin(PITCH);
 const SPRITE_CAP = 3600;
 const GROUNDFX_CAP = 96;
+const SPORES = 70;
+const hash01 = (n: number): number => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
 const ENEMY_SIZE = [2.0, 1.7, 1.9, 2.5, 3.0] as const;
 
 function noiseNormalMap(size: number): THREE.DataTexture {
@@ -277,6 +280,16 @@ export class GameRenderer {
       n++;
     };
     put(px, 0.04, pz, 6.5, 0.05, 0.28, 0.3, 0);
+    for (let i = 0; i < SPORES; i++) {
+      const sx = hash01(i * 3.1), sz = hash01(i * 7.7 + 1.3), sy = hash01(i * 5.3 + 2.1);
+      const span = 44;
+      const dx = (((sx * span + time * (0.35 + sy * 0.3) * (i % 2 ? 1 : -1)) % span) + span) % span - span / 2;
+      const dz = (((sz * span + time * 0.25 * (sy - 0.5)) % span) + span) % span - span / 2;
+      const flick = 0.5 + 0.5 * Math.sin(time * (0.8 + sy * 1.6) + i);
+      const warm = i % 5 === 0;
+      put(this.cam.x + dx, 0.5 + sy * 3.2, this.cam.z + dz, 0.22 + sy * 0.28,
+        (warm ? 0.9 : 0.15) * flick, (warm ? 0.3 : 0.85) * flick, (warm ? 0.55 : 0.8) * flick, 0);
+    }
     const g = w.gems;
     for (let i = 0; i < g.n; i++) {
       const v = g.value[i]!;
@@ -286,7 +299,11 @@ export class GameRenderer {
       else put(g.x[i]!, bob, g.z[i]!, 0.7, 0.2, 1.0, 0.9, 1);
     }
     const pr = w.projectiles;
-    for (let i = 0; i < pr.n; i++) put(pr.x[i]!, 0.8, pr.z[i]!, 1.1, 0.5, 1.0, 0.85, 2);
+    for (let i = 0; i < pr.n; i++) {
+      const th = Math.atan2(-pr.vz[i]! * SIN_PITCH, pr.vx[i]!);
+      const packed = 3 + (((th / (Math.PI * 2)) % 1) + 1) % 1 * 0.999;
+      put(pr.x[i]!, 0.8, pr.z[i]!, 2.0, 0.55, 1.0, 0.85, packed);
+    }
     const f = this.fx;
     for (let i = 0; i < f.n; i++) {
       const k = f.fade(i);
