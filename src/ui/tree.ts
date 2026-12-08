@@ -1,117 +1,326 @@
 import type { World } from '../sim/index.ts';
-import { buildTree, type TabId, type TreeNode, type TreeRoot } from './treedata.ts';
+import { ICONS } from './text.ts';
+import { buildTree, type TabId, type TreeNode, type TreeRoot, type TreeTab } from './treedata.ts';
 
-const MARK = { taken: '已取得', open: '可選', locked: '' } as const;
+type State = TreeNode['state'];
+type Detail = { title: string; tag?: string; body: string; fact?: string; growth?: string; note?: string; lines?: string[] };
+type Skill = {
+  key: string;
+  title: string;
+  tag?: string;
+  icon?: string;
+  state?: State;
+  detail: Detail;
+  tab?: TabId;
+  focusRoot?: string;
+};
+type Point = { skill: Skill; x: number; y: number };
+type Link = { parent: string; child: string; path: string };
+type Diagram = { root: Point; leaves: Point[]; links: Link[]; height: number; trunk?: string };
 
-function node(n: TreeNode): HTMLElement {
-  const el = document.createElement('div');
-  el.className = `tnode ${n.state}`;
-  const head = document.createElement('div');
-  head.className = 'thead';
-  const tag = document.createElement('em');
-  tag.textContent = n.tag;
-  const title = document.createElement('b');
-  title.textContent = n.title;
-  const mark = document.createElement('span');
-  mark.textContent = MARK[n.state];
-  head.append(tag, title, mark);
-  const body = document.createElement('p');
-  body.className = 'rule';
-  body.textContent = n.body;
-  el.append(head, body);
-  if (n.note) {
-    const note = document.createElement('small');
-    note.textContent = n.note;
-    el.append(note);
-  }
+const STATE = { taken: '已取得', open: '可取得', locked: '未解鎖' } as const;
+const TAB_ICONS: Record<TabId, string> = {
+  overview: ICONS.advance!, weapons: ICONS.macrophage!, duties: ICONS.summon!,
+  perks: ICONS.speed!, advance: ICONS.advance!, decisions: ICONS.heal!,
+};
+const SVG = 'http://www.w3.org/2000/svg';
+
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, css = '', label?: string): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  if (css) el.className = css;
+  if (label !== undefined) el.textContent = label;
   return el;
 }
 
-function root(r: TreeRoot): HTMLElement {
-  const el = document.createElement('details');
-  el.className = `troot ${r.state}`;
-  el.open = r.state === 'owned';
-  const sum = document.createElement('summary');
-  const icon = document.createElement('i');
-  icon.innerHTML = r.icon;
-  const text = document.createElement('div');
-  const title = document.createElement('b');
-  title.textContent = r.title;
-  const tag = document.createElement('small');
-  tag.textContent = r.tag;
-  text.append(title, tag);
-  const badge = document.createElement('span');
-  badge.textContent = r.badge;
-  sum.append(icon, text, badge);
-  el.append(sum);
-  const inner = document.createElement('div');
-  inner.className = 'tinner';
-  if (r.fact) {
-    const f = document.createElement('p');
-    f.className = 'fact';
-    f.textContent = r.fact;
-    inner.append(f);
-  }
-  const body = document.createElement('p');
-  body.className = 'rule';
-  body.textContent = r.body;
-  inner.append(body);
-  if (r.growth) {
-    const g = document.createElement('p');
-    g.className = 'tgrowth';
-    g.textContent = r.growth;
-    inner.append(g);
-  }
-  for (const b of r.branches) {
-    const box = document.createElement('div');
-    box.className = 'tbranch';
-    const label = document.createElement('h4');
-    label.textContent = b.label;
-    box.append(label, ...b.nodes.map(node));
-    inner.append(box);
-  }
-  el.append(inner);
-  return el;
+function fromRoot(r: TreeRoot): Skill {
+  return {
+    key: r.key, title: r.title, tag: r.badge || undefined, icon: r.icon,
+    state: r.state === 'owned' ? 'taken' : r.state, detail: r,
+  };
 }
 
-/** The skill tree overlay: every upgrade direction in the game, with what the walker carries lit up. */
+function fromNode(key: string, n: TreeNode): Skill {
+  return { key, title: n.title, tag: n.tag, state: n.state, detail: n };
+}
+
+function tabRoot(tab: TreeTab): Skill {
+  const title = tab.id === 'overview' ? '局內成長' : tab.label;
+  return { key: tab.id, title, icon: TAB_ICONS[tab.id], detail: { title, body: tab.intro, lines: tab.lines } };
+}
+
+/** Allocate room for labels separately from the SVG so branches and focusable nodes share the same anchors. */
+function canopy(stem: Skill, skills: Skill[]): Diagram {
+  const rows = Math.ceil(skills.length / 2);
+  const root = { skill: stem, x: 500, y: rows ? 123 + (rows - 1) * 70 : 102 };
+  const forks = Array.from({ length: rows }, (_, row) => ({ x: row % 2 === 0 ? 489 : 514, y: 86 + row * 70 }));
+  const leaves = skills.map((skill, index): Point => {
+    const row = Math.floor(index / 2);
+    const side = index % 2 === 0 ? -1 : 1;
+    const x = skills.length === 1 ? 500 : 500 + side * (row % 2 ? 275 : 301);
+    return { skill, x, y: 49 + row * 70 + (side === 1 ? 7 : 0) };
+  });
+  const links = leaves.map(({ skill, x, y }, index): Link => {
+    const fork = forks[Math.floor(index / 2)]!;
+    return {
+      parent: stem.key, child: skill.key,
+      path: 'M ' + fork.x + ' ' + fork.y + ' C ' + fork.x + ' ' + (y + 10) + ', ' + ((x + 500) / 2) + ' ' + y + ', ' + x + ' ' + y,
+    };
+  });
+  let trunk = 'M 500 ' + root.y;
+  let previous: { x: number; y: number } = root;
+  for (let i = forks.length - 1; i >= 0; i--) {
+    const fork = forks[i]!;
+    const mid = (previous.y + fork.y) / 2;
+    trunk += ' C ' + previous.x + ' ' + mid + ', ' + fork.x + ' ' + mid + ', ' + fork.x + ' ' + fork.y;
+    previous = fork;
+  }
+  return { root, leaves, links, height: root.y + 60, trunk: rows ? trunk : undefined };
+}
+
+function progress(stem: Skill, roots: TreeRoot[]): Diagram {
+  const root = { skill: stem, x: 500, y: 240 };
+  const leaves: Point[] = [];
+  const links: Link[] = [];
+  roots.forEach((r, index) => {
+    const first = r.branches[0]!.nodes[0]!, last = r.branches[0]!.nodes[1]!;
+    const x = ((index + 0.5) / roots.length) * 1000;
+    const branch = fromRoot(r);
+    branch.tag = first.tag;
+    branch.state = first.state;
+    branch.detail = { ...r, note: first.note };
+    const final = fromNode(r.key + '-final', last);
+    final.detail = { ...last, title: r.title + '・完全體' };
+    leaves.push({ skill: branch, x, y: 142 }, { skill: final, x, y: 50 });
+    links.push(
+      { parent: stem.key, child: branch.key, path: 'M 500 240 C 500 186, ' + x + ' 215, ' + x + ' 142' },
+      { parent: branch.key, child: final.key, path: 'M ' + x + ' 142 V 50' },
+    );
+  });
+  return { root, leaves, links, height: 300 };
+}
+
+function inspector(panel: HTMLElement, skill: Skill, tab: TreeTab): void {
+  const d = skill.detail;
+  const heading = element('div', 'tinspector-heading');
+  if (skill.icon) {
+    const icon = element('i', 'tinspector-icon');
+    icon.innerHTML = skill.icon;
+    icon.setAttribute('aria-hidden', 'true');
+    heading.append(icon);
+  }
+  const titles = element('div');
+  titles.append(element('h3', '', d.title));
+  if (skill.state) titles.append(element('span', 'tskill-state ' + skill.state, STATE[skill.state]));
+  heading.append(titles);
+  const children: HTMLElement[] = [heading];
+  if (d.tag) children.push(element('p', 'tinspector-tag', d.tag));
+  if (d.fact) children.push(element('p', 'fact', d.fact));
+  children.push(element('p', 'rule', d.body));
+  if (d.growth) children.push(element('p', 'tinspector-growth', d.growth));
+  if (d.note) children.push(element('p', 'tinspector-note', d.note));
+  if (d.lines?.length) {
+    const lines = element('ul', 'tinspector-lines');
+    lines.append(...d.lines.map((line) => element('li', '', line)));
+    children.push(lines);
+  }
+  if (tab.id !== 'overview' && d.body !== tab.intro) {
+    const rules = element('details', 'tinspector-rules');
+    rules.append(element('summary', '', '分頁規則'), element('p', '', tab.intro));
+    children.push(rules);
+  }
+  panel.replaceChildren(...children);
+  panel.scrollTop = 0;
+}
+
+function drawMap(diagram: Diagram, map: HTMLElement, initial: Skill, onSelect: (skill: Skill) => void): void {
+  const { root, leaves, links, height, trunk } = diagram;
+  map.style.minHeight = height + 'px';
+  const graph = document.createElementNS(SVG, 'svg');
+  graph.classList.add('tconnections');
+  graph.setAttribute('viewBox', '0 0 1000 ' + height);
+  graph.setAttribute('preserveAspectRatio', 'none');
+  graph.setAttribute('aria-hidden', 'true');
+  const path = (d: string, css: string): SVGPathElement => {
+    const edge = document.createElementNS(SVG, 'path');
+    edge.setAttribute('d', d);
+    edge.setAttribute('class', css);
+    graph.append(edge);
+    return edge;
+  };
+  for (const [offset, reach] of [[-145, 48], [-79, 44], [5, 51], [83, 46], [154, 50]]) {
+    const y = root.y;
+    path('M 500 ' + (y + 12) + ' Q ' + (500 + offset * 0.37) + ' ' + (y + 39) + ', ' + (500 + offset) + ' ' + (y + reach), 'trootlet');
+  }
+  if (trunk) path(trunk, 'ttrunk');
+  const skills = new Map([root, ...leaves].map(({ skill }) => [skill.key, skill]));
+  const edges = links.map((link) => {
+    const skill = skills.get(link.child)!;
+    const el = path(link.path, 'tlink ' + (skill.state ?? ''));
+    if (skill.tab) el.dataset.route = skill.tab;
+    return { ...link, el };
+  });
+  map.append(graph);
+  const buttons = new Map<string, HTMLButtonElement>();
+  const activate = (choice: Skill): void => {
+    for (const [key, button] of buttons) {
+      const skill = skills.get(key)!;
+      if (!skill.tab && !skill.focusRoot) button.setAttribute('aria-pressed', String(choice.key === key));
+    }
+    const trace = new Set<string>();
+    let key = choice.key;
+    for (let edge = edges.find((e) => e.child === key); edge; edge = edges.find((e) => e.child === key)) {
+      trace.add(edge.child);
+      key = edge.parent;
+    }
+    for (const edge of edges) edge.el.classList.toggle('is-traced', trace.has(edge.child));
+    onSelect(choice);
+  };
+  for (const point of [root, ...leaves]) {
+    const { skill, x, y } = point;
+    const button = element('button', 'tmap-node ' + (point === root ? 'tmap-origin ' : '') + (skill.state ?? ''));
+    button.type = 'button';
+    if (skill.tab) button.dataset.route = skill.tab;
+    button.style.left = x / 10 + '%';
+    button.style.top = (y / height) * 100 + '%';
+    const glyph = element('span', 'tmap-glyph');
+    glyph.setAttribute('aria-hidden', 'true');
+    if (skill.icon) glyph.innerHTML = skill.icon;
+    else glyph.classList.add('tmap-glyph-empty');
+    const label = element('span', 'tmap-label');
+    label.append(element('b', '', skill.title));
+    if (skill.tag) label.append(element('small', '', skill.tag));
+    button.append(glyph, label);
+    if (skill.state) button.setAttribute('aria-label', [skill.detail.title, skill.tag, STATE[skill.state]].filter(Boolean).join('，'));
+    button.addEventListener('click', () => activate(skill));
+    buttons.set(skill.key, button);
+    map.append(button);
+  }
+  activate(initial);
+}
+
 export class TreeView {
   private tab: TabId = 'overview';
-  private readonly tabs: HTMLElement;
+  private tabs: TreeTab[] = [];
+  private readonly picked = new Map<TabId, string>();
+  private readonly tabBar: HTMLElement;
   private readonly body: HTMLElement;
 
   constructor(tabs: HTMLElement, body: HTMLElement) {
-    this.tabs = tabs;
+    this.tabBar = tabs;
     this.body = body;
   }
 
   render(w: World): void {
-    const data = buildTree(w);
-    this.tabs.replaceChildren(...data.map((t) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'ttab';
-      b.textContent = t.label;
-      b.setAttribute('aria-pressed', String(t.id === this.tab));
-      b.addEventListener('click', () => { this.tab = t.id; this.render(w); });
-      return b;
+    this.tabs = buildTree(w);
+    this.picked.set('advance', w.character);
+    this.tabBar.replaceChildren(...this.tabs.map((tab, index) => {
+      const button = element('button', 'ttab', tab.label);
+      button.type = 'button';
+      button.id = 'tree-tab-' + tab.id;
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-controls', this.body.id);
+      button.addEventListener('click', () => this.switchTo(tab.id));
+      button.addEventListener('keydown', (event) => {
+        const key = event.key;
+        let next = index;
+        if (key === 'ArrowRight') next = (index + 1) % this.tabs.length;
+        else if (key === 'ArrowLeft') next = (index - 1 + this.tabs.length) % this.tabs.length;
+        else if (key === 'Home') next = 0;
+        else if (key === 'End') next = this.tabs.length - 1;
+        else return;
+        event.preventDefault();
+        this.switchTo(this.tabs[next]!.id, true);
+      });
+      return button;
     }));
-    const t = data.find((x) => x.id === this.tab) ?? data[0]!;
-    const intro = document.createElement('p');
-    intro.className = 'hint';
-    intro.textContent = t.intro;
-    const kids: HTMLElement[] = [intro];
-    if (t.lines.length > 0) {
-      const ol = document.createElement('ul');
-      ol.className = 'tlines';
-      for (const line of t.lines) {
-        const li = document.createElement('li');
-        li.textContent = line;
-        ol.append(li);
-      }
-      kids.push(ol);
+    this.switchTo(this.tab);
+  }
+
+  private switchTo(id: TabId, focus = false): void {
+    this.tab = id;
+    this.body.setAttribute('aria-labelledby', 'tree-tab-' + id);
+    for (const button of this.tabBar.querySelectorAll<HTMLButtonElement>('[role="tab"]')) {
+      const active = button.id === 'tree-tab-' + id;
+      button.setAttribute('aria-selected', String(active));
+      button.tabIndex = active ? 0 : -1;
+      if (active && focus) button.focus();
     }
-    for (const r of t.roots) kids.push(root(r));
-    this.body.replaceChildren(...kids);
+    this.renderPanel(this.tabs.find((tab) => tab.id === id)!);
+  }
+
+  private renderPanel(tab: TreeTab): void {
+    const stage = element('div', 'tstage');
+    const tools = element('div', 'tstage-tools');
+    const viewport = element('div', 'tviewport');
+    const panel = element('aside', 'tinspector');
+    panel.setAttribute('aria-label', '技能詳情');
+    panel.setAttribute('aria-live', 'polite');
+    panel.tabIndex = 0;
+    viewport.setAttribute('aria-label', '技能分支圖');
+    viewport.tabIndex = 0;
+
+    const focusRoots = tab.id === 'weapons' || tab.id === 'duties';
+    const advance = tab.id === 'advance';
+    const choices = focusRoots ? [{ key: 'all', title: '全部' + tab.label }, ...tab.roots]
+      : advance ? [...new Map(tab.roots.map((r) => [r.character!.key, r.character!])).values()] : [];
+    const selected = choices.find((r) => r.key === this.picked.get(tab.id)) ?? choices[0];
+    if (selected) {
+      const select = element('select', 'tselect');
+      select.setAttribute('aria-label', advance ? '查看角色' : '查看' + tab.label);
+      for (const choice of choices) {
+        const option = element('option', '', choice.title);
+        option.value = choice.key;
+        select.append(option);
+      }
+      select.value = selected.key;
+      select.addEventListener('change', () => {
+        this.picked.set(tab.id, select.value);
+        this.renderPanel(tab);
+        this.body.querySelector('select')?.focus();
+      });
+      const label = element('label', 'tselect-label', advance ? '角色' : tab.label);
+      label.append(select);
+      tools.append(label);
+    }
+
+    const stem = tabRoot(tab);
+    let diagram: Diagram;
+    if (tab.id === 'overview') {
+      const branches = this.tabs.filter((t) => t.id !== 'overview').map((t) => ({ ...tabRoot(t), tab: t.id }));
+      diagram = canopy(stem, branches);
+    } else if (focusRoots && selected?.key === 'all') {
+      diagram = canopy(stem, tab.roots.map((r) => ({ ...fromRoot(r), focusRoot: r.key })));
+    } else if (focusRoots && selected) {
+      const r = tab.roots.find((item) => item.key === selected.key)!;
+      const skills = r.branches.flatMap((branch, b) => branch.nodes.map((n, i) => fromNode(r.key + '-' + b + '-' + i, n)));
+      diagram = canopy(fromRoot(r), skills);
+      const branch = r.branches[0];
+      if (branch) tools.append(element('span', 'tstage-condition', branch.label));
+    } else if (advance && selected) {
+      const roots = tab.roots.filter((r) => r.character!.key === selected.key);
+      const character = roots[0]!.character!;
+      diagram = progress({ key: character.key, title: character.title, icon: character.icon, detail: { title: character.title, body: tab.intro } }, roots);
+    } else {
+      diagram = canopy(stem, tab.roots.map(fromRoot));
+    }
+
+    if (tools.childElementCount) stage.append(tools);
+    stage.append(viewport);
+    if (tab.id !== 'overview') {
+      const legend = element('div', 'tlegend');
+      for (const state of ['taken', 'open', 'locked'] as const) legend.append(element('span', state, STATE[state]));
+      stage.append(legend);
+    }
+    const map = element('div', 'tmap' + (advance ? ' tmap-advance' : ''));
+    viewport.append(map);
+    drawMap(diagram, map, diagram.root.skill, (skill) => {
+      if (skill.tab) this.switchTo(skill.tab, true);
+      else if (skill.focusRoot) {
+        this.picked.set(tab.id, skill.focusRoot);
+        this.renderPanel(tab);
+        this.body.querySelector<HTMLElement>('.tmap-origin')?.focus({ preventScroll: true });
+      } else inspector(panel, skill, tab);
+    });
+    this.body.replaceChildren(stage, panel);
   }
 }

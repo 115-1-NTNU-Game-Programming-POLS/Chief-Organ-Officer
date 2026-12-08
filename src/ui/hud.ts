@@ -1,8 +1,6 @@
 import { BACKLASH_WARNING, backlashCount, hpMax, LOAN_EXTEND, LOAN_REFUND, LOAN_SIZES, MAX_DUTIES, MAX_WEAPONS, OVERTIME_AT, REGION, regionAt, REST_RADIUS, REST_STAND, weaponSlotsUsed, xpNeeded, type World } from '../sim/index.ts';
-import { ADVANCE_TEXT, BOSS_LINES, buildSummary, cardMarkup, decisionTitle, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, LANDMARK_ICONS, LANDMARKS, REGION_TEXT, WEAPON_NAMES, type Line } from './text.ts';
+import { ADVANCE_TEXT, BOSS_LINES, BOSS_PHASES, buildSummary, cardMarkup, decisionTitle, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, LANDMARK_ICONS, LANDMARKS, REGION_TEXT, WEAPON_NAMES, type Line } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
-
-const BOSS_PHASES = ['囊泡轟炸', '潛伏病毒護衛', '病毒大軍'];
 
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);

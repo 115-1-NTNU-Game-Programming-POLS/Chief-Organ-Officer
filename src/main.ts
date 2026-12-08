@@ -6,6 +6,7 @@ import { spawnEnemy } from './sim/enemies.ts';
 import { Sound, type AudioLike } from './audio/sound.ts';
 import { Hud } from './ui/hud.ts';
 import { TreeView } from './ui/tree.ts';
+import { BestiaryView } from './ui/bestiary.ts';
 import { MetaStore } from './ui/meta.ts';
 import { BOSS_LINES, characterView, familyView, DUTY_NAMES, formatTime, investigate, LANDMARKS, TERRAIN_LINES, trackLine, WEAPON_NAMES } from './ui/text.ts';
 
@@ -255,23 +256,37 @@ function closeMeta(): void {
 }
 
 const tree = new TreeView($('treeTabs'), $('treeBody'));
-let treeOpen = false;
+const bestiary = new BestiaryView($('enemyList'), $('enemyPanel'));
+const referenceBackground = [title, $('pause'), $('cards')];
+type ReferencePanel = 'tree' | 'bestiary';
+let referenceOpen: ReferencePanel | null = null;
+let referenceReturnFocus: HTMLElement | null = null;
 
-function openTree(): void {
-  if (treeOpen || phase === 'over') return;
-  // A run that is moving stops first; with the cards open nothing moves, so the cards stay where they are underneath.
+function openReference(id: ReferencePanel): void {
+  if (referenceOpen || phase === 'over') return;
+  // Keep an open card choice underneath; stop a moving run before showing a reference panel.
   if (phase === 'playing' && !hud.cardsOpen) pause();
-  treeOpen = true;
-  tree.render(world);
-  show('tree', true);
-  $('treeClose').focus();
+  referenceReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  referenceOpen = id;
+  show(id, true);
+  for (const panel of referenceBackground) panel.inert = true;
+  if (id === 'tree') {
+    tree.render(world);
+    $('treeTabs').querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  } else bestiary.show();
 }
 
-function closeTree(): void {
-  if (!treeOpen) return;
-  treeOpen = false;
-  show('tree', false);
-  if (phase === 'playing' && hud.cardsOpen) document.querySelector<HTMLElement>('#cards .card')?.focus({ preventScroll: true });
+function closeReference(): void {
+  if (!referenceOpen) return;
+  show(referenceOpen, false);
+  referenceOpen = null;
+  for (const panel of referenceBackground) panel.inert = false;
+  if (referenceReturnFocus && referenceReturnFocus !== document.body && referenceReturnFocus.getClientRects().length > 0) {
+    referenceReturnFocus.focus({ preventScroll: true });
+  } else if (phase === 'playing' && hud.cardsOpen) {
+    document.querySelector<HTMLElement>('#cards .card')?.focus({ preventScroll: true });
+  }
+  referenceReturnFocus = null;
 }
 
 function rerollCards(): void {
@@ -284,20 +299,24 @@ $('metaClose').addEventListener('click', closeMeta);
 $('start').addEventListener('click', begin);
 $('again').addEventListener('click', begin);
 $('resume').addEventListener('click', resume);
-for (const id of ['treeOpen', 'pauseTree', 'cardsTree']) $(id).addEventListener('click', openTree);
-$('treeClose').addEventListener('click', closeTree);
+for (const id of ['treeOpen', 'pauseTree', 'cardsTree']) $(id).addEventListener('click', () => openReference('tree'));
+for (const id of ['bestiaryOpen', 'pauseBestiary']) $(id).addEventListener('click', () => openReference('bestiary'));
+for (const id of ['treeClose', 'bestiaryClose']) $(id).addEventListener('click', closeReference);
 
 const keys = new Set<string>();
 const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
 addEventListener('keydown', (ev) => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const k = ev.key.toLowerCase();
-  if (treeOpen) {
-    if (k === 'escape' || k === 't') closeTree();
+  if (referenceOpen) {
+    if ((k === 'escape' || (k === 't' && referenceOpen === 'tree')) && !ev.repeat) {
+      ev.preventDefault();
+      closeReference();
+    }
     return;
   }
   if (k === 't' && !ev.repeat && (phase === 'playing' || phase === 'paused' || (phase === 'title' && $('meta').hidden))) {
-    openTree();
+    openReference('tree');
   } else if (phase === 'title' && $('meta').hidden && $('tree').hidden && (k === 'arrowleft' || k === 'arrowright')) {
     const at = FAMILY_IDS.indexOf(familyOf(character));
     chooseFamily(FAMILY_IDS[(at + (k === 'arrowright' ? 1 : FAMILY_IDS.length - 1)) % FAMILY_IDS.length]!);
@@ -400,7 +419,7 @@ function frame(now: number): void {
   }
 
   renderer.render(world, alpha, phase === 'paused' || world.status === 'choosing' ? 0 : realDt, now / 1000);
-  if (phase === 'title' && !title.hidden && !treeOpen) preview?.draw(character, now / 1000, reduceBox.checked);
+  if (phase === 'title' && !title.hidden && !referenceOpen) preview?.draw(character, now / 1000, reduceBox.checked);
 
   if (phase === 'playing' && world.status === 'running') {
     // Alternating on-time and missed frames can stutter even when their average is under 23 ms.

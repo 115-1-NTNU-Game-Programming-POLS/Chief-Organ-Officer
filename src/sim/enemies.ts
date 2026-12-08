@@ -1,7 +1,7 @@
 import {
   COLONY_FIRST_AT, DESPAWN_DIST, ENEMY_DAMP, ENEMY_SOFT_CAP, HELPER_BOOST, HELPER_FIRST_AT, HELPER_MAX, HELPER_RADIUS, HELPER_RANGE_MAX, HELPER_RANGE_MIN, LISTERIA_EVERY,
   LISTERIA_FIRST_AT, LISTERIA_LUNGE, LISTERIA_WIND, MAX_ENEMIES, PLAYER_RADIUS, SNEEZER_EVERY, SNEEZER_FIRST_AT, SNEEZER_RANGE_MAX,
-  SNEEZER_RANGE_MIN, SPAWN_RING_MAX, SPAWN_RING_MIN, CELL_RADIUS,
+  SNEEZER_RANGE_MIN, SPAWN_RING_MAX, SPAWN_RING_MIN, CELL_RADIUS, INVADER_FIRST_AT, LATENT_FIRST_AT, REFORM_SPAWN_HP_FACTOR, VIRION_FIRST_AT,
 } from './config.ts';
 import { ENEMY_DEFS, EnemyType, type EnemyTypeId } from './data.ts';
 import { burstSize, contactScale, hpScale, spawnRate, speedScale } from './difficulty.ts';
@@ -38,9 +38,9 @@ export function spawnEnemy(w: World, type: number, x: number, z: number, hpFacto
 
 function pickType(w: World): EnemyTypeId {
   const t = w.time;
-  const flyer = t > 40 ? 0.45 : 0;
-  const opp = t > 100 ? 0.4 + Math.min(0.4, (t - 100) / 600) : 0;
-  const virus = t > 180 ? 0.1 + Math.min(0.15, (t - 180) / 1200) : 0;
+  const flyer = t > VIRION_FIRST_AT ? 0.45 : 0;
+  const opp = t > INVADER_FIRST_AT ? 0.4 + Math.min(0.4, (t - INVADER_FIRST_AT) / 600) : 0;
+  const virus = t > LATENT_FIRST_AT ? 0.1 + Math.min(0.15, (t - LATENT_FIRST_AT) / 1200) : 0;
   const sneezer = t > SNEEZER_FIRST_AT ? 0.08 + Math.min(0.12, (t - SNEEZER_FIRST_AT) / 1500) : 0;
   const colony = t > COLONY_FIRST_AT ? 0.07 + Math.min(0.1, (t - COLONY_FIRST_AT) / 2000) : 0;
   const listeria = t > LISTERIA_FIRST_AT ? 0.07 + Math.min(0.1, (t - LISTERIA_FIRST_AT) / 1800) : 0;
@@ -119,7 +119,7 @@ export function updateReforms(w: World, dt: number): void {
   for (let k = r.n - 1; k >= 0; k--) {
     r.time[k] = r.time[k]! - dt;
     if (r.time[k]! > 0) continue;
-    if (spawnEnemy(w, r.type[k]!, r.x[k]!, r.z[k]!, 0.5, true)) w.events.push({ t: 'reform', x: r.x[k]!, z: r.z[k]! });
+    if (spawnEnemy(w, r.type[k]!, r.x[k]!, r.z[k]!, REFORM_SPAWN_HP_FACTOR, true)) w.events.push({ t: 'reform', x: r.x[k]!, z: r.z[k]! });
     const last = --r.n;
     r.time[k] = r.time[last]!; r.x[k] = r.x[last]!; r.z[k] = r.z[last]!; r.type[k] = r.type[last]!;
   }
