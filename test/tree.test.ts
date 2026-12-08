@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ADVANCE_DEFS, chooseCard, createGame, DECISIONS, DUTY_IDS, DUTY_MODS, MAX_MODS_PER_WEAPON, MAX_WEAPONS, MODS, PERK_IDS, WEAPON_IDS, weaponSlotsUsed, type World,
+  ADVANCE_AT, ADVANCE_DEFS, chooseCard, createGame, DECISIONS, DUTY_IDS, DUTY_MODS, MAX_MODS_PER_WEAPON, MAX_WEAPONS, MODS, PERK_IDS, WEAPON_IDS, weaponSlotsUsed, type World,
 } from '../src/sim/index.ts';
 import { applyCard } from '../src/sim/progression.ts';
 import { cardMarkup, describeCard } from '../src/ui/text.ts';
@@ -102,5 +102,24 @@ describe('the skill tree', () => {
     const roots = tab(buildTree(started()), 'weapons').roots;
     expect(roots.find((r) => r.key === 'macrophage')!.growth).toContain('傷害 8 → 16');
     expect(roots.find((r) => r.key === 'clathrin')!.growth).toContain('數量 3 → 5');
+  });
+
+  it('marks the first and final advancement nodes according to the character, level and chosen path', () => {
+    const w = started();
+    const id = ADVANCE_DEFS.find((d) => d.character === w.character)!.id;
+    const nodes = (key: string) => tab(buildTree(w), 'advance').roots.find((r) => r.key === key)!.branches[0]!.nodes;
+    const otherCharacter = ADVANCE_DEFS.find((d) => d.character !== w.character)!.id;
+    const otherPath = ADVANCE_DEFS.find((d) => d.character === w.character && d.id !== id)!.id;
+    expect(nodes(id).map((node) => node.state)).toEqual(['locked', 'locked']);
+    w.level = ADVANCE_AT[0];
+    expect(nodes(id).map((node) => node.state)).toEqual(['open', 'locked']);
+    expect(nodes(otherCharacter)[0]!.state).toBe('locked');
+    applyCard(w, { kind: 'advance', id, tier: 1 });
+    expect(nodes(otherPath)[0]!.state).toBe('locked');
+    expect(nodes(id).map((node) => node.state)).toEqual(['taken', 'locked']);
+    w.level = ADVANCE_AT[1];
+    expect(nodes(id).map((node) => node.state)).toEqual(['taken', 'open']);
+    applyCard(w, { kind: 'advance', id, tier: 2 });
+    expect(nodes(id).map((node) => node.state)).toEqual(['taken', 'taken']);
   });
 });

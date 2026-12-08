@@ -20,8 +20,9 @@ vec2 hash22(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, v
 `;
 
 /** Camera-facing SDF enemies. iPos = (x, z, size, type); iState = (flash, mark, slow, phase). */
-export function createEnemyMaterial(): THREE.ShaderMaterial {
+export function createEnemyMaterial(portrait = false): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    defines: portrait ? { ENEMY_PORTRAIT: 1 } : {},
     uniforms: { uTime: { value: 0 }, uBoss: { value: new THREE.Vector3() }, uFlash: { value: 1 } },
     vertexShader: /* glsl */ `
       attribute vec4 iPos;
@@ -194,6 +195,9 @@ export function createEnemyMaterial(): THREE.ShaderMaterial {
           * smoothstep(0.82, 0.94, cos(tagAngle * 3.0 + ph * 6.28));
         float alpha = max(body, max(edge * 0.8, tag));
         gl_FragColor = vec4(mix(rgb, vec3(0.98, 0.79, 0.37), tag), alpha);
+        #ifdef ENEMY_PORTRAIT
+          #include <colorspace_fragment>
+        #endif
       }
     `,
     transparent: true,

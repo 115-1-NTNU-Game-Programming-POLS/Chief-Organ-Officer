@@ -41,6 +41,11 @@ export const BOSS_KNOCK = 0;
 export const SPAWN_RING_MIN = 28;
 export const SPAWN_RING_MAX = 33;
 export const DESPAWN_DIST = 52;
+export const VIRION_FIRST_AT = 40;
+export const INVADER_FIRST_AT = 100;
+export const LATENT_FIRST_AT = 180;
+export const BACTERIA_REFORM_DELAY = 6;
+export const REFORM_SPAWN_HP_FACTOR = 0.5;
 
 /** Weapon slots: the strong weapons from life decisions sit outside it, so a full set of base weapons never shuts them out. */
 export const MAX_WEAPONS = 4;
@@ -70,6 +75,8 @@ export const REST_STAND = 4;
 export const MAX_BLASTS = 24;
 export const BOSS_FIRST_AT = 600;
 export const BOSS_EVERY = 300;
+export const BOSS_PHASE_HP = [0.66, 0.33] as const;
+export const BOSS_VICTORY_HEAL = 0.3;
 export const BLAST_WARNING = 1.4;
 
 /** Colonies join the mix at this time and burst into small fast cells when killed. */

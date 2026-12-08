@@ -1,4 +1,4 @@
-import { BOSS_KNOCK, COLONY_CELLS, CORTEX_GUARD, ENEMY_DAMP, ER_XP_BONUS, MAX_GEMS, MAX_REFORMS, PLAYER_HURT_INVULN, REFORM_CAPACITY } from './config.ts';
+import { BACTERIA_REFORM_DELAY, BOSS_KNOCK, COLONY_CELLS, CORTEX_GUARD, ENEMY_DAMP, ER_XP_BONUS, MAX_GEMS, MAX_REFORMS, PLAYER_HURT_INVULN, REFORM_CAPACITY } from './config.ts';
 import { CHAPERONE_REFOLD, CHARACTER_DEFS, COUNTER, ENEMY_DEFS, EnemyType, hasDutyMod, IRON_LOCK_DAMAGE, OVERDRIVE_DAMAGE, SURGE_XP, type WeaponId } from './data.ts';
 import { REGION, regionAt } from './geometry.ts';
 import { hpMax, type SimEvent, type World } from './world.ts';
@@ -90,7 +90,7 @@ function killEnemy(w: World, i: number, byArea: boolean): void {
   }
   if (def.reforms && !e.reformed[i] && !byArea && w.reforms.n < MAX_REFORMS) {
     const r = w.reforms;
-    r.time[r.n] = 6; r.x[r.n] = x; r.z[r.n] = z; r.type[r.n] = type;
+    r.time[r.n] = BACTERIA_REFORM_DELAY; r.x[r.n] = x; r.z[r.n] = z; r.type[r.n] = type;
     r.n++;
   }
 }

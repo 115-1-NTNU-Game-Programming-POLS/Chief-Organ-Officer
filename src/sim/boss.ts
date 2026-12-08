@@ -1,4 +1,4 @@
-import { BLAST_WARNING, BOSS_EVERY, CELL_RADIUS, MAX_BLASTS } from './config.ts';
+import { BLAST_WARNING, BOSS_EVERY, BOSS_PHASE_HP, BOSS_VICTORY_HEAL, CELL_RADIUS, MAX_BLASTS } from './config.ts';
 import { discScale } from './geometry.ts';
 import { CAUSE, EnemyType } from './data.ts';
 import { pushEvent, hurtPlayer } from './combat.ts';
@@ -75,14 +75,14 @@ export function updateBoss(w: World, dt: number): void {
     s.defeated++;
     s.variant++;
     s.nextAt = Math.max(w.time + 30, s.nextAt + BOSS_EVERY);
-    w.player.hp = Math.min(hpMax(w), w.player.hp + w.stats.maxHp * 0.3);
+    w.player.hp = Math.min(hpMax(w), w.player.hp + w.stats.maxHp * BOSS_VICTORY_HEAL);
     pushEvent(w, { t: 'bossDown', x: w.player.x, z: w.player.z });
     return;
   }
   const e = w.enemies;
   s.hp = e.hp[i]!;
   const frac = s.hp / s.maxHp;
-  s.phase = frac > 0.66 ? 0 : frac > 0.33 ? 1 : 2;
+  s.phase = frac > BOSS_PHASE_HP[0] ? 0 : frac > BOSS_PHASE_HP[1] ? 1 : 2;
   s.blastClock -= dt;
   if (s.blastClock <= 0) {
     s.blastClock = s.phase === 0 ? 4 : 3.2;

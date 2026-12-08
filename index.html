@@ -65,7 +65,7 @@
         <div class="selection">
           <div id="fams" class="fams" role="radiogroup" aria-label="選擇家族"></div>
           <div id="chars" class="chars" role="radiogroup" aria-label="選擇角色"></div>
-          <div class="actions"><button id="start" class="primary">開始運輸</button> <button id="metaOpen" class="ghost">能力養成</button> <button id="treeOpen" class="ghost">技能樹</button></div>
+          <div class="actions"><button id="start" class="primary">開始運輸</button> <button id="metaOpen" class="ghost">能力養成</button> <button id="treeOpen" class="ghost">技能樹</button> <button id="bestiaryOpen" class="ghost">敵人圖鑑</button></div>
         </div>
       </div>
       <p class="keys">選角：← → 換家族，1 2 選型號　移動：W A S D 或方向鍵　暫停：Esc　技能樹：T</p>
@@ -90,16 +90,31 @@
     <div class="titlebox">
       <h2>暫停中</h2>
       <div id="build"></div>
-      <div class="actions"><button id="resume" class="primary">繼續</button> <button id="pauseTree" class="ghost">技能樹（T）</button></div>
+      <div class="actions"><button id="resume" class="primary">繼續</button> <button id="pauseTree" class="ghost">技能樹（T）</button> <button id="pauseBestiary" class="ghost">敵人圖鑑</button></div>
     </div>
   </section>
 
-  <section id="tree" class="overlay" hidden>
+  <section id="tree" class="overlay" role="dialog" aria-modal="true" aria-labelledby="treeTitle" hidden>
     <div class="titlebox treebox">
-      <h2>技能樹</h2>
-      <div id="treeTabs" class="ttabs" role="tablist"></div>
-      <div id="treeBody"></div>
-      <div class="actions"><button id="treeClose" class="primary">返回</button></div>
+      <header class="treebox-header">
+        <h2 id="treeTitle">技能樹</h2>
+        <button id="treeClose" class="ghost">返回 <kbd>Esc</kbd></button>
+      </header>
+      <div id="treeTabs" class="ttabs" role="tablist" aria-label="成長類別"></div>
+      <div id="treeBody" role="tabpanel"></div>
+    </div>
+  </section>
+
+  <section id="bestiary" class="overlay" role="dialog" aria-modal="true" aria-labelledby="bestiaryTitle" hidden>
+    <div class="titlebox bestiary-box">
+      <header class="bestiary-header">
+        <h2 id="bestiaryTitle">敵人圖鑑</h2>
+        <button id="bestiaryClose" class="ghost">返回 <kbd>Esc</kbd></button>
+      </header>
+      <div class="bestiary-layout">
+        <nav id="enemyList" class="enemy-list" role="tablist" aria-label="敵人名單" aria-orientation="vertical"></nav>
+        <article id="enemyPanel" class="enemy-panel" role="tabpanel" tabindex="0"></article>
+      </div>
     </div>
   </section>
 

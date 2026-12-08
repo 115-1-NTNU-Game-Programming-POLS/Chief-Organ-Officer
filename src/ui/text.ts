@@ -136,6 +136,7 @@ export const TERRAIN_LINES: readonly Line[] = [
 ];
 
 /** Lines for the giant virus. The tip in `guards` is a game rule, not a medical claim. */
+export const BOSS_PHASES = ['囊泡轟炸', '潛伏病毒護衛', '病毒大軍'] as const;
 export const BOSS_LINES = {
   intro: '偵測到巨型病毒，它已經在細胞裡搭起病毒工廠。',
   guards: '潛伏病毒趕來護衛：它們會躲過偵測，要先被標記，才會受到大部分武器的傷害。',

@@ -33,6 +33,8 @@ export interface TreeRoot {
   growth?: string;
   badge: string;
   state: 'owned' | 'open' | 'locked';
+  /** The character that owns this advancement path. */
+  character?: { key: string; title: string; icon: string };
   branches: TreeBranch[];
 }
 
@@ -112,7 +114,7 @@ function weaponTab(w: World): TreeTab {
   return {
     id: 'weapons',
     label: '武器',
-    intro: `武器欄 ${weaponSlotsUsed(w)} / ${MAX_WEAPONS}。亮起的是已取得的；每把武器最高 Lv ${MAX_WEAPON_LEVEL}，Lv ${MOD_MIN_LEVEL} 起可在改造卡出現時選到下列改造。展開看每一項。`,
+    intro: `武器欄 ${weaponSlotsUsed(w)} / ${MAX_WEAPONS}。每把武器最高 Lv ${MAX_WEAPON_LEVEL}，Lv ${MOD_MIN_LEVEL} 起可在改造卡出現時選到對應改造。點選節點查看條件。`,
     lines: [],
     roots,
   };
@@ -185,10 +187,14 @@ function advanceTab(w: World): TreeTab {
   const order = [w.character, ...CHARACTER_IDS.filter((c) => c !== w.character)];
   const roots: TreeRoot[] = [];
   for (const c of order) {
-    const who = characterView(c).name;
+    const { name: who, icon } = characterView(c);
     for (const d of ADVANCE_DEFS.filter((x) => x.character === c)) {
       const t = ADVANCE_TEXT[d.id];
       const mine = w.branch === d.id;
+      const canChoose = c === w.character && w.branch === '' && w.level >= ADVANCE_AT[0];
+      const firstNote = c !== w.character ? '僅限這個角色'
+        : w.branch !== '' ? '本局已選擇其他轉職'
+        : `需要角色 Lv ${ADVANCE_AT[0]}`;
       roots.push({
         key: d.id,
         icon: ICONS.advance ?? '',
@@ -197,12 +203,13 @@ function advanceTab(w: World): TreeTab {
         fact: t.fact,
         body: t.first,
         badge: mine ? (w.rank >= 2 ? '完全體' : '已轉職') : '',
-        state: mine ? 'owned' : c === w.character ? 'open' : 'locked',
+        state: mine ? 'owned' : canChoose ? 'open' : 'locked',
+        character: { key: c, title: who, icon },
         branches: [{
           label: `Lv ${ADVANCE_AT[0]} 轉職，Lv ${ADVANCE_AT[1]} 進階`,
           nodes: [
-            { title: '轉職 I', tag: `Lv ${ADVANCE_AT[0]}`, body: t.first, state: mine ? 'taken' : 'open' },
-            { title: '轉職 II・完全體', tag: `Lv ${ADVANCE_AT[1]}`, body: t.second, state: mine && w.rank >= 2 ? 'taken' : mine ? 'open' : 'locked', note: mine ? undefined : '先選這個分支' },
+            { title: '轉職 I', tag: `Lv ${ADVANCE_AT[0]}`, body: t.first, state: mine ? 'taken' : canChoose ? 'open' : 'locked', note: mine || canChoose ? undefined : firstNote },
+            { title: '轉職 II・完全體', tag: `Lv ${ADVANCE_AT[1]}`, body: t.second, state: mine && w.rank >= 2 ? 'taken' : mine && w.level >= ADVANCE_AT[1] ? 'open' : 'locked', note: !mine ? '先選這個分支' : w.level < ADVANCE_AT[1] ? `需要角色 Lv ${ADVANCE_AT[1]}` : undefined },
           ],
         }],
       });
@@ -244,7 +251,7 @@ function overviewTab(): TreeTab {
   return {
     id: 'overview',
     label: '總覽',
-    intro: '一局的成長由下列幾條線組成，其餘分頁列出每一條線上所有的選項。',
+    intro: '點選分支查看技能效果與解鎖條件。',
     lines: [
       `開局從 3 把起始武器選 1 把。之後每次升級，在 3 張卡裡選 1 張：新武器、武器升級、改造、新勤務、勤務升級或被動能力。`,
       `每 ${UPGRADES_PER_DECISION} 次升級，改成一次細胞決策：回復、借貸換取週期性的好處，或取得強力武器，也可以婉拒。`,
