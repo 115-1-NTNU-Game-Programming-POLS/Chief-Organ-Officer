@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyCard, drawCards } from '../src/sim/progression.ts';
 import { spawnEnemy } from '../src/sim/enemies.ts';
 import { ENEMY_DAMP } from '../src/sim/config.ts';
-import { proteasomeRings, proteasomeSpin, shieldRings, shieldSpin } from '../src/sim/orbit.ts';
+import { clathrinRings, clathrinSpin, proteasomeRings, proteasomeSpin, shieldRings, shieldSpin } from '../src/sim/orbit.ts';
 import { spawnShot } from '../src/sim/shots.ts';
 import {
   BASE_WEAPON_IDS, EnemyType, hasMod, MAX_MODS_PER_WEAPON, MOD_BIT, MOD_MIN_LEVEL, modCount, MODS, type BaseWeaponId, type ModId,
@@ -48,6 +48,17 @@ function pinned(w: World, spots: ReadonlyArray<readonly [number, number]>, ticks
     ids.forEach((i, n) => { w.enemies.x[i] = spots[n]![0]; w.enemies.z[i] = spots[n]![1]; w.enemies.px[i] = spots[n]![0]; w.enemies.pz[i] = spots[n]![1]; });
   }
   return { hit: ids.map((i, k) => hp0[k]! - w.enemies.hp[i]!), ids };
+}
+
+/** Holds one enemy where the ring will pass and reads how hard and for how long the first touch throws and slows it. */
+function strike(w: World, spot: readonly [number, number]): { push: number; slow: number } {
+  spawnEnemy(w, EnemyType.Collector, spot[0], spot[1]);
+  const i = w.enemies.n - 1, hp0 = w.enemies.hp[i]!;
+  for (let k = 0; k < 600 && w.enemies.hp[i]! >= hp0; k++) {
+    tick(w);
+    if (w.enemies.hp[i]! >= hp0) { w.enemies.x[i] = spot[0]; w.enemies.z[i] = spot[1]; w.enemies.px[i] = spot[0]; w.enemies.pz[i] = spot[1]; }
+  }
+  return { push: Math.hypot(w.enemies.vx[i]!, w.enemies.vz[i]!), slow: w.enemies.slow[i]! };
 }
 
 type Probe = Record<string, number>;
@@ -105,7 +116,8 @@ function probe(id: BaseWeaponId, mods: readonly ModId[]): Probe {
       const wp = w.weapons[0]!;
       const rings = proteasomeRings(w, wp);
       const { hit } = pinned(w, [polar(2.9, 0), polar(4.6, 100), polar(4.65, 200)], 240);
-      return { inner: hit[0]!, mid: hit[1]!, outer: hit[2]!, rings: rings.length, barrels: rings.reduce((n, r) => n + r.count, 0), spin: proteasomeSpin(w, wp) };
+      const touch = strike(armed(id, mods, 3), polar(2.9, 0));
+      return { inner: hit[0]!, mid: hit[1]!, outer: hit[2]!, rings: rings.length, barrels: rings.reduce((n, r) => n + r.count, 0), spin: proteasomeSpin(w, wp), ...touch };
     }
     case 'peroxisome': {
       const w = armed(id, mods, 3);
@@ -121,7 +133,16 @@ function probe(id: BaseWeaponId, mods: readonly ModId[]): Probe {
         blocked += count(t, 'hit');
         t.events.length = 0;
       }
-      return { inner: hit[0]!, mid: hit[1]!, orbs: rings.reduce((n, r) => n + r.count, 0), spin: shieldSpin(w, wp), blocked, healed: t.player.hp - 50 };
+      const touch = strike(armed(id, mods, 3), polar(2.3, 0));
+      return { inner: hit[0]!, mid: hit[1]!, orbs: rings.reduce((n, r) => n + r.count, 0), spin: shieldSpin(w, wp), blocked, healed: t.player.hp - 50, ...touch };
+    }
+    case 'clathrin': {
+      const w = armed(id, mods, 3);
+      const wp = w.weapons[0]!;
+      const rings = clathrinRings(w, wp);
+      const { hit } = pinned(w, [polar(3.7, 0), polar(6.4, 100)], 480);
+      const touch = strike(armed(id, mods, 3), polar(3.7, 0));
+      return { inner: hit[0]!, mid: hit[1]!, rings: rings.length, arms: rings.reduce((n, r) => n + r.count, 0), spin: clathrinSpin(w, wp), ...touch };
     }
     case 'protonpump': {
       const w = armed(id, mods, 3);
@@ -171,11 +192,18 @@ const EXPECT: Record<ModId, (m: Probe, b: Probe) => boolean> = {
   'proteasome.swarm': (m, b) => m.barrels === b.barrels + 2 && m.inner > b.inner,
   'proteasome.swift': (m, b) => m.spin > b.spin * 1.3 && m.inner > b.inner,
   'proteasome.counter': (m, b) => m.rings === 2 && b.rings === 1 && m.outer > 0 && b.outer === 0,
+  'proteasome.recoil': (m, b) => m.push > b.push * 1.8 && m.slow > 0.5 && b.slow === 0,
   'peroxisome.heavy': (m, b) => m.inner > b.inner * 1.3,
   'peroxisome.wide': (m, b) => m.mid > 0 && b.mid === 0,
   'peroxisome.swarm': (m, b) => m.orbs === b.orbs + 2 && m.blocked > b.blocked,
   'peroxisome.swift': (m, b) => m.spin > b.spin * 1.3 && m.inner > b.inner,
   'peroxisome.catalase': (m, b) => m.healed > 0 && b.healed === 0,
+  'peroxisome.bash': (m, b) => m.push > b.push * 1.8 && m.slow > 0.5 && b.slow === 0,
+  'clathrin.heavy': (m, b) => m.inner > b.inner * 1.3,
+  'clathrin.wide': (m, b) => m.mid > 0 && b.mid === 0,
+  'clathrin.swarm': (m, b) => m.arms === b.arms + 2 && m.inner > b.inner,
+  'clathrin.swift': (m, b) => m.spin > b.spin * 1.3 && m.inner > b.inner,
+  'clathrin.coat': (m, b) => m.slow > 1 && b.slow === 0,
   'protonpump.strong': (m, b) => m.inner > b.inner * 1.3,
   'protonpump.wide': (m, b) => m.mid > 0 && b.mid === 0,
   'protonpump.rapid': (m, b) => m.cd < b.cd * 0.8 && m.inner > b.inner,
@@ -213,6 +241,10 @@ describe('weapon mods', () => {
     expect(base.peroxisome.mid).toBe(0);
     expect(base.peroxisome.blocked).toBeGreaterThan(5);
     expect(base.peroxisome.healed).toBe(0);
+    expect(base.clathrin.inner).toBeGreaterThan(0);
+    expect(base.clathrin.mid).toBe(0);
+    expect(base.clathrin.rings).toBe(1);
+    expect(base.clathrin.push).toBeGreaterThan(base.proteasome.push);
   });
 
   it('applies a mod card to the weapon and gives it the mod skin', () => {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { hurtPlayer } from '../src/sim/combat.ts';
 import { applyCard, drawCards } from '../src/sim/progression.ts';
 import { spawnEnemy } from '../src/sim/enemies.ts';
 import {
-  DUTY_IDS, DUTY_MOD_BIT, DUTY_MOD_MIN_LEVEL, DUTY_MODS, EnemyType, hasDutyMod, MAX_MODS_PER_DUTY, modCount, type DutyId, type DutyModId,
+  chaperone, CHAPERONE_REFOLD, DUTY_IDS, DUTY_MOD_BIT, DUTY_MOD_MIN_LEVEL, DUTY_MODS, EnemyType, hasDutyMod, MAX_MODS_PER_DUTY, modCount, type DutyId, type DutyModId,
 } from '../src/sim/data.ts';
 import { chooseCard, createGame, stepWorld } from '../src/sim/index.ts';
 import { buildSummary, describeCard } from '../src/ui/text.ts';
@@ -70,6 +71,16 @@ function probe(id: DutyId, mods: readonly DutyModId[]): Probe {
       tick(w);
       return { near: hp0[0]! - w.enemies.hp[a]!, far: hp0[1]! - w.enemies.hp[b]!, shove: w.enemies.vx[a]!, cd: d.cd };
     }
+    case 'chaperone': {
+      tick(w);
+      const first = w.ward;
+      w.duties[0]!.cd = 0;
+      tick(w);
+      const second = w.ward;
+      w.player.hp = 100; w.player.invuln = 0;
+      hurtPlayer(w, 40, 0);
+      return { first, second, kept: w.player.hp, left: w.ward, cd: w.duties[0]!.cd };
+    }
     case 'adrenaline': {
       put(w, 2, 0); put(w, -2, 0);
       tick(w);
@@ -104,6 +115,9 @@ const EXPECT: Record<DutyModId, (m: Probe, b: Probe) => boolean> = {
   'adrenaline.long': (m, b) => m.three > b.three * 1.4,
   'adrenaline.eager': (m, b) => m.two > 0 && b.two === 0 && m.three > 0,
   'adrenaline.rapid': (m, b) => m.cd < b.cd * 0.8,
+  'chaperone.double': (m, b) => m.second === 2 && b.second === 1,
+  'chaperone.refold': (m, b) => m.kept > b.kept + 1000,
+  'chaperone.rapid': (m, b) => m.cd < b.cd * 0.8,
 };
 
 describe('duty mods', () => {
@@ -126,6 +140,9 @@ describe('duty mods', () => {
     expect(base.cough.shove).toBeGreaterThan(0);
     expect(base.adrenaline.two).toBe(0);
     expect(base.adrenaline.three).toBeGreaterThan(0);
+    expect(base.chaperone.first).toBe(1);
+    expect(base.chaperone.kept).toBe(100);
+    expect(base.chaperone.left).toBe(0);
   });
 
   for (const def of DUTY_MODS) {
@@ -184,5 +201,63 @@ describe('duty mods', () => {
     for (let k = 0; k < 200; k++) {
       for (const c of drawCards(w)) if (c.kind === 'dutymod') expect(DUTY_MODS.find((m) => m.id === c.id)!.duty).toBe('fever');
     }
+  });
+});
+
+describe('the chaperone ward', () => {
+  const warded = (mods: readonly DutyModId[] = []): World => {
+    const w = armed('chaperone', mods, 1);
+    tick(w);
+    return w;
+  };
+
+  it('holds off one whole hit, blames nothing for it, and does not stack the grace period', () => {
+    const w = warded();
+    expect(w.ward).toBe(1);
+    w.player.hp = 100; w.player.invuln = 0;
+    hurtPlayer(w, 40, 1);
+    expect(w.player.hp).toBe(100);
+    expect(w.ward).toBe(0);
+    expect(w.hurtBy[1]).toBe(0);
+    expect(w.player.invuln).toBeGreaterThan(0);
+    w.player.invuln = 0;
+    hurtPlayer(w, 40, 1);
+    expect(w.player.hp).toBeLessThan(100);
+    expect(w.hurtBy[1]).toBeGreaterThan(0);
+  });
+
+  it('starts counting the cooldown only after the ward breaks', () => {
+    const w = warded();
+    for (let k = 0; k < 60 * 60; k++) tick(w);
+    expect(w.ward).toBe(1);
+    w.player.invuln = 0;
+    hurtPlayer(w, 10, 0);
+    expect(w.ward).toBe(0);
+    const cd = chaperone(1).cd;
+    for (let k = 0; k < Math.floor((cd - 1) * 60); k++) tick(w);
+    expect(w.ward).toBe(0);
+    for (let k = 0; k < 3 * 60; k++) tick(w);
+    expect(w.ward).toBe(1);
+  });
+
+  it('holds two wards with the double mod and spends them one hit at a time', () => {
+    const w = warded(['chaperone.double']);
+    for (let k = 0; k < 60 * 30; k++) tick(w);
+    expect(w.ward).toBe(2);
+    w.player.hp = 100;
+    for (let n = 0; n < 2; n++) { w.player.invuln = 0; hurtPlayer(w, 10, 0); }
+    expect(w.player.hp).toBe(100);
+    expect(w.ward).toBe(0);
+  });
+
+  it('refolds a share of max ATP when a ward breaks, never above the cap', () => {
+    const w = warded(['chaperone.refold']);
+    w.player.hp = 100; w.player.invuln = 0;
+    hurtPlayer(w, 10, 0);
+    expect(w.player.hp).toBeCloseTo(100 + w.stats.maxHp * CHAPERONE_REFOLD, 3);
+    const full = warded(['chaperone.refold']);
+    full.player.invuln = 0;
+    hurtPlayer(full, 10, 0);
+    expect(full.player.hp).toBe(full.stats.maxHp);
   });
 });

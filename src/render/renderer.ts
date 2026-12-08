@@ -3,9 +3,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import {
-  ADVANCE_DEF, BLAST_WARNING, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, DT, hasMod, LANDMARK_LIFE, LANES, peroxisome, protonpump, proteasome, REST_STAND, type CharacterId, type SimEvent, type World,
+  ADVANCE_DEF, BLAST_WARNING, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, DT, EnemyType, HELPER_RADIUS, hasMod, LANDMARK_LIFE, LANES, peroxisome, protonpump, proteasome, REST_STAND, type CharacterId, type SimEvent, type World,
 } from '../sim/index.ts';
-import { barrelAngle, orbitHit, proteasomeRings, proteasomeSpin, shieldRings, shieldSpin } from '../sim/orbit.ts';
+import { barrelAngle, isOrbit, orbitBaseHit, orbitHit, orbitRings, orbitSpin } from '../sim/orbit.ts';
 import { createMitochondrion, type Mitochondrion } from './organelle.ts';
 import { createAvatar, type Avatar } from './avatar.ts';
 import { DualBloomPass } from './dualbloom.ts';
@@ -23,7 +23,8 @@ const SPRITE_CAP = 3600;
 const GROUNDFX_CAP = 96;
 const SPORES = 70;
 const hash01 = (n: number): number => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
-const ENEMY_SIZE = [2.0, 1.7, 1.9, 2.5, 3.0, 7.0, 2.1, 2.7] as const;
+const ORBIT_TINT = { proteasome: [1.0, 0.78, 0.4], peroxisome: [0.4, 0.95, 1.0], clathrin: [0.7, 1.0, 0.45] } as const;
+const ENEMY_SIZE = [2.0, 1.7, 1.9, 2.5, 3.0, 7.0, 2.1, 2.7, 2.4, 2.7] as const;
 
 function noiseNormalMap(size: number): THREE.DataTexture {
   const hash = (x: number, y: number, seed: number): number => {
@@ -341,28 +342,19 @@ export class GameRenderer {
       put(pr.x[i]!, 0.8, pr.z[i]!, pr.kind[i] === 2 ? 2.6 : 2.0, ligase[0]!, ligase[1]!, ligase[2]!, packed);
     }
     for (const wp of w.weapons) {
-      if (wp.id !== 'proteasome' || w.timers.disarm > 0) continue;
-      const tint = skinColor(wp.skin, [1.0, 0.78, 0.4]);
-      const phase = wp.aux + proteasomeSpin(w, wp) * alpha * DT;
-      const grow = orbitHit(wp) / proteasome(wp.level).hit;
-      for (const ring of proteasomeRings(w, wp)) {
+      if (!isOrbit(wp.id) || w.timers.disarm > 0) continue;
+      const tint = skinColor(wp.skin, ORBIT_TINT[wp.id]);
+      const phase = wp.aux + orbitSpin(w, wp) * alpha * DT;
+      const grow = orbitHit(wp) / orbitBaseHit(wp);
+      for (const ring of orbitRings(w, wp)) {
         for (let k = 0; k < ring.count; k++) {
           const a = barrelAngle(ring, k, phase);
+          const x = px + Math.cos(a) * ring.radius, z = pz + Math.sin(a) * ring.radius;
+          if (wp.id === 'peroxisome') { put(x, 0.8, z, 2.0 * grow, tint[0]!, tint[1]!, tint[2]!, 2); continue; }
           const along = ring.dir;
-          const th = Math.atan2(-Math.cos(a) * along * SIN_PITCH, -Math.sin(a) * along);
-          put(px + Math.cos(a) * ring.radius, 0.8, pz + Math.sin(a) * ring.radius, 2.3 * grow, tint[0]!, tint[1]!, tint[2]!, 5 + (((th / (Math.PI * 2)) % 1) + 1) % 1 * 0.999);
-        }
-      }
-    }
-    for (const wp of w.weapons) {
-      if (wp.id !== 'peroxisome' || w.timers.disarm > 0) continue;
-      const tint = skinColor(wp.skin, [0.4, 0.95, 1.0]);
-      const phase = wp.aux + shieldSpin(w, wp) * alpha * DT;
-      const grow = orbitHit(wp) / peroxisome(wp.level).hit;
-      for (const ring of shieldRings(w, wp)) {
-        for (let k = 0; k < ring.count; k++) {
-          const a = barrelAngle(ring, k, phase);
-          put(px + Math.cos(a) * ring.radius, 0.8, pz + Math.sin(a) * ring.radius, 2.0 * grow, tint[0]!, tint[1]!, tint[2]!, 2);
+          const th = wp.id === 'clathrin' ? a + phase * 0.5 : Math.atan2(-Math.cos(a) * along * SIN_PITCH, -Math.sin(a) * along);
+          const turn = (((th / (Math.PI * 2)) % 1) + 1) % 1 * 0.999;
+          put(x, 0.8, z, (wp.id === 'clathrin' ? 3.0 : 2.3) * grow, tint[0]!, tint[1]!, tint[2]!, (wp.id === 'clathrin' ? 7 : 5) + turn);
         }
       }
     }
@@ -406,6 +398,12 @@ export class GameRenderer {
       if (wp.id !== 'protonpump' || w.timers.disarm > 0) continue;
       const radius = protonpump(wp.level).radius * w.stats.area * (hasMod(wp, 'protonpump.wide') ? 1.35 : 1);
       put(9, px, pz, radius, 0, 0, 0, 1.0, skinColor(wp.skin, [1.0, 0.55, 0.25]));
+    }
+    if (w.ward > 0) put(10, w.player.x, w.player.z, 1.9, 0, 0, 0, 1.0, [0.45, 0.9, 1.0]);
+    if (w.ward > 1) put(10, w.player.x, w.player.z, 2.3, 0, 0, 0, 1.0, [0.45, 0.9, 1.0]);
+    const en = w.enemies;
+    for (let i = 0; i < en.n; i++) {
+      if (en.alive[i] && en.type[i] === EnemyType.Helper) put(10, en.x[i]!, en.z[i]!, HELPER_RADIUS, 0, 0, 0, 1.0, [0.8, 0.55, 1.0]);
     }
     const bl = w.blasts;
     for (let i = 0; i < bl.n; i++) put(5, bl.x[i]!, bl.z[i]!, bl.r[i]! * 1.08, 0, 0, 1 - bl.time[i]! / BLAST_WARNING, 1.0, [1.0, 0.25, 0.15]);

@@ -37,7 +37,8 @@ export const SPAWN_RING_MIN = 28;
 export const SPAWN_RING_MAX = 33;
 export const DESPAWN_DIST = 52;
 
-export const MAX_WEAPONS = 7;
+/** Weapon slots: the strong weapons from life decisions sit outside it, so a full set of base weapons never shuts them out. */
+export const MAX_WEAPONS = 4;
 export const MAX_WEAPON_LEVEL = 5;
 export const MAX_PERK_LEVEL = 3;
 
@@ -81,6 +82,19 @@ export const SHOT_SPEED = 6;
 export const SHOT_LIFE = 2.6;
 export const SHOT_RADIUS = 0.32;
 export const SHOT_DAMAGE = 6;
+
+/** Listeria join the mix at this time; each crawls, stops for a moment to build an actin tail, then lunges at where the walker stood. */
+export const LISTERIA_FIRST_AT = 330;
+export const LISTERIA_EVERY = 3.4;
+export const LISTERIA_WIND = 0.6;
+export const LISTERIA_LUNGE = 5;
+/** Helper viruses join the mix at this time; at most HELPER_MAX at once, each speeding up the enemies inside HELPER_RADIUS. */
+export const HELPER_FIRST_AT = 400;
+export const HELPER_MAX = 4;
+export const HELPER_RADIUS = 6.5;
+export const HELPER_BOOST = 1.35;
+export const HELPER_RANGE_MIN = 6;
+export const HELPER_RANGE_MAX = 9;
 
 /** Landmarks: glowing organelle sites that pay out once when the walker touches them; at most LANDMARK_MAX at a time. */
 export const LANDMARK_FIRST_AT = 40;

@@ -262,6 +262,8 @@ export interface World {
   meta: MetaLevels;
   rerolls: number;
   timers: Timers;
+  /** Hits the chaperone wards currently hold off; the walker takes nothing from the next hit while this is above zero. */
+  ward: number;
   mods: Mods;
   rest: RestPoint;
   landmarks: Landmark[];
@@ -356,6 +358,7 @@ export function createWorld(seed: number): World {
     advCd: 0,
     meta: emptyMeta(),
     rerolls: 0,
+    ward: 0,
     timers: {
       disarm: 0, shield: 0, cloak: 0, overdrive: 0, xpBoost: 0, surge: 0, triple: 0, sick: 0, sickSlow: 1, sickDrain: 0,
       stress: 0, stressMul: 1, suppress: 0, suppressCd: 1, rush: 0, flow: 0,

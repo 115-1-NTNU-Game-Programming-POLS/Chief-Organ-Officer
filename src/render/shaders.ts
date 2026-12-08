@@ -102,6 +102,26 @@ export function createEnemyMaterial(): THREE.ShaderMaterial {
             vec2 dir = vec2(cos(a), sin(a));
             d = min(d, sdCapsule(p, dir * 0.36, dir * 0.6, 0.014));
           }
+        } else if (vType > 8.5) {     // helper virus: a hexagonal capsid ringed by a slowly turning crown of small particles that shows the aura it gives off
+          col = vec3(0.7, 0.55, 1.0);
+          p = rot(t * 0.25) * p;
+          d = abs(sdNgon(p, 0.26, 6.0)) - 0.035;
+          for (int k = 0; k < 8; k++) {
+            float a = float(k) * 0.7854 + t * 0.6;
+            d = min(d, length(p - 0.5 * vec2(cos(a), sin(a))) - 0.045);
+          }
+          d = min(d, abs(length(p) - 0.5) - 0.01);
+          core = smoothstep(0.1, -0.1, length(p) - 0.12 - 0.02 * sin(t * 5.0));
+        } else if (vType > 7.5) {     // listeria: a rod with a comet of actin behind it that lengthens while the cell winds up
+          col = vec3(1.0, 0.5, 0.85);
+          p = rot(t * 0.35 + ph * 6.28) * p;
+          d = sdCapsule(p, vec2(0.0, 0.0), vec2(0.22, 0.0), 0.17);
+          for (int k = 0; k < 6; k++) {
+            float fk = float(k);
+            vec2 q = vec2(-0.12 - 0.11 * fk, 0.05 * sin(fk * 1.7 + t * 6.0));
+            d = min(d, length(p - q) - (0.06 - 0.007 * fk));
+          }
+          core = smoothstep(0.07, -0.07, sdCapsule(p, vec2(0.04, 0.0), vec2(0.16, 0.0), 0.05));
         } else if (vType > 6.5) {     // viral factory: a dense inclusion in the cytoplasm packed with new virus particles
           col = vec3(0.45, 0.72, 1.0);
           p = rot(t * 0.2) * p;
@@ -212,7 +232,7 @@ export function createSpriteMaterial(): THREE.ShaderMaterial {
           d = min(d, length(q - vec2(0.0, -0.46)) - 0.065);
           d = min(d, sdCapsule(q, vec2(0.0, -0.46), vec2(0.0, 0.34), 0.025));
           v = smoothstep(0.04, -0.02, d) * 1.0 + exp(-max(d, 0.0) * 7.0) * 0.3;
-        } else {                                // proteasome: four stacked rings lying along the direction packed into kind - 5
+        } else if (kind < 6.5) {                // proteasome: four stacked rings lying along the direction packed into kind - 5
           float th = (kind - 5.0) * 6.2831853;
           vec2 f = vec2(cos(th), sin(th));
           vec2 q = vec2(dot(vLocal, vec2(-f.y, f.x)), dot(vLocal, f)) * 1.45;
@@ -224,6 +244,16 @@ export function createSpriteMaterial(): THREE.ShaderMaterial {
             v = max(v, max(smoothstep(0.06, 0.0, abs(dk)), smoothstep(0.0, -0.12, dk) * 0.4));
           }
           v += exp(-max(all, 0.0) * 6.0) * 0.25;
+        } else {                                // clathrin triskelion: three bent legs around a hub, turned by the angle packed into kind - 7
+          float th = (kind - 7.0) * 6.2831853;
+          vec2 q = rot(th) * vLocal * 1.3;
+          float d = length(q) - 0.1;
+          for (int k = 0; k < 3; k++) {
+            vec2 s = rot(float(k) * 2.0944) * q;
+            d = min(d, sdCapsule(s, vec2(0.0, 0.05), vec2(0.0, 0.3), 0.05));
+            d = min(d, sdCapsule(s, vec2(0.0, 0.3), vec2(0.12, 0.52), 0.045));
+          }
+          v = smoothstep(0.04, -0.02, d) + exp(-max(d, 0.0) * 7.0) * 0.3;
         }
         float cut = 1.0 - smoothstep(0.85, 1.0, r);
         gl_FragColor = vec4(vColor.rgb * v * cut, 1.0);
@@ -291,6 +321,10 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           vec2 f = fract(pc) - 0.5 - (hash22(id) - 0.5) * 0.5;
           float dots = smoothstep(0.26, 0.06, length(f)) * step(0.4, hash21(id));
           v = (dots * 1.0 + 0.06) * inside * (1.0 - r * 0.55) * (1.0 - prog) * step(r, 1.0);
+        } else if (kind > 9.5) {                // helper virus aura: a thin violet rim with dashes turning along it over a faint fill
+          float rimH = smoothstep(0.035, 0.0, abs(r - 0.97));
+          float dashH = step(0.5, fract(ang * (8.0 / PI) - uTime * 0.5)) * rimH;
+          v = (rimH * 0.3 + dashH * 0.3 + (1.0 - r) * 0.04) * step(r, 1.0);
         } else if (kind > 8.5) {                // proton pump: a steady acid rim, bubbles rising through a faint fill and a ripple that leaves the walker about once a second
           float rimA = smoothstep(0.07, 0.0, abs(r - 0.95));
           vec2 bc = vLocal * 5.0 - vec2(0.0, uTime * 0.9);

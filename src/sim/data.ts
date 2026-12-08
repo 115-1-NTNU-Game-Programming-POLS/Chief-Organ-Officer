@@ -1,4 +1,4 @@
-export const EnemyType = { Salesman: 0, Flyer: 1, Opportunist: 2, Virus: 3, Collector: 4, Boss: 5, Sneezer: 6, Colony: 7 } as const;
+export const EnemyType = { Salesman: 0, Flyer: 1, Opportunist: 2, Virus: 3, Collector: 4, Boss: 5, Sneezer: 6, Colony: 7, Listeria: 8, Helper: 9 } as const;
 export type EnemyTypeId = (typeof EnemyType)[keyof typeof EnemyType];
 
 export interface EnemyDef {
@@ -15,7 +15,8 @@ export interface EnemyDef {
 /**
  * The keys come from the predecessor's names; the cell version calls them: salesman = reactive oxygen,
  * flyer = virion, opportunist = invading bacterium, virus = latent virus, collector = backlash (renamed in a later
- * phase), boss = giant virus, sneezer = budding virus, colony = virus factory.
+ * phase), boss = giant virus, sneezer = budding virus, colony = virus factory. The two added in the cell phase are named for
+ * what they are: listeria rides an actin tail and lunges, helper is a helper virus that speeds up the enemies around it.
  */
 export const ENEMY_DEFS: readonly EnemyDef[] = [
   { key: 'salesman', hp: 5, speed: 2.2, radius: 0.45, contact: 4, xp: 1, immune: false, reforms: false },
@@ -26,6 +27,8 @@ export const ENEMY_DEFS: readonly EnemyDef[] = [
   { key: 'boss', hp: 1500, speed: 1.5, radius: 1.5, contact: 18, xp: 60, immune: false, reforms: false },
   { key: 'sneezer', hp: 14, speed: 2.4, radius: 0.4, contact: 3, xp: 3, immune: false, reforms: false },
   { key: 'colony', hp: 40, speed: 1.6, radius: 0.62, contact: 6, xp: 4, immune: false, reforms: false },
+  { key: 'listeria', hp: 14, speed: 1.9, radius: 0.42, contact: 6, xp: 3, immune: false, reforms: false },
+  { key: 'helper', hp: 30, speed: 1.8, radius: 0.5, contact: 4, xp: 6, immune: false, reforms: false },
 ];
 
 /** What can hurt the captain: an enemy type touching them (0 to 6), a droplet, or a boss bomb. */
@@ -36,11 +39,12 @@ export const CAUSE_COUNT = ENEMY_DEFS.length + 3;
  * The ids are the predecessor's names and are never shown. In the cell: macrophage = lysosome, complement = ubiquitin tag,
  * inflammation = calcium wave, nets = autophagosome, antibody = ubiquitin ligase, cytokine = inflammasome,
  * cortisol = integrated stress response. Duties: summon = vesicle reinforcement, plug = actin meshwork, present = antigen
- * presentation, fever = interferon, cough = exocytosis, adrenaline = mitochondrial sprint.
+ * presentation, fever = interferon, cough = exocytosis, adrenaline = mitochondrial sprint, chaperone = molecular chaperone.
  * The weapons added in the cell phase have no predecessor and are named for what they are: proteasome orbits the walker,
- * protonpump is an acid field under its feet and peroxisome is a ring of shields that stops droplets.
+ * protonpump is an acid field under its feet, peroxisome is a ring of shields that stops droplets and clathrin is a wide cage
+ * of triskelions that throws enemies back.
  */
-export const BASE_WEAPON_IDS = ['macrophage', 'complement', 'inflammation', 'nets', 'antibody', 'proteasome', 'protonpump', 'peroxisome'] as const;
+export const BASE_WEAPON_IDS = ['macrophage', 'complement', 'inflammation', 'nets', 'antibody', 'proteasome', 'protonpump', 'peroxisome', 'clathrin'] as const;
 export const STRONG_WEAPON_IDS = ['cytokine', 'cortisol'] as const;
 export const WEAPON_IDS = [...BASE_WEAPON_IDS, ...STRONG_WEAPON_IDS] as const;
 export type WeaponId = (typeof WEAPON_IDS)[number];
@@ -59,6 +63,8 @@ export const COUNTER: ReadonlyArray<Partial<Record<WeaponId, number>>> = [
   {},
   { complement: 1.4, antibody: 1.2 },
   { inflammation: 1.4, macrophage: 1.2 },
+  { clathrin: 1.4, nets: 1.2 },
+  { complement: 1.3, antibody: 1.3 },
 ];
 
 export const ADAPT = {
@@ -73,7 +79,7 @@ export const ADAPT = {
 export const LANDMARK_KINDS = ['golgi', 'lysosome', 'chaperone'] as const;
 export type LandmarkKind = (typeof LANDMARK_KINDS)[number];
 
-export const DUTY_IDS = ['summon', 'plug', 'present', 'fever', 'cough', 'adrenaline'] as const;
+export const DUTY_IDS = ['summon', 'plug', 'present', 'fever', 'cough', 'adrenaline', 'chaperone'] as const;
 export type DutyId = (typeof DUTY_IDS)[number];
 export const MAX_DUTIES = 3;
 export const MAX_DUTY_LEVEL = 4;
@@ -84,6 +90,7 @@ export interface PresentStats { cd: number; radius: number; mark: number }
 export interface FeverStats { cd: number; radius: number; slow: number }
 export interface CoughStats { cd: number; radius: number; dmg: number; knock: number }
 export interface AdrenalineStats { cd: number; dur: number; guard: number }
+export interface ChaperoneStats { cd: number }
 
 /** Cytokines call white cells over to help for a while. */
 export const summon = (lv: number): SummonStats => ({ cd: 22 - 2 * (lv - 1), count: 2 + lv, life: 10, dmg: 4 + 1.5 * (lv - 1), speed: 7 });
@@ -98,6 +105,10 @@ export const fever = (lv: number): FeverStats => ({ cd: 18 - 1.5 * (lv - 1), rad
 export const cough = (lv: number): CoughStats => ({ cd: 10 - 1 * (lv - 1), radius: 6.5 + 0.6 * (lv - 1), dmg: 12 + 4 * (lv - 1), knock: 6 });
 /** Adrenaline speeds the captain up and gives a moment of grace, but only fires when enemies crowd in. */
 export const adrenaline = (lv: number): AdrenalineStats => ({ cd: 20 - 2 * (lv - 1), dur: 3.5 + 0.5 * (lv - 1), guard: 1.2 + 0.3 * (lv - 1) });
+/** A chaperone ward absorbs the next hit whole; the cooldown only runs while no ward is held, so it measures the time since the last one broke. */
+export const chaperone = (lv: number): ChaperoneStats => ({ cd: 26 - 3 * (lv - 1) });
+/** Share of max ATP the refold mod returns when a ward breaks. */
+export const CHAPERONE_REFOLD = 0.05;
 /** Enemies this close, and at least this many of them, trigger adrenaline. */
 export const ADRENALINE_TRIGGER = { radius: 4.5, count: 3 } as const;
 
@@ -230,11 +241,18 @@ export const MODS = [
   { id: 'proteasome.swarm', weapon: 'proteasome', axis: 'count', skin: 3 },
   { id: 'proteasome.swift', weapon: 'proteasome', axis: 'speed', skin: 8 },
   { id: 'proteasome.counter', weapon: 'proteasome', axis: 'shape', skin: 7 },
+  { id: 'proteasome.recoil', weapon: 'proteasome', axis: 'knock', skin: 5 },
   { id: 'peroxisome.heavy', weapon: 'peroxisome', axis: 'damage', skin: 6 },
   { id: 'peroxisome.wide', weapon: 'peroxisome', axis: 'range', skin: 4 },
   { id: 'peroxisome.swarm', weapon: 'peroxisome', axis: 'count', skin: 3 },
   { id: 'peroxisome.swift', weapon: 'peroxisome', axis: 'speed', skin: 8 },
   { id: 'peroxisome.catalase', weapon: 'peroxisome', axis: 'effect', skin: 5 },
+  { id: 'peroxisome.bash', weapon: 'peroxisome', axis: 'knock', skin: 5 },
+  { id: 'clathrin.heavy', weapon: 'clathrin', axis: 'damage', skin: 6 },
+  { id: 'clathrin.wide', weapon: 'clathrin', axis: 'range', skin: 4 },
+  { id: 'clathrin.swarm', weapon: 'clathrin', axis: 'count', skin: 3 },
+  { id: 'clathrin.swift', weapon: 'clathrin', axis: 'speed', skin: 8 },
+  { id: 'clathrin.coat', weapon: 'clathrin', axis: 'effect', skin: 5 },
   { id: 'protonpump.strong', weapon: 'protonpump', axis: 'damage', skin: 6 },
   { id: 'protonpump.wide', weapon: 'protonpump', axis: 'range', skin: 1 },
   { id: 'protonpump.rapid', weapon: 'protonpump', axis: 'speed', skin: 8 },
@@ -288,6 +306,9 @@ export const DUTY_MODS = [
   { id: 'adrenaline.long', duty: 'adrenaline', axis: 'effect', skin: 5 },
   { id: 'adrenaline.eager', duty: 'adrenaline', axis: 'shape', skin: 7 },
   { id: 'adrenaline.rapid', duty: 'adrenaline', axis: 'speed', skin: 8 },
+  { id: 'chaperone.double', duty: 'chaperone', axis: 'count', skin: 3 },
+  { id: 'chaperone.refold', duty: 'chaperone', axis: 'effect', skin: 5 },
+  { id: 'chaperone.rapid', duty: 'chaperone', axis: 'speed', skin: 8 },
 ] as const;
 export type DutyModId = (typeof DUTY_MODS)[number]['id'];
 export type DutyModDef = (typeof DUTY_MODS)[number];
@@ -390,6 +411,15 @@ export const proteasome = (lv: number): ProteasomeStats => ({ count: 2 + Math.fl
 /** Shields circling the walker; they stop enemy droplets, and knock back and graze what they touch. */
 export interface PeroxisomeStats { count: number; radius: number; spin: number; dmg: number; knock: number; hit: number }
 export const peroxisome = (lv: number): PeroxisomeStats => ({ count: 2 + Math.floor(lv / 2), radius: 2.0 + 0.1 * (lv - 1), spin: 1.6, dmg: 2 + 0.6 * (lv - 1), knock: 0.8, hit: 0.75 });
+/**
+ * Triskelions in a wide, slow cage: they hit lightly and throw what they touch far, so the crowd stays at arm's length.
+ * `hit` is the reach of one triskelion.
+ */
+export const clathrin = (lv: number): ProteasomeStats => ({ count: 3 + Math.floor((lv - 1) / 2), radius: 3.4 + 0.15 * (lv - 1), spin: 1.1, dmg: 1.2 + 0.4 * (lv - 1), knock: 2.8, hit: 0.95 });
+/** The recoil and bash mods throw what an orbiting weapon touches this many times as far and slow it for this many seconds. */
+export const ORBIT_SHOVE = { knock: 2.2, slow: 1 } as const;
+/** The coat mod of the clathrin cage slows what it throws back for this many seconds. */
+export const CLATHRIN_COAT_SLOW = 1.5;
 /** The catalase mod restores this much ATP for every droplet a shield stops. */
 export const PEROXISOME_HEAL = 1;
 /** Marked enemies are the proteasome's own target, so it hurts them more. */

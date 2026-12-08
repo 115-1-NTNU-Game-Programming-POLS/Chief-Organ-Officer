@@ -1,5 +1,5 @@
-import { BACKLASH_WARNING, backlashCount, hpMax, LOAN_EXTEND, LOAN_REFUND, LOAN_SIZES, OVERTIME_AT, REGION, regionAt, REST_RADIUS, REST_STAND, xpNeeded, type World } from '../sim/index.ts';
-import { ADVANCE_TEXT, BOSS_LINES, buildSummary, decisionTitle, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, LANDMARKS, REGION_TEXT, WEAPON_NAMES, type Line } from './text.ts';
+import { BACKLASH_WARNING, backlashCount, hpMax, LOAN_EXTEND, LOAN_REFUND, LOAN_SIZES, MAX_DUTIES, MAX_WEAPONS, OVERTIME_AT, REGION, regionAt, REST_RADIUS, REST_STAND, weaponSlotsUsed, xpNeeded, type World } from '../sim/index.ts';
+import { ADVANCE_TEXT, BOSS_LINES, buildSummary, cardMarkup, decisionTitle, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, LANDMARKS, REGION_TEXT, WEAPON_NAMES, type Line } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
 const BOSS_PHASES = ['囊泡轟炸', '潛伏病毒護衛', '病毒大軍'];
@@ -136,7 +136,7 @@ export class Hud {
     if (soft && !this.line.hidden && w.time < this.lineUntil) return false;
     const parts = typeof line === 'string' ? { rule: line } : line;
     const blocks: HTMLElement[] = [];
-    for (const kind of ['rule', 'fact'] as const) {
+    for (const kind of ['fact', 'rule'] as const) {
       const text = parts[kind];
       if (!text) continue;
       const p = document.createElement('p');
@@ -172,7 +172,7 @@ export class Hud {
     const key = `${w.branch}${w.rank}|` + w.weapons.map((x) => `${x.id}${x.level}${x.mods}`).join() + '|' + w.duties.map((x) => `${x.id}${x.level}`).join() + '|' + Object.entries(w.perkLevels).map(([k, v]) => `${k}${v}`).join();
     if (key !== this.chipKey) {
       this.chipKey = key;
-      const parts: string[] = [];
+      const parts: string[] = [`<div class="slots">武器欄 ${weaponSlotsUsed(w)}/${MAX_WEAPONS}　勤務欄 ${w.duties.length}/${MAX_DUTIES}</div>`];
       if (w.branch !== '') parts.push(`<div class="chip adv" title="${ADVANCE_TEXT[w.branch].title}">${ICONS.advance}<small>${w.rank === 2 ? 'II' : 'I'}</small></div>`);
       for (const x of w.weapons) parts.push(`<div class="chip" title="${WEAPON_NAMES[x.id]}">${ICONS[x.id]}<small>${x.level}</small></div>`);
       for (const x of w.duties) parts.push(`<div class="chip duty" title="${DUTY_NAMES[x.id]}">${ICONS[x.id]}<small>${x.level}</small></div>`);
@@ -277,7 +277,7 @@ ${Math.ceil(l.left)} 秒後到期：歸還 ${Math.round(LOAN_REFUND * 100)}%，$
       const v = describeCard(c, w);
       const b = document.createElement('button');
       b.className = `card ${v.tone}`;
-      b.innerHTML = `<kbd>${i + 1}</kbd><div class="icon">${v.icon}</div><div class="tag">${v.tag}</div><h3>${v.title}</h3><p class="rule">${v.body}</p><div class="lv">${v.level}</div>${v.fact ? `<div class="fact">${v.fact}</div>` : ''}`;
+      b.innerHTML = cardMarkup(i, v);
       b.addEventListener('click', () => pick(i));
       this.cardRow.append(b);
     });

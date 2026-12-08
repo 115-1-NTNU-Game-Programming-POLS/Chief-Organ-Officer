@@ -6,12 +6,12 @@ const PLUG_SLOW = 0.6;
 const PLUG_DAMAGE = 1;
 import { contactScale, hpScale } from './difficulty.ts';
 import {
-  ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, complement, cortisol, cough, cytokine, ENEMY_DEFS, fever, hasDutyMod, hasMod, inflammation, isStrong, macrophage, MACROPHAGE_SHOVE, nets, plug, present,
-  PROTEASOME_MARKED, peroxisome, proteasome, protonpump, PUMP_BURST, PUMP_SLOW, summon,
+  ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, chaperone, CLATHRIN_COAT_SLOW, complement, cortisol, cough, cytokine, ENEMY_DEFS, fever, hasDutyMod, hasMod, inflammation, isStrong, macrophage, MACROPHAGE_SHOVE, nets, ORBIT_SHOVE, plug, present,
+  PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, summon,
   type BaseWeaponId, type DutyModId, type ModId, type StrongWeaponId,
 } from './data.ts';
 import { damageEnemy, hurtPlayer, pushEvent } from './combat.ts';
-import { barrelAngle, isOrbit, orbitHit, orbitRings, orbitSpin } from './orbit.ts';
+import { barrelAngle, isOrbit, orbitDamage, orbitHit, orbitKnock, orbitRings, orbitSlows, orbitSpin } from './orbit.ts';
 import { queryGrid } from './spatial.ts';
 import type { DutyState, WeaponState, World } from './world.ts';
 
@@ -133,6 +133,7 @@ function fire(w: World, wp: BaseWeapon): boolean {
     }
     case 'proteasome':
     case 'peroxisome':
+    case 'clathrin':
       // Orbiting weapons act every tick through `updateOrbit`, not on a cooldown.
       return false;
     case 'protonpump': {
@@ -197,6 +198,7 @@ const COOLDOWN: Record<BaseWeaponId, (lv: number) => number> = {
   antibody: (lv) => antibody(lv).cd,
   proteasome: () => 0,
   peroxisome: () => 0,
+  clathrin: () => 0,
   protonpump: (lv) => protonpump(lv).cd,
 };
 
@@ -266,6 +268,10 @@ export function updateDuties(w: World, dt: number): void {
   if (w.timers.disarm > 0) return;
   const p = w.player, e = w.enemies;
   for (const d of w.duties) {
+    if (d.id === 'chaperone' && w.ward >= (mod(d, 'chaperone.double') ? 2 : 1)) {
+      d.cd = chaperone(d.level).cd * (mod(d, 'chaperone.rapid') ? 0.75 : 1) * w.stats.cooldown * dutyCooldownMul(w);
+      continue;
+    }
     d.cd -= dt;
     if (d.cd > 0) continue;
     let fired = false;
@@ -357,6 +363,13 @@ export function updateDuties(w: World, dt: number): void {
         fired = true;
         break;
       }
+      case 'chaperone': {
+        cd = chaperone(d.level).cd * (mod(d, 'chaperone.rapid') ? 0.75 : 1);
+        w.ward++;
+        pushEvent(w, { t: 'pulse', x: p.x, z: p.z, radius: 2.2, tone: 2, skin: d.skin });
+        fired = true;
+        break;
+      }
       case 'summon': {
         const s = summon(d.level);
         cd = s.cd;
@@ -388,11 +401,10 @@ export function updateDuties(w: World, dt: number): void {
  */
 function updateOrbit(w: World, wp: WeaponState, dt: number): void {
   const p = w.player, e = w.enemies;
-  const shield = wp.id === 'peroxisome';
-  const s = shield ? peroxisome(wp.level) : proteasome(wp.level);
   const next = wp.aux + orbitSpin(w, wp) * dt;
-  const dmg = shield ? s.dmg * (hasMod(wp, 'peroxisome.heavy') ? 1.6 : 1) : s.dmg * (hasMod(wp, 'proteasome.heavy') ? 1.5 : 1);
-  const live = !shield && w.timers.suppress <= 0;
+  const dmg = orbitDamage(wp), knock = orbitKnock(wp), slows = orbitSlows(wp);
+  const slowFor = hasMod(wp, 'clathrin.coat') ? CLATHRIN_COAT_SLOW : ORBIT_SHOVE.slow;
+  const live = wp.id === 'proteasome' && w.timers.suppress <= 0;
   const hit = orbitHit(wp);
   for (const ring of orbitRings(w, wp)) {
     for (let k = 0; k < ring.count; k++) {
@@ -406,7 +418,8 @@ function updateOrbit(w: World, wp: WeaponState, dt: number): void {
         const reach = hit + ENEMY_DEFS[e.type[i]!]!.radius;
         if (Math.hypot(e.x[i]! - x1, e.z[i]! - z1) >= reach || Math.hypot(e.px[i]! - x0, e.pz[i]! - z0) < reach) continue;
         const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z, d = Math.hypot(dx, dz) || 1;
-        damageEnemy(w, i, dmg * (live && e.mark[i]! > 0 ? PROTEASOME_MARKED : 1), { src: wp.id, knock: s.knock, kx: dx / d, kz: dz / d });
+        damageEnemy(w, i, dmg * (live && e.mark[i]! > 0 ? PROTEASOME_MARKED : 1), { src: wp.id, knock, kx: dx / d, kz: dz / d });
+        if (slows && e.alive[i]) e.slow[i] = Math.max(e.slow[i]!, slowFor);
       }
     }
   }

@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { barrelAngle, orbitHit, proteasomeRings, proteasomeSpin, shieldRings, shieldSpin } from '../src/sim/orbit.ts';
 import { spawnShot } from '../src/sim/shots.ts';
 import { spawnEnemy } from '../src/sim/enemies.ts';
-import { COUNTER, EnemyType, MODS, MOD_BIT, peroxisome, PROTEASOME_MARKED, proteasome, protonpump, PUMP_BURST, type ModId } from '../src/sim/data.ts';
+import { BASE_WEAPON_IDS, clathrin, COUNTER, EnemyType, MODS, MOD_BIT, peroxisome, PROTEASOME_MARKED, proteasome, protonpump, PUMP_BURST, type ModId } from '../src/sim/data.ts';
 import { chooseCard, createGame, stepWorld } from '../src/sim/index.ts';
 import { hpMax, type World } from '../src/sim/world.ts';
 
 const idle = { x: 0, z: 0 };
 
-function armed(id: 'proteasome' | 'protonpump' | 'peroxisome', level = 3, mods: readonly ModId[] = []): World {
+function armed(id: 'proteasome' | 'protonpump' | 'peroxisome' | 'clathrin', level = 3, mods: readonly ModId[] = []): World {
   const w = createGame(31);
   chooseCard(w, 0);
   w.enemies.n = 0;
@@ -204,7 +204,7 @@ describe('proton pump', () => {
   });
 
   it('is one of the starters a run can open with, and has every mod it is meant to', () => {
-    expect(MODS.filter((m) => m.weapon === 'proteasome')).toHaveLength(5);
+    expect(MODS.filter((m) => m.weapon === 'proteasome')).toHaveLength(6);
     expect(MODS.filter((m) => m.weapon === 'protonpump')).toHaveLength(5);
   });
 });
@@ -305,6 +305,51 @@ describe('peroxisome shields', () => {
     const hits = lost! / peroxisome(3).dmg;
     expect(hits).toBeGreaterThanOrEqual(3);
     expect(hits).toBeLessThanOrEqual(7);
-    expect(MODS.filter((m) => m.weapon === 'peroxisome')).toHaveLength(5);
+    expect(MODS.filter((m) => m.weapon === 'peroxisome')).toHaveLength(6);
+  });
+});
+
+describe('the clathrin cage', () => {
+  /** Holds an enemy where the weapon will pass and reads the push of the first touch. */
+  const push = (w: World, spot: readonly [number, number]): number => {
+    spawnEnemy(w, EnemyType.Collector, spot[0], spot[1]);
+    const i = w.enemies.n - 1, hp0 = w.enemies.hp[i]!;
+    for (let k = 0; k < 600 && w.enemies.hp[i]! >= hp0; k++) {
+      w.player.invuln = 1;
+      stepWorld(w, idle);
+      if (w.enemies.hp[i]! >= hp0) pin(w, i, spot[0], spot[1]);
+    }
+    return Math.hypot(w.enemies.vx[i]!, w.enemies.vz[i]!);
+  };
+
+  it('is one of the starters a run can open with, and has its own five mods', () => {
+    expect(BASE_WEAPON_IDS).toContain('clathrin');
+    expect(MODS.filter((m) => m.weapon === 'clathrin').map((m) => m.id).sort()).toEqual(['clathrin.coat', 'clathrin.heavy', 'clathrin.swarm', 'clathrin.swift', 'clathrin.wide']);
+  });
+
+  it('throws what it touches much further than the barrels or the shields, and hurts it less', () => {
+    const cage = push(armed('clathrin'), [clathrin(3).radius, 0]);
+    const barrel = push(armed('proteasome'), [proteasome(3).radius, 0]);
+    const shield = push(armed('peroxisome'), [peroxisome(3).radius, 0]);
+    expect(cage).toBeGreaterThan(barrel * 1.8);
+    expect(cage).toBeGreaterThan(shield * 2.5);
+    expect(clathrin(3).dmg).toBeLessThan(proteasome(3).dmg);
+  });
+
+  it('keeps wide of the walker, further out than the barrels', () => {
+    for (const lv of [1, 3, 5]) expect(clathrin(lv).radius).toBeGreaterThan(proteasome(lv).radius + 0.5);
+  });
+
+  it('does not stop droplets', () => {
+    const w = armed('clathrin');
+    w.player.hp = 100;
+    spawnShot(w, 10, 0);
+    for (let k = 0; k < 120 && w.shots.n > 0; k++) { w.player.invuln = 0; stepWorld(w, idle); }
+    expect(w.player.hp).toBeLessThan(100);
+  });
+
+  it('adds triskelions and damage with its level', () => {
+    expect(clathrin(5).count).toBeGreaterThan(clathrin(1).count);
+    expect(clathrin(5).dmg).toBeGreaterThan(clathrin(1).dmg);
   });
 });

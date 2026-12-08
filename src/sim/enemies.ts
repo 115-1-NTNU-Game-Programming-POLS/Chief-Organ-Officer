@@ -1,5 +1,6 @@
 import {
-  COLONY_FIRST_AT, DESPAWN_DIST, ENEMY_DAMP, ENEMY_SOFT_CAP, MAX_ENEMIES, PLAYER_RADIUS, SNEEZER_EVERY, SNEEZER_FIRST_AT, SNEEZER_RANGE_MAX,
+  COLONY_FIRST_AT, DESPAWN_DIST, ENEMY_DAMP, ENEMY_SOFT_CAP, HELPER_BOOST, HELPER_FIRST_AT, HELPER_MAX, HELPER_RADIUS, HELPER_RANGE_MAX, HELPER_RANGE_MIN, LISTERIA_EVERY,
+  LISTERIA_FIRST_AT, LISTERIA_LUNGE, LISTERIA_WIND, MAX_ENEMIES, PLAYER_RADIUS, SNEEZER_EVERY, SNEEZER_FIRST_AT, SNEEZER_RANGE_MAX,
   SNEEZER_RANGE_MIN, SPAWN_RING_MAX, SPAWN_RING_MIN, CELL_RADIUS,
 } from './config.ts';
 import { ENEMY_DEFS, EnemyType, type EnemyTypeId } from './data.ts';
@@ -31,7 +32,7 @@ export function spawnEnemy(w: World, type: number, x: number, z: number, hpFacto
   e.alive[i] = 1;
   e.mark[i] = 0; e.slow[i] = 0; e.flash[i] = 0;
   e.reformed[i] = reformed ? 1 : 0;
-  e.cd[i] = type === EnemyType.Sneezer ? w.rng.range(1, SNEEZER_EVERY) : 0;
+  e.cd[i] = type === EnemyType.Sneezer ? w.rng.range(1, SNEEZER_EVERY) : type === EnemyType.Listeria ? w.rng.range(1, LISTERIA_EVERY) : 0;
   return true;
 }
 
@@ -42,15 +43,29 @@ function pickType(w: World): EnemyTypeId {
   const virus = t > 180 ? 0.1 + Math.min(0.15, (t - 180) / 1200) : 0;
   const sneezer = t > SNEEZER_FIRST_AT ? 0.08 + Math.min(0.12, (t - SNEEZER_FIRST_AT) / 1500) : 0;
   const colony = t > COLONY_FIRST_AT ? 0.07 + Math.min(0.1, (t - COLONY_FIRST_AT) / 2000) : 0;
-  const total = 1 + flyer + opp + virus + sneezer + colony;
+  const listeria = t > LISTERIA_FIRST_AT ? 0.07 + Math.min(0.1, (t - LISTERIA_FIRST_AT) / 1800) : 0;
+  const helper = t > HELPER_FIRST_AT && helpersAlive(w) < HELPER_MAX ? 0.04 + Math.min(0.06, (t - HELPER_FIRST_AT) / 3000) : 0;
+  const total = 1 + flyer + opp + virus + sneezer + colony + listeria + helper;
   let r = w.rng.next() * total;
   if ((r -= 1) < 0) return EnemyType.Salesman;
   if ((r -= flyer) < 0) return EnemyType.Flyer;
   if ((r -= opp) < 0) return EnemyType.Opportunist;
   if ((r -= virus) < 0) return EnemyType.Virus;
   if ((r -= sneezer) < 0) return EnemyType.Sneezer;
-  return EnemyType.Colony;
+  if ((r -= colony) < 0) return EnemyType.Colony;
+  if ((r -= listeria) < 0) return EnemyType.Listeria;
+  return EnemyType.Helper;
 }
+
+function helpersAlive(w: World): number {
+  const e = w.enemies;
+  let n = 0;
+  for (let i = 0; i < e.n; i++) if (e.alive[i] && e.type[i] === EnemyType.Helper) n++;
+  return n;
+}
+
+/** Slots of the helper viruses alive this tick; the aura only needs their positions, and nothing moves in or out of the arrays mid-tick. */
+const HELPERS: number[] = [];
 
 function ringPoint(w: World, angle: number): [number, number] {
   const r = w.rng.range(SPAWN_RING_MIN, SPAWN_RING_MAX);
@@ -118,6 +133,9 @@ export function moveEnemies(w: World, dt: number): void {
   const damp = Math.max(0, 1 - ENEMY_DAMP * dt);
   const ironLock = w.timers.cloak > 0 ? 0 : 1;
   const despawn2 = DESPAWN_DIST * DESPAWN_DIST;
+  HELPERS.length = 0;
+  for (let i = 0; i < e.n; i++) if (e.alive[i] && e.type[i] === EnemyType.Helper) HELPERS.push(i);
+  const aura2 = HELPER_RADIUS * HELPER_RADIUS;
   for (let i = 0; i < e.n; i++) {
     if (!e.alive[i]) continue;
     e.px[i] = e.x[i]!; e.pz[i] = e.z[i]!;
@@ -135,6 +153,33 @@ export function moveEnemies(w: World, dt: number): void {
     const d = Math.sqrt(d2) || 1;
     dx /= d; dz /= d;
     let sp = def.speed * speedMul * (e.slow[i]! > 0 ? 0.35 : 1) * (e.type[i] === EnemyType.Opportunist ? ironLock : 1) * (e.mark[i]! > 0 && e.type[i] !== EnemyType.Boss ? w.stats.markSlow : 1);
+    if (HELPERS.length > 0 && e.type[i] !== EnemyType.Boss && e.type[i] !== EnemyType.Helper) {
+      for (const h of HELPERS) {
+        const hx = e.x[i]! - e.x[h]!, hz = e.z[i]! - e.z[h]!;
+        if (hx * hx + hz * hz < aura2) { sp *= HELPER_BOOST; break; }
+      }
+    }
+    if (e.type[i] === EnemyType.Helper) {
+      // Keeps its distance like the budding virus does, so the aura sits behind the front line.
+      if (d < HELPER_RANGE_MIN) sp = -sp * 0.7;
+      else if (d < HELPER_RANGE_MAX) sp = 0;
+    } else if (e.type[i] === EnemyType.Listeria) {
+      // Crawls while the timer is positive; then stands still for LISTERIA_WIND seconds (flashing) and lunges at where the walker is now.
+      const rate = dt * (e.slow[i]! > 0 ? 0.35 : 1);
+      if (e.cd[i]! > 0) {
+        e.cd[i] = e.cd[i]! - rate;
+        if (e.cd[i]! <= 0) e.cd[i] = -LISTERIA_WIND;
+      } else {
+        sp = 0;
+        e.flash[i] = 0.1;
+        e.cd[i] = e.cd[i]! + rate;
+        if (e.cd[i]! >= 0) {
+          e.cd[i] = LISTERIA_EVERY;
+          e.vx[i] = e.vx[i]! + dx * LISTERIA_LUNGE * ENEMY_DAMP;
+          e.vz[i] = e.vz[i]! + dz * LISTERIA_LUNGE * ENEMY_DAMP;
+        }
+      }
+    }
     if (e.type[i] === EnemyType.Sneezer) {
       // Keeps its distance: closes in when far, backs away when near, and spits while holding position.
       if (d < SNEEZER_RANGE_MIN) sp = -sp * 0.7;

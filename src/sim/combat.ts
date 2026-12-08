@@ -1,7 +1,7 @@
 import { BOSS_KNOCK, COLONY_CELLS, CORTEX_GUARD, ENEMY_DAMP, ER_XP_BONUS, MAX_GEMS, MAX_REFORMS, PLAYER_HURT_INVULN, REFORM_CAPACITY } from './config.ts';
-import { COUNTER, ENEMY_DEFS, EnemyType, IRON_LOCK_DAMAGE, OVERDRIVE_DAMAGE, SURGE_XP, type WeaponId } from './data.ts';
+import { CHAPERONE_REFOLD, COUNTER, ENEMY_DEFS, EnemyType, hasDutyMod, IRON_LOCK_DAMAGE, OVERDRIVE_DAMAGE, SURGE_XP, type WeaponId } from './data.ts';
 import { REGION, regionAt } from './geometry.ts';
-import type { SimEvent, World } from './world.ts';
+import { hpMax, type SimEvent, type World } from './world.ts';
 
 const MAX_EVENTS = 2048;
 
@@ -98,6 +98,14 @@ function killEnemy(w: World, i: number, byArea: boolean): void {
 export function hurtPlayer(w: World, amount: number, cause: number): void {
   const p = w.player;
   if (p.invuln > 0) return;
+  if (w.ward > 0) {
+    w.ward--;
+    p.invuln = PLAYER_HURT_INVULN;
+    const refold = w.duties.find((d) => d.id === 'chaperone');
+    if (refold && hasDutyMod(refold, 'chaperone.refold')) p.hp = Math.min(hpMax(w), p.hp + hpMax(w) * CHAPERONE_REFOLD);
+    pushEvent(w, { t: 'pulse', x: p.x, z: p.z, radius: 2.6, tone: 3 });
+    return;
+  }
   const dealt = amount * (w.timers.shield > 0 ? 0.8 : 1) * (w.loan ? w.loan.amp : 1) * (regionAt(p.x, p.z) === REGION.cortex ? 1 - CORTEX_GUARD : 1);
   const lost = Math.min(dealt, Math.max(0, p.hp));
   p.hp -= dealt;

@@ -53,6 +53,13 @@ export function deriveStats(w: World): Stats {
   return s;
 }
 
+/** Base weapons held; the strong ones come from life decisions and do not use a slot. */
+export function weaponSlotsUsed(w: World): number {
+  let n = 0;
+  for (const x of w.weapons) if (!isStrong(x.id)) n++;
+  return n;
+}
+
 function hasMarkWeapon(w: World): boolean {
   return w.weapons.some((x) => MARK_WEAPONS.includes(x.id));
 }
@@ -73,7 +80,7 @@ export function drawCards(w: World): Card[] {
   for (const id of WEAPON_IDS) {
     const owned = w.weapons.find((x) => x.id === id);
     if (owned && owned.level < MAX_WEAPON_LEVEL) pool.push({ card: { kind: 'weapon', id, isNew: false }, weight: 3 });
-    if (!owned && !isStrong(id) && w.weapons.length < MAX_WEAPONS) pool.push({ card: { kind: 'weapon', id, isNew: true }, weight: 2.5 });
+    if (!owned && !isStrong(id) && weaponSlotsUsed(w) < MAX_WEAPONS) pool.push({ card: { kind: 'weapon', id, isNew: true }, weight: 2.5 });
   }
   for (const wp of w.weapons) {
     if (isStrong(wp.id) || wp.level < MOD_MIN_LEVEL || modCount(wp) >= MAX_MODS_PER_WEAPON) continue;
@@ -97,7 +104,7 @@ export function drawCards(w: World): Card[] {
   }
   const picks: Card[] = [];
   while (picks.length < 3 && pool.length > 0) picks.push(weightedPick(w, pool));
-  if (!hasMarkWeapon(w) && w.draws >= 1 && !picks.some((c) => c.kind === 'weapon' && MARK_WEAPONS.includes(c.id))) {
+  if (!hasMarkWeapon(w) && w.draws >= 1 && weaponSlotsUsed(w) < MAX_WEAPONS && !picks.some((c) => c.kind === 'weapon' && MARK_WEAPONS.includes(c.id))) {
     const id: WeaponId = w.rng.pick(MARK_WEAPONS);
     picks[w.rng.int(picks.length)] = { kind: 'weapon', id, isNew: true };
   }
@@ -163,7 +170,7 @@ export function updateAdaptation(w: World): void {
 function eligible(w: World, id: DecisionId): boolean {
   const def = DECISION_DEF[id];
   if (def.loan !== undefined && w.loan) return false;
-  if (def.weapon) return !w.weapons.some((x) => x.id === def.weapon) && w.weapons.length < MAX_WEAPONS;
+  if (def.weapon) return !w.weapons.some((x) => x.id === def.weapon);
   switch (id) {
     case 'walk':
     case 'friend':
@@ -232,7 +239,7 @@ function applyDecision(w: World, id: DecisionId): void {
     case 'doctor':
       w.mods.precise = 1;
       w.stats = deriveStats(w);
-      if (!w.weapons.some((x) => x.id === 'antibody') && w.weapons.length < MAX_WEAPONS) addWeapon(w, 'antibody');
+      if (!w.weapons.some((x) => x.id === 'antibody') && weaponSlotsUsed(w) < MAX_WEAPONS) addWeapon(w, 'antibody');
       break;
     case 'friend':
       repayLoan(w);

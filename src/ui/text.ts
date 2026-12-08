@@ -1,4 +1,4 @@
-import { ADRENALINE_TRIGGER, MACROPHAGE_SHOVE, PEROXISOME_HEAL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, CLEAR_RADIUS, IRON_LOCK_DAMAGE, LOAN_EFFECT, LOAN_EXTEND, OVERDRIVE_DAMAGE, SURGE_XP, LOAN_REFUND, LOAN_SIZES, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
+import { CHAPERONE_REFOLD, CLATHRIN_COAT_SLOW, ORBIT_SHOVE, isStrong, MAX_WEAPONS, weaponSlotsUsed, ADRENALINE_TRIGGER, MACROPHAGE_SHOVE, PEROXISOME_HEAL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, CLEAR_RADIUS, IRON_LOCK_DAMAGE, LOAN_EFFECT, LOAN_EXTEND, OVERDRIVE_DAMAGE, SURGE_XP, LOAN_REFUND, LOAN_SIZES, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -48,6 +48,7 @@ export const ICONS: Record<string, string> = {
   fever: svg('<circle cx="7" cy="16" r="3"/><path d="M13 10 a8 8 0 0 1 0 12 M18 6 a14 14 0 0 1 0 20 M23 3 a20 20 0 0 1 0 26"/>'),
   cough: svg('<path d="M3 23 H11 M21 23 H29"/><path d="M11 23 a5 5 0 0 1 10 0"/><circle cx="16" cy="13" r="1.4"/><circle cx="10.5" cy="9" r="1.2"/><circle cx="21.5" cy="9" r="1.2"/><circle cx="16" cy="5.5" r="1.2"/>'),
   adrenaline: svg('<ellipse cx="16" cy="16" rx="12" ry="8"/><path d="M8 16 q2 -5 4 0 t4 0 t4 0 t4 0"/>'),
+  chaperone: svg('<path d="M16 3 L27 8 V17 Q27 25 16 29 Q5 25 5 17 V8 Z"/><path d="M12 16 q4 -6 8 0"/><circle cx="16" cy="20" r="1.6"/>'),
   present: svg('<path d="M16 16 L16 4 M16 16 L26 22 M16 16 L6 22"/><circle cx="16" cy="16" r="3"/><circle cx="16" cy="4" r="2"/><circle cx="26" cy="22" r="2"/><circle cx="6" cy="22" r="2"/>'),
   cytokine: svg('<circle cx="16" cy="16" r="3"/><circle cx="16" cy="5.5" r="2.4"/><circle cx="25" cy="10.7" r="2.4"/><circle cx="25" cy="21.3" r="2.4"/><circle cx="16" cy="26.5" r="2.4"/><circle cx="7" cy="21.3" r="2.4"/><circle cx="7" cy="10.7" r="2.4"/><path d="M16 8 V13 M23 12 L18.6 14.5 M23 20 L18.6 17.5 M16 24 V19 M9 20 L13.4 17.5 M9 12 L13.4 14.5"/>'),
   cortisol: svg('<circle cx="16" cy="16" r="11"/><path d="M13 11 V21 M19 11 V21"/>'),
@@ -63,13 +64,14 @@ export const ICONS: Record<string, string> = {
   walk: svg('<path d="M6 27 V5 M26 27 V5"/><path d="M6 11 H26 M6 21 H26"/>'),
   proteasome: svg('<ellipse cx="16" cy="7.5" rx="7" ry="2.4"/><ellipse cx="16" cy="12.5" rx="7" ry="2.4"/><ellipse cx="16" cy="17.5" rx="7" ry="2.4"/><ellipse cx="16" cy="22.5" rx="7" ry="2.4"/><path d="M9 7.5 V22.5 M23 7.5 V22.5"/><path d="M5 27 a13 5 0 0 0 22 0"/>'),
   peroxisome: svg('<circle cx="16" cy="16" r="4.5"/><path d="M13.5 14.5 h5 M13.5 17.5 h5"/><circle cx="16" cy="16" r="11.5" stroke-dasharray="4 4"/><circle cx="16" cy="4.5" r="2.6"/><circle cx="26" cy="22" r="2.6"/><circle cx="6" cy="22" r="2.6"/>'),
+  clathrin: svg('<circle cx="16" cy="16" r="2.2"/><path d="M16 13.8 V8.5 Q16 5.5 20.5 4"/><path d="M16 13.8 V8.5 Q16 5.5 20.5 4" transform="rotate(120 16 16)"/><path d="M16 13.8 V8.5 Q16 5.5 20.5 4" transform="rotate(240 16 16)"/>'),
   protonpump: svg('<circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="7.5" stroke-dasharray="2 3"/><path d="M16 21.5 V10.5 M11.5 15 L16 10.5 L20.5 15"/>'),
   doctor: svg('<circle cx="22" cy="10" r="4.5"/><circle cx="14" cy="17" r="3.4"/><circle cx="8" cy="23" r="2.4"/><path d="M19 13 L16.5 15 M11.8 19.5 L9.5 21.5"/>'),
   bed: svg('<path d="M25 11 a9.5 9.5 0 1 0 2 8"/><path d="M27 5 V11 H21"/>'),
   drop: svg('<path d="M16 5 L25 10 V21 L16 26 L7 21 V10 z"/><path d="M16 5 V14 L7 21 M16 14 L25 21"/>'),
 };
 
-const WEAPONS: Record<WeaponId, { title: string; body: string; fact: string }> = {
+export const WEAPONS: Record<WeaponId, { title: string; body: string; fact: string }> = {
   macrophage: { title: '溶酶體', body: '把它甩向最近的敵人，在扇形範圍內分解並推開它們。', fact: '溶酶體是裝滿水解酶的胞器，能分解被送來的物質。' },
   complement: { title: '泛素標記', body: '朝最近的敵人噴出錐形的泛素，附著並標記它們。被標記的敵人受到的傷害增加。', fact: '泛素是細胞接在蛋白質上的小標籤。' },
   inflammation: { title: '鈣離子波', body: '定時向四周擴散鈣離子波，傷害周圍所有敵人並將其推開。', fact: '鈣離子訊號在細胞裡常以波的形式擴散。' },
@@ -78,6 +80,7 @@ const WEAPONS: Record<WeaponId, { title: string; body: string; fact: string }> =
   proteasome: { title: '蛋白酶體', body: `數個桶狀的蛋白酶體環繞著你旋轉，碰到的敵人受傷並被彈開；被標記的敵人受到的傷害 ×${PROTEASOME_MARKED}。等級越高，數量越多。`, fact: '蛋白酶體是桶狀的蛋白質複合體，會分解被泛素標記的蛋白質。' },
   protonpump: { title: '質子幫浦', body: `在腳下形成持續的酸性區，範圍內的敵人每 ${protonpump(1).cd} 秒受傷一次，入侵細菌受傷更重。你走到哪裡，酸性區就跟到哪裡。`, fact: '液泡型 ATP 酶（V-ATPase）會把質子打進溶酶體等胞器，使內部變酸。' },
   peroxisome: { title: '過氧化物酶體', body: '數個過氧化物酶體組成的護盾環繞著你旋轉：擋下出芽病毒射來的出芽顆粒，碰到的敵人受到輕微傷害並被推開。等級越高，護盾越多。', fact: '過氧化物酶體含有過氧化氫酶，能把過氧化氫分解成水和氧。' },
+  clathrin: { title: '網格蛋白籠', body: '數個三腳架狀的網格蛋白在較遠的軌道上緩慢環繞，傷害很低，但碰到的敵人會被遠遠推開，讓敵人難以靠近。等級越高，數量越多。', fact: '網格蛋白是三腳架狀的分子，許多個可以組裝成籠狀的外被，包在正在形成的囊泡外面。' },
   cytokine: { title: '發炎體', body: '每輪先對大範圍內的敵人持續造成傷害，之後進入發炎體過度活化：你變慢並持續損失 ATP。等級越高，爆發與反噬都越強。', fact: '發炎體是會引發發炎訊號的蛋白質複合體。' },
   cortisol: { title: '整合壓力反應', fact: '整合壓力反應會讓細胞大幅降低蛋白質合成。', body: '定時對大範圍內的敵人爆發壓力反應。你短暫加速並增傷，但蛋白質合成受抑從爆發當下就開始、持續得更久：標記失效，其他武器變慢。等級越高，兩邊都越強。' },
 };
@@ -87,7 +90,7 @@ interface DecisionText { title: string; body: string; fact: string; icon: string
 /** The sentence that says how much ATP each periodic effect of a loan card pays back. */
 const pulseHeal = (id: DecisionId): string => `每次並回復 ${Math.round(LOAN_SIZES[DECISION_DEF[id].loan!].pulse * 100)}% ATP。`;
 
-const DECISION_TEXT: Record<DecisionId, DecisionText> = {
+export const DECISION_TEXT: Record<DecisionId, DecisionText> = {
   electrolyte: { title: '分解葡萄糖', body: '立即回復 40% ATP，並解除發炎體過度活化。', fact: '糖解一個葡萄糖淨得約 2 個 ATP；經過細胞呼吸完全氧化後，教科書估計約可得 30 到 32 個。', icon: 'drop' },
   walk: { title: '檢查點暫停', body: '立即還清借貸，扣押的 ATP 全數歸還、不會有聚集體來襲，但 3 秒內武器與勤務都停止出手。', fact: '細胞週期檢查點在 DNA 受損時可以讓細胞週期暫停，留出時間讓修復機制運作。', icon: 'walk' },
   sickleave: { title: '自噬回收', body: '回復 30% ATP，之後 60 秒內受到的傷害 -20%。', fact: '養分不足等壓力下，細胞會增加自噬：把受損的胞器與蛋白質包進囊泡，送到溶酶體分解，再回收其中的原料。', icon: 'bed' },
@@ -103,15 +106,23 @@ const DECISION_TEXT: Record<DecisionId, DecisionText> = {
   rollover: { title: '暫緩降解', body: `把目前的借貸延長 ${LOAN_EXTEND} 秒，週期效果繼續；每筆借貸只能延長一次。`, fact: '', icon: 'bin', cost: '借貸 +60 秒，受傷放大更久' },
 };
 
-const TIER_NAMES = ['一般', '重大', '極端'] as const;
+export const TIER_NAMES = ['一般', '重大', '極端'] as const;
 
-const DUTIES: Record<DutyId, { title: string; body: string; fact: string }> = {
+/** The line under a life decision card: what it borrows, or the price it carries instead. */
+export function decisionCost(id: DecisionId): string {
+  const d = DECISION_DEF[id], t = DECISION_TEXT[id];
+  const sz = d.loan === undefined ? null : LOAN_SIZES[d.loan];
+  return t.cost ?? (sz ? `借貸：扣押 ${Math.round(sz.held * 100)}% ATP・受傷 ×${sz.amp}・${sz.secs} 秒・到期歸還 ${Math.round(LOAN_REFUND * 100)}%` : '不借貸');
+}
+
+export const DUTIES: Record<DutyId, { title: string; body: string; fact: string }> = {
   summon: { title: '囊泡增援', body: '定時召來囊泡協防約 10 秒，自動追擊附近的敵人。', fact: '驅動蛋白與動力蛋白會沿微管把囊泡與胞器運往不同方向。' },
   plug: { title: '肌動蛋白網', body: '定時在前進方向織出一道短暫的屏障，敵人無法穿過，貼著屏障的敵人會被纏住，減速並持續受到輕微傷害。', fact: '細胞膜內側有一層肌動蛋白纖維織成的薄網，幫助細胞維持形狀。' },
   present: { title: '抗原呈現', body: '定時標記附近所有敵人。', fact: 'MHC 第一類分子會把細胞內蛋白質的片段展示在細胞表面，讓 T 細胞辨認受感染的細胞。' },
   fever: { title: '干擾素', body: '定時讓附近所有敵人減速數秒。', fact: '受病毒感染的細胞會分泌干擾素，讓自己與鄰近的細胞啟動抗病毒基因，抑制病毒複製。' },
   cough: { title: '胞吐', body: '定時向外噴出內容物，推開並擊傷附近的敵人。', fact: '囊泡與細胞膜融合後，就能把內容物釋放到細胞外。' },
   adrenaline: { title: '粒線體衝刺', body: `${ADRENALINE_TRIGGER.radius} 公尺內有 ${ADRENALINE_TRIGGER.count} 隻以上敵人時自動施放：加速數秒，其中一小段時間無敵，施放後要等冷卻。`, fact: '鈣離子進入粒線體，會活化幾種代謝酵素，幫助生產 ATP。' },
+  chaperone: { title: '分子伴侶', body: '定時在身上張開一道護罩，擋下之後的一次傷害，破掉後才開始重新計時。', fact: '分子伴侶（例如熱休克蛋白）會幫助細胞裡的蛋白質摺疊正確，避免蛋白質摺錯後聚成一團。' },
 };
 
 /** Banner text for each gut event, in the order of `TERRAIN_KINDS`. */
@@ -151,7 +162,7 @@ export const FIRST_LANDMARK_LINE = '地圖上出現了發亮的胞器站，走�
 
 export const DUTY_NAMES = Object.fromEntries(Object.entries(DUTIES).map(([id, d]) => [id, d.title])) as Record<DutyId, string>;
 
-const PERKS: Record<PerkId, { title: string; body: string }> = {
+export const PERKS: Record<PerkId, { title: string; body: string }> = {
   speed: { title: '步頻加快', body: '移動速度 +10%，受傷後的保護時間 +0.15 秒。' },
   magnet: { title: '受體感應', body: '經驗結晶的吸附範圍 +30%，每撿起一顆結晶回復 0.02 點 ATP。' },
   damage: { title: '催化效率', body: '所有武器傷害 +10%。' },
@@ -191,14 +202,14 @@ export function buildSummary(w: World): BuildItem[] {
 
 export const WEAPON_NAMES: Record<WeaponId, string> = {
   macrophage: WEAPONS.macrophage.title, complement: WEAPONS.complement.title, inflammation: WEAPONS.inflammation.title,
-  nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title, proteasome: WEAPONS.proteasome.title, protonpump: WEAPONS.protonpump.title, peroxisome: WEAPONS.peroxisome.title, cytokine: WEAPONS.cytokine.title, cortisol: WEAPONS.cortisol.title,
+  nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title, proteasome: WEAPONS.proteasome.title, protonpump: WEAPONS.protonpump.title, peroxisome: WEAPONS.peroxisome.title, clathrin: WEAPONS.clathrin.title, cytokine: WEAPONS.cytokine.title, cortisol: WEAPONS.cortisol.title,
 };
 
-const MOD_AXIS: Record<ModDef['axis'], string> = {
-  damage: '傷害', range: '範圍', count: '數量', pierce: '穿透', speed: '速度', shape: '形狀', effect: '特效',
+export const MOD_AXIS: Record<ModDef['axis'], string> = {
+  damage: '傷害', range: '範圍', count: '數量', pierce: '穿透', speed: '速度', shape: '形狀', effect: '特效', knock: '擊退',
 };
 
-const MOD_TEXT: Record<ModId, { title: string; body: string }> = {
+export const MOD_TEXT: Record<ModId, { title: string; body: string }> = {
   'macrophage.acid': { title: '強酸環境', body: '傷害 +40%。' },
   'macrophage.reach': { title: '遠端釋放', body: '範圍 +35%。' },
   'macrophage.ring': { title: '環形釋放', body: '改成朝四面八方一整圈，傷害 -15%。' },
@@ -230,6 +241,13 @@ const MOD_TEXT: Record<ModId, { title: string; body: string }> = {
   'proteasome.swarm': { title: '更多複合體', body: '多環繞 2 個蛋白酶體。' },
   'proteasome.swift': { title: '高速旋轉', body: '轉速 +40%。' },
   'proteasome.counter': { title: '逆向外環', body: '外側多一圈朝相反方向旋轉的蛋白酶體，數量比內圈少 1 個（至少 2 個）。' },
+  'proteasome.recoil': { title: '反衝力', body: `擊退距離 ×${ORBIT_SHOVE.knock}，被彈開的敵人減速 ${ORBIT_SHOVE.slow} 秒。` },
+  'peroxisome.bash': { title: '護盾衝撞', body: `擊退距離 ×${ORBIT_SHOVE.knock}，被彈開的敵人減速 ${ORBIT_SHOVE.slow} 秒。` },
+  'clathrin.heavy': { title: '加粗重鏈', body: '傷害 +50%。' },
+  'clathrin.wide': { title: '外擴籠架', body: '環繞半徑與網格蛋白本身的大小各 +35%。' },
+  'clathrin.swarm': { title: '更多三腳架', body: '多環繞 2 個網格蛋白。' },
+  'clathrin.swift': { title: '高速旋轉', body: '轉速 +40%。' },
+  'clathrin.coat': { title: '包覆', body: `被推開的敵人減速 ${CLATHRIN_COAT_SLOW} 秒。` },
   'peroxisome.heavy': { title: '高活性氧化酶', body: '碰撞傷害 +60%。' },
   'peroxisome.wide': { title: '外擴護盾', body: '環繞半徑與護盾本身的大小各 +35%。' },
   'peroxisome.swarm': { title: '更多過氧化物酶體', body: '多環繞 2 個護盾。' },
@@ -293,7 +311,7 @@ export const ADVANCE_TEXT: Record<AdvanceId, { title: string; first: string; sec
   },
 };
 
-const DUTY_MOD_TEXT: Record<DutyModId, { title: string; body: string }> = {
+export const DUTY_MOD_TEXT: Record<DutyModId, { title: string; body: string }> = {
   'summon.swarm': { title: '囊泡群', body: '每次多召來 3 個囊泡。' },
   'summon.durable': { title: '長效囊泡', body: '協防時間 +60%。' },
   'summon.heavy': { title: '滿載貨物', body: '囊泡的傷害 +60%。' },
@@ -312,11 +330,14 @@ const DUTY_MOD_TEXT: Record<DutyModId, { title: string; body: string }> = {
   'adrenaline.long': { title: '持續供能', body: '加速時間 +60%。' },
   'adrenaline.eager': { title: '提早反應', body: `只要 ${ADRENALINE_TRIGGER.count - 1} 隻敵人貼近就施放。` },
   'adrenaline.rapid': { title: '快速循環', body: '冷卻時間縮短 25%。' },
+  'chaperone.double': { title: '雙重護罩', body: '最多同時持有 2 道護罩，各自要等冷卻才補回。' },
+  'chaperone.refold': { title: '重新摺疊', body: `護罩破掉時回復 ${CHAPERONE_REFOLD * 100}% ATP。` },
+  'chaperone.rapid': { title: '快速循環', body: '冷卻時間縮短 25%。' },
 };
 
 export const modTitle = (id: ModId): string => MOD_TEXT[id].title;
 
-const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '蛋白質聚集體', '巨型病毒', '出芽病毒', '病毒工廠', '出芽顆粒', '巨型病毒的囊泡炸彈', '氧化壓力區'];
+export const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '蛋白質聚集體', '巨型病毒', '出芽病毒', '病毒工廠', '李斯特菌', '輔助病毒', '出芽顆粒', '巨型病毒的囊泡炸彈', '氧化壓力區'];
 
 /** Fixed advice for causes where the counter table says nothing useful; the rest is built from `COUNTER`. */
 const CAUSE_TIPS: Record<number, string> = {
@@ -324,6 +345,8 @@ const CAUSE_TIPS: Record<number, string> = {
   4: '蛋白質聚集體是借貸到期引來的。借貸提早還清就不會來襲：粒線體休息點、檢查點暫停與伴護蛋白協助都能還清借貸。',
   5: '巨型病毒的身體撞上去很痛，與它保持距離，專心躲預警圈。',
   6: '出芽病毒會保持距離射出顆粒，優先清掉它。',
+  8: '李斯特菌會先停下來蓄力、閃白光，接著朝你當下的位置衝刺；看到它閃光就橫向移動，擊退武器與屏障也能擋住它。',
+  9: '輔助病毒本身不太危險，但它周圍的敵人會變快；它會躲在後面，優先清掉它。',
   [CAUSE.Droplet]: '出芽顆粒瞄準發射當下的位置，橫向移動就能躲開；直線後退通常躲不掉。',
   [CAUSE.Bomb]: `預警圈亮起 ${BLAST_WARNING} 秒後爆炸，只有圈內會受傷，看到圈就走出去。`,
   [CAUSE.Bile]: `氧化壓力區會在出現 ${BILE_WARNING} 秒後生效，預警期間就要走出去；敵人踩進去也會受傷（免疫細胞也會利用活性氧殺死入侵的微生物），可以把敵人引進去。`,
@@ -355,6 +378,11 @@ export function investigate(w: World): Investigation {
 
 export const decisionTitle = (id: DecisionId): string => DECISION_TEXT[id].title;
 
+/** The inside of a card button: the cell biology comes first, then what the card does in the game, then its price. */
+export function cardMarkup(index: number, v: CardView): string {
+  return `<kbd>${index + 1}</kbd><div class="icon">${v.icon}</div><div class="tag">${v.tag}</div><h3>${v.title}</h3>${v.fact ? `<div class="fact">${v.fact}</div>` : ''}<p class="rule">${v.body}</p><div class="lv">${v.level}</div>`;
+}
+
 export function describeCard(card: Card, w: World): CardView {
   switch (card.kind) {
     case 'weapon': {
@@ -362,7 +390,7 @@ export function describeCard(card: Card, w: World): CardView {
       const t = WEAPONS[card.id];
       return {
         title: t.title,
-        tag: card.isNew ? '新武器' : '武器升級',
+        tag: card.isNew ? `新武器 ${weaponSlotsUsed(w) + (isStrong(card.id) ? 0 : 1)}/${MAX_WEAPONS}` : '武器升級',
         body: t.body,
         level: card.isNew ? 'Lv 1' : `Lv ${owned?.level ?? 1} → ${(owned?.level ?? 1) + 1}`,
         icon: ICONS[card.id]!,
@@ -428,7 +456,7 @@ export function describeCard(card: Card, w: World): CardView {
     case 'decision': {
       const d = DECISION_DEF[card.id], t = DECISION_TEXT[card.id];
       const sz = d.loan === undefined ? null : LOAN_SIZES[d.loan];
-      const cost = t.cost ?? (sz ? `借貸：扣押 ${Math.round(sz.held * 100)}% ATP・受傷 ×${sz.amp}・${sz.secs} 秒・到期歸還 ${Math.round(LOAN_REFUND * 100)}%` : '不借貸');
+      const cost = decisionCost(card.id);
       return {
         title: t.title,
         tag: `${TIER_NAMES[d.tier]}${d.field ? '・擅長' : ''}`,

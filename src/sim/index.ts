@@ -3,7 +3,7 @@ export * from './data.ts';
 export { createRng, type Rng } from './rng.ts';
 export { createWorld, type SimEvent, type Status, type World } from './world.ts';
 export { stepWorld, type Input } from './step.ts';
-export { chooseCard, createGame, rerollChoices, xpNeeded } from './progression.ts';
+export { chooseCard, createGame, rerollChoices, weaponSlotsUsed, xpNeeded } from './progression.ts';
 export * from './meta.ts';
 export { backlashCount, backlashSize, hpMax } from './loan.ts';
 export { bossBlastCount, bossHpFactor } from './boss.ts';

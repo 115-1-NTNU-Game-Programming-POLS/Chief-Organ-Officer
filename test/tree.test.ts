@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ADVANCE_DEFS, chooseCard, createGame, DECISIONS, DUTY_IDS, DUTY_MODS, MAX_MODS_PER_WEAPON, MAX_WEAPONS, MODS, PERK_IDS, WEAPON_IDS, weaponSlotsUsed, type World,
+} from '../src/sim/index.ts';
+import { applyCard } from '../src/sim/progression.ts';
+import { cardMarkup, describeCard } from '../src/ui/text.ts';
+import { buildTree, type TreeTab } from '../src/ui/treedata.ts';
+
+function started(): World {
+  const w = createGame(9);
+  chooseCard(w, 0);
+  return w;
+}
+
+const tab = (tabs: TreeTab[], id: string): TreeTab => tabs.find((t) => t.id === id)!;
+
+describe('the skill tree', () => {
+  it('lists every weapon, duty, perk, advance branch and life decision exactly once', () => {
+    const tabs = buildTree(started());
+    expect(tab(tabs, 'weapons').roots.map((r) => r.key).sort()).toEqual([...WEAPON_IDS].sort());
+    expect(tab(tabs, 'duties').roots.map((r) => r.key).sort()).toEqual([...DUTY_IDS].sort());
+    expect(tab(tabs, 'perks').roots.map((r) => r.key).sort()).toEqual([...PERK_IDS].sort());
+    expect(tab(tabs, 'advance').roots.map((r) => r.key).sort()).toEqual(ADVANCE_DEFS.map((d) => d.id).sort());
+    expect(tab(tabs, 'decisions').roots.map((r) => r.key).sort()).toEqual(DECISIONS.map((d) => d.id).sort());
+  });
+
+  it('shows every weapon mod and every duty mod under the thing it changes, with its direction named', () => {
+    const tabs = buildTree(started());
+    const weaponMods = tab(tabs, 'weapons').roots.flatMap((r) => r.branches.flatMap((b) => b.nodes.map((n) => `${r.key}:${n.title}`)));
+    expect(weaponMods).toHaveLength(MODS.length);
+    for (const r of tab(tabs, 'weapons').roots) {
+      expect(r.branches.flatMap((b) => b.nodes).length).toBe(MODS.filter((m) => m.weapon === r.key).length);
+      for (const n of r.branches.flatMap((b) => b.nodes)) expect(n.tag.length).toBeGreaterThan(0);
+    }
+    const dutyMods = tab(tabs, 'duties').roots.flatMap((r) => r.branches.flatMap((b) => b.nodes));
+    expect(dutyMods).toHaveLength(DUTY_MODS.length);
+  });
+
+  it('names the orbiting weapons count, size, speed and knockback directions', () => {
+    const tabs = buildTree(started());
+    for (const id of ['proteasome', 'peroxisome', 'clathrin']) {
+      const tags = new Set(tab(tabs, 'weapons').roots.find((r) => r.key === id)!.branches[0]!.nodes.map((n) => n.tag));
+      for (const t of ['數量', '範圍', '速度']) expect(tags.has(t), `${id} ${t}`).toBe(true);
+    }
+    for (const id of ['proteasome', 'peroxisome']) {
+      const tags = tab(tabs, 'weapons').roots.find((r) => r.key === id)!.branches[0]!.nodes.map((n) => n.tag);
+      expect(tags).toContain('擊退');
+    }
+  });
+
+  it('lights what the walker carries and locks what it cannot take yet', () => {
+    const w = started();
+    const own = w.weapons[0]!.id;
+    let weapons = tab(buildTree(w), 'weapons');
+    const root = weapons.roots.find((r) => r.key === own)!;
+    expect(root.state).toBe('owned');
+    expect(root.badge).toBe('Lv 1');
+    expect(root.branches[0]!.nodes.every((n) => n.state === 'locked')).toBe(true);
+    expect(root.branches[0]!.nodes[0]!.note).toContain('Lv 2');
+
+    w.weapons[0]!.level = 2;
+    const mod = MODS.find((m) => m.weapon === own)!;
+    weapons = tab(buildTree(w), 'weapons');
+    expect(weapons.roots.find((r) => r.key === own)!.branches[0]!.nodes.every((n) => n.state === 'open')).toBe(true);
+    applyCard(w, { kind: 'mod', id: mod.id });
+    const nodes = tab(buildTree(w), 'weapons').roots.find((r) => r.key === own)!.branches[0]!.nodes;
+    expect(nodes.filter((n) => n.state === 'taken')).toHaveLength(1);
+    for (const m of MODS.filter((x) => x.weapon === own && x.id !== mod.id).slice(0, MAX_MODS_PER_WEAPON - 1)) applyCard(w, { kind: 'mod', id: m.id });
+    const full = tab(buildTree(w), 'weapons').roots.find((r) => r.key === own)!.branches[0]!.nodes;
+    expect(full.filter((n) => n.state === 'taken')).toHaveLength(MAX_MODS_PER_WEAPON);
+    expect(full.filter((n) => n.state !== 'taken').every((n) => n.state === 'locked' && n.note!.includes(String(MAX_MODS_PER_WEAPON)))).toBe(true);
+  });
+
+  it('locks the other base weapons once the slots are full, but never the strong ones', () => {
+    const w = started();
+    for (const id of ['macrophage', 'complement', 'inflammation', 'nets', 'antibody', 'proteasome'] as const) {
+      if (weaponSlotsUsed(w) < MAX_WEAPONS && !w.weapons.some((x) => x.id === id)) applyCard(w, { kind: 'weapon', id, isNew: true });
+    }
+    expect(weaponSlotsUsed(w)).toBe(MAX_WEAPONS);
+    const roots = tab(buildTree(w), 'weapons').roots;
+    for (const r of roots) {
+      const held = w.weapons.some((x) => x.id === r.key);
+      if (held) expect(r.state).toBe('owned');
+      else if (r.key === 'cytokine' || r.key === 'cortisol') expect(r.state).toBe('open');
+      else expect(r.state).toBe('locked');
+    }
+  });
+
+  it('gives every card the cell biology before what it does', () => {
+    const w = started();
+    const v = describeCard({ kind: 'weapon', id: 'clathrin', isNew: true }, w);
+    const html = cardMarkup(0, v);
+    expect(html.indexOf('class="fact"')).toBeGreaterThan(0);
+    expect(html.indexOf('class="fact"')).toBeLessThan(html.indexOf('class="rule"'));
+    expect(html.indexOf('<h3>')).toBeLessThan(html.indexOf('class="fact"'));
+    const bare = cardMarkup(1, describeCard({ kind: 'heal' }, w));
+    expect(bare).not.toContain('class="fact"');
+    expect(bare).toContain('class="rule"');
+  });
+
+  it('writes the growth of each weapon from the stat functions, so it cannot drift', () => {
+    const roots = tab(buildTree(started()), 'weapons').roots;
+    expect(roots.find((r) => r.key === 'macrophage')!.growth).toContain('傷害 8 → 16');
+    expect(roots.find((r) => r.key === 'clathrin')!.growth).toContain('數量 3 → 5');
+  });
+});

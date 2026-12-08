@@ -1,4 +1,4 @@
-import { hasMod, PROTEASOME_OUTER, peroxisome, proteasome, type WeaponId } from './data.ts';
+import { clathrin, hasMod, ORBIT_SHOVE, PROTEASOME_OUTER, peroxisome, proteasome, type ModId, type ProteasomeStats, type WeaponId } from './data.ts';
 import type { WeaponState, World } from './world.ts';
 
 const TAU = Math.PI * 2;
@@ -11,51 +11,94 @@ export interface OrbitRing {
   speed: number;
 }
 
+export type OrbitId = 'proteasome' | 'peroxisome' | 'clathrin';
+type Held = Pick<WeaponState, 'id' | 'level' | 'mods'>;
+type Levelled = Pick<WeaponState, 'level' | 'mods'>;
+
+interface OrbitDef {
+  stats: (lv: number) => ProteasomeStats;
+  /** Sense of the turn; the shields and the cage turn the other way from the barrels, so a build with several does not stack them on one track. */
+  dir: 1 | -1;
+  heavy: { mod: ModId; mul: number };
+  wide: ModId;
+  swarm: ModId;
+  swift: ModId;
+  /** Mod that throws what the weapon touches far further and slows it; the cage does that by itself. */
+  recoil: ModId | null;
+}
+
+const ORBITS: Record<OrbitId, OrbitDef> = {
+  proteasome: { stats: proteasome, dir: 1, heavy: { mod: 'proteasome.heavy', mul: 1.5 }, wide: 'proteasome.wide', swarm: 'proteasome.swarm', swift: 'proteasome.swift', recoil: 'proteasome.recoil' },
+  peroxisome: { stats: peroxisome, dir: -1, heavy: { mod: 'peroxisome.heavy', mul: 1.6 }, wide: 'peroxisome.wide', swarm: 'peroxisome.swarm', swift: 'peroxisome.swift', recoil: 'peroxisome.bash' },
+  clathrin: { stats: clathrin, dir: 1, heavy: { mod: 'clathrin.heavy', mul: 1.5 }, wide: 'clathrin.wide', swarm: 'clathrin.swarm', swift: 'clathrin.swift', recoil: null },
+};
+
+/** Whether a weapon id is one that orbits; its `aux` field is the turn counter, in radians. */
+export const isOrbit = (id: WeaponId): id is OrbitId => id === 'proteasome' || id === 'peroxisome' || id === 'clathrin';
+
+const WIDE = 1.35;
+
+function ringsOf(id: OrbitId, w: World, wp: Levelled): OrbitRing[] {
+  const d = ORBITS[id], s = d.stats(wp.level);
+  const count = s.count + (hasMod(wp, d.swarm) ? 2 : 0);
+  const radius = s.radius * w.stats.area * (hasMod(wp, d.wide) ? WIDE : 1);
+  return [{ count, radius, dir: d.dir, speed: 1 }];
+}
+
 /** The sim hits with these rings and the renderer draws them, so both read the same numbers. */
-export function proteasomeRings(w: World, wp: Pick<WeaponState, 'level' | 'mods'>): OrbitRing[] {
-  const s = proteasome(wp.level);
-  const count = s.count + (hasMod(wp, 'proteasome.swarm') ? 2 : 0);
-  const radius = s.radius * w.stats.area * (hasMod(wp, 'proteasome.wide') ? 1.35 : 1);
-  const rings: OrbitRing[] = [{ count, radius, dir: 1, speed: 1 }];
+export function proteasomeRings(w: World, wp: Levelled): OrbitRing[] {
+  const rings = ringsOf('proteasome', w, wp);
   if (hasMod(wp, 'proteasome.counter')) {
-    rings.push({ count: Math.max(2, count - 1), radius: radius * PROTEASOME_OUTER.radius, dir: -1, speed: PROTEASOME_OUTER.spin });
+    const inner = rings[0]!;
+    rings.push({ count: Math.max(2, inner.count - 1), radius: inner.radius * PROTEASOME_OUTER.radius, dir: -1, speed: PROTEASOME_OUTER.spin });
   }
   return rings;
 }
 
-/** The shields turn the other way from the barrels, so a build with both does not stack them on the same track. */
-export function shieldRings(w: World, wp: Pick<WeaponState, 'level' | 'mods'>): OrbitRing[] {
-  const s = peroxisome(wp.level);
-  const count = s.count + (hasMod(wp, 'peroxisome.swarm') ? 2 : 0);
-  const radius = s.radius * w.stats.area * (hasMod(wp, 'peroxisome.wide') ? 1.35 : 1);
-  return [{ count, radius, dir: -1, speed: 1 }];
+export const shieldRings = (w: World, wp: Levelled): OrbitRing[] => ringsOf('peroxisome', w, wp);
+export const clathrinRings = (w: World, wp: Levelled): OrbitRing[] => ringsOf('clathrin', w, wp);
+
+export const orbitRings = (w: World, wp: Held): OrbitRing[] => (wp.id === 'proteasome' ? proteasomeRings(w, wp) : ringsOf(wp.id as OrbitId, w, wp));
+
+/** Reach of one barrel, shield or triskelion; the wide mods grow the body along with the orbit, since a larger track alone only thins the coverage. */
+export function orbitHit(wp: Held): number {
+  const d = ORBITS[wp.id as OrbitId];
+  return d.stats(wp.level).hit * (hasMod(wp, d.wide) ? WIDE : 1);
 }
 
-/** Reach of one barrel or shield; the wide mods grow the body along with the orbit, since a larger track alone only thins the coverage. */
-export function orbitHit(wp: Pick<WeaponState, 'id' | 'level' | 'mods'>): number {
-  if (wp.id === 'peroxisome') return peroxisome(wp.level).hit * (hasMod(wp, 'peroxisome.wide') ? 1.35 : 1);
-  return proteasome(wp.level).hit * (hasMod(wp, 'proteasome.wide') ? 1.35 : 1);
+/** Reach of one barrel, shield or triskelion before any mod. */
+export const orbitBaseHit = (wp: Held): number => ORBITS[wp.id as OrbitId].stats(wp.level).hit;
+
+/** Damage of one touch, before the captain's damage bonuses. */
+export function orbitDamage(wp: Held): number {
+  const d = ORBITS[wp.id as OrbitId];
+  return d.stats(wp.level).dmg * (hasMod(wp, d.heavy.mod) ? d.heavy.mul : 1);
 }
 
-export const orbitRings = (w: World, wp: Pick<WeaponState, 'id' | 'level' | 'mods'>): OrbitRing[] => (wp.id === 'peroxisome' ? shieldRings(w, wp) : proteasomeRings(w, wp));
+/** The push of one touch, in the units `damageEnemy` takes. */
+export function orbitKnock(wp: Held): number {
+  const d = ORBITS[wp.id as OrbitId];
+  return d.stats(wp.level).knock * (d.recoil && hasMod(wp, d.recoil) ? ORBIT_SHOVE.knock : 1);
+}
+
+/** Whether the weapon's touch also leaves the enemy slowed: the recoil mods and the cage's coat mod. */
+export function orbitSlows(wp: Held): boolean {
+  const d = ORBITS[wp.id as OrbitId];
+  return (d.recoil !== null && hasMod(wp, d.recoil)) || hasMod(wp, 'clathrin.coat');
+}
 
 /** Radians per second of the inner ring. A weapon is slowed by suppression and quickened by a lower cooldown stat like any other. */
-export function proteasomeSpin(w: World, wp: Pick<WeaponState, 'level' | 'mods'>): number {
+export function orbitSpin(w: World, wp: Held): number {
+  const d = ORBITS[wp.id as OrbitId];
   const slow = (w.timers.suppress > 0 ? w.timers.suppressCd : 1) * w.stats.cooldown;
-  return (proteasome(wp.level).spin * (hasMod(wp, 'proteasome.swift') ? 1.4 : 1)) / slow;
+  return (d.stats(wp.level).spin * (hasMod(wp, d.swift) ? 1.4 : 1)) / slow;
 }
+
+export const proteasomeSpin = (w: World, wp: Levelled): number => orbitSpin(w, { ...wp, id: 'proteasome' });
+export const shieldSpin = (w: World, wp: Levelled): number => orbitSpin(w, { ...wp, id: 'peroxisome' });
+export const clathrinSpin = (w: World, wp: Levelled): number => orbitSpin(w, { ...wp, id: 'clathrin' });
 
 /** Angle of barrel k of a ring when the weapon's turn counter reads `phase`. */
 export function barrelAngle(ring: OrbitRing, k: number, phase: number): number {
   return ring.dir * ring.speed * phase + (k / ring.count) * TAU;
 }
-
-export function shieldSpin(w: World, wp: Pick<WeaponState, 'level' | 'mods'>): number {
-  const slow = (w.timers.suppress > 0 ? w.timers.suppressCd : 1) * w.stats.cooldown;
-  return (peroxisome(wp.level).spin * (hasMod(wp, 'peroxisome.swift') ? 1.4 : 1)) / slow;
-}
-
-export const orbitSpin = (w: World, wp: Pick<WeaponState, 'id' | 'level' | 'mods'>): number => (wp.id === 'peroxisome' ? shieldSpin(w, wp) : proteasomeSpin(w, wp));
-
-/** Whether a weapon id is one that orbits; its `aux` field is the turn counter, in radians. */
-export const isOrbit = (id: WeaponId): boolean => id === 'proteasome' || id === 'peroxisome';

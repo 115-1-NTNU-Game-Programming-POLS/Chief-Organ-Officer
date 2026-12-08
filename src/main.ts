@@ -4,6 +4,7 @@ import { CHARACTER_IDS, chooseCard, createGame, crystalsFor, DT, isCharacter, re
 import { spawnEnemy } from './sim/enemies.ts';
 import { Sound, type AudioLike } from './audio/sound.ts';
 import { Hud } from './ui/hud.ts';
+import { TreeView } from './ui/tree.ts';
 import { MetaStore } from './ui/meta.ts';
 import { BOSS_LINES, characterView, DUTY_NAMES, formatTime, investigate, LANDMARKS, TERRAIN_LINES, trackLine, WEAPON_NAMES } from './ui/text.ts';
 
@@ -205,6 +206,26 @@ function closeMeta(): void {
   refreshBest();
 }
 
+const tree = new TreeView($('treeTabs'), $('treeBody'));
+let treeOpen = false;
+
+function openTree(): void {
+  if (treeOpen || phase === 'over') return;
+  // A run that is moving stops first; with the cards open nothing moves, so the cards stay where they are underneath.
+  if (phase === 'playing' && !hud.cardsOpen) pause();
+  treeOpen = true;
+  tree.render(world);
+  show('tree', true);
+  $('treeClose').focus();
+}
+
+function closeTree(): void {
+  if (!treeOpen) return;
+  treeOpen = false;
+  show('tree', false);
+  if (phase === 'playing' && hud.cardsOpen) document.querySelector<HTMLElement>('#cards .card')?.focus({ preventScroll: true });
+}
+
 function rerollCards(): void {
   if (!rerollChoices(world)) return;
   hud.showCards(world, pickCard, rerollCards);
@@ -215,13 +236,21 @@ $('metaClose').addEventListener('click', closeMeta);
 $('start').addEventListener('click', begin);
 $('again').addEventListener('click', begin);
 $('resume').addEventListener('click', resume);
+for (const id of ['treeOpen', 'pauseTree', 'cardsTree']) $(id).addEventListener('click', openTree);
+$('treeClose').addEventListener('click', closeTree);
 
 const keys = new Set<string>();
 const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
 addEventListener('keydown', (ev) => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const k = ev.key.toLowerCase();
-  if (MOVE_KEYS.has(k)) {
+  if (treeOpen) {
+    if (k === 'escape' || k === 't') closeTree();
+    return;
+  }
+  if (k === 't' && !ev.repeat && (phase === 'playing' || phase === 'paused' || (phase === 'title' && $('meta').hidden))) {
+    openTree();
+  } else if (MOVE_KEYS.has(k)) {
     keys.add(k);
     if (phase === 'playing') ev.preventDefault();
   } else if (k === 'escape') {
