@@ -83,13 +83,13 @@ export const MARK_WEAPONS: readonly WeaponId[] = ['complement', 'antibody'];
  */
 export const COUNTER: ReadonlyArray<Partial<Record<WeaponId, number>>> = [
   { peroxisome: 1.5 },
-  { antibody: 1.8, proteasome: 1.6, cortisol: 1.4 },
+  { antibody: 2.2, proteasome: 2.0, cortisol: 1.8 },
   { macrophage: 1.7, protonpump: 1.8, nets: 1.8, complement: 1.6 },
   {},
   { nets: 1.4, complement: 1.3, proteasome: 0.7 },
   {},
-  { cortisol: 1.4, tetherin: 1.6 },
-  { cortisol: 1.4 },
+  { cortisol: 1.8, tetherin: 2.0 },
+  { cortisol: 1.8 },
   { macrophage: 0.65, complement: 0.65 },
   {},
   { macrophage: 0.7, protonpump: 0.7, complement: 1.3, nets: 1.3 },
@@ -509,8 +509,8 @@ export const MACROPHAGE_SHOVE = { knock: 2.2, slow: 1 } as const;
 export const PROTEASOME_OUTER = { radius: 1.6, spin: 0.75 } as const;
 
 /**
- * A leash set on the nearest enemies: each one holds what stands in it where it is, keeps a budding virus from spitting and
- * chips at it. `count` is how many are set per throw.
+ * A leash set on the nearest viruses: each one holds the viruses that stand in it where they are, keeps a budding virus from
+ * spitting and chips at them. `count` is how many are set per throw.
  */
 export interface TetherinStats { cd: number; dmg: number; radius: number; life: number; count: number }
 export const tetherin = (lv: number): TetherinStats => ({ cd: 3.0 - 0.18 * (lv - 1), dmg: 1.6 + 0.5 * (lv - 1), radius: 2.0 + 0.15 * (lv - 1), life: 2.6 + 0.3 * (lv - 1), count: 1 + Math.floor(lv / 3) });

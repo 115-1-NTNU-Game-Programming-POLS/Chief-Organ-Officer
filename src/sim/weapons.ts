@@ -194,11 +194,11 @@ function fire(w: World, wp: BaseWeapon): boolean {
       const cnt = queryGrid(w.grid, e.x, e.z, p.x, p.z, TETHER.reach, w.scratch);
       let placed = 0;
       for (let n = 0; n < count && w.zones.n < MAX_ZONES; n++) {
-        // Nearest first, with a budding virus counted as nearer than it is; a spot already under a leash this throw is skipped.
+        // Viruses only: nearest first, with a budding virus counted as nearer than it is; a spot already under a leash this throw is skipped.
         let best = -1, bestScore = Infinity;
         for (let k = 0; k < cnt; k++) {
           const i = w.scratch[k]!;
-          if (!e.alive[i] || e.type[i] === EnemyType.Boss) continue;
+          if (!e.alive[i] || !leashable(e.type[i]!)) continue;
           let covered = false;
           for (let q = w.zones.n - placed; q < w.zones.n; q++) {
             if (Math.hypot(e.x[i]! - w.zones.x[q]!, e.z[i]! - w.zones.z[q]!) < radius * 0.8) { covered = true; break; }
@@ -576,6 +576,9 @@ export function updateProjectiles(w: World, dt: number): void {
   }
 }
 
+/** A leash is thrown only at viruses, and the giant virus is too big to be held (it still takes the beats of a leash laid next to it). */
+const leashable = (type: number): boolean => ENEMY_DEFS[type]!.group === 'viral' && type !== EnemyType.Boss;
+
 /** What one beat of a leash deals: the weapon's own numbers, since a zone carries none. */
 function leashDamage(w: World): number {
   const wp = w.weapons.find((x) => x.id === 'tetherin');
@@ -611,6 +614,7 @@ export function updateZones(w: World, dt: number): void {
           continue;
         }
         if (leash) {
+          if (ENEMY_DEFS[e.type[i]!]!.group !== 'viral') continue;
           if (e.type[i] !== EnemyType.Boss) e.pin[i] = Math.max(e.pin[i]!, TETHER.pin);
           if (strike) damageEnemy(w, i, leashDamage(w), { src: 'tetherin', area: true });
           continue;

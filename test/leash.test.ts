@@ -27,7 +27,7 @@ function run(w: World, ticks: number): void {
 describe('tetherin', () => {
   it('holds an enemy in place, and the enemy moves again after the leash is gone', () => {
     const w = quiet('tetherin');
-    spawnEnemy(w, EnemyType.Collector, 8, 0);
+    spawnEnemy(w, EnemyType.Colony, 8, 0, 30);
     run(w, 30);
     const held = w.enemies.x[0]!;
     run(w, 60);
@@ -62,7 +62,7 @@ describe('tetherin', () => {
   it('chips at the boss but never holds it', () => {
     const w = quiet('tetherin');
     spawnEnemy(w, EnemyType.Boss, 8, 1);
-    spawnEnemy(w, EnemyType.Collector, 8, 0, 30);
+    spawnEnemy(w, EnemyType.Colony, 8, 0, 30);
     const hp0 = w.enemies.hp[0]!;
     const x0 = w.enemies.x[0]!;
     run(w, 90);
@@ -73,13 +73,35 @@ describe('tetherin', () => {
     expect(x0 - w.enemies.x[0]!).toBeGreaterThan(0.5);
   });
 
-  it('prefers a budding virus to a nearer ordinary enemy', () => {
+  it('prefers a budding virus to a nearer virus of another kind', () => {
     const w = quiet('tetherin', 1);
-    spawnEnemy(w, EnemyType.Salesman, 4, 0);
-    spawnEnemy(w, EnemyType.Sneezer, -7, 0);
+    spawnEnemy(w, EnemyType.Flyer, 4, 0, 30);
+    spawnEnemy(w, EnemyType.Sneezer, -7, 0, 30);
     run(w, 3);
     expect(w.zones.n).toBe(1);
     expect(w.zones.x[0]!).toBeLessThan(0);
+  });
+
+  it('leaves bacteria and the ordinary enemies alone, and has nothing to throw at when only they are near', () => {
+    const w = quiet('tetherin');
+    for (const type of [EnemyType.Salesman, EnemyType.Opportunist, EnemyType.Listeria, EnemyType.Collector]) spawnEnemy(w, type, 6, 0, 30);
+    run(w, 90);
+    expect(w.zones.n).toBe(0);
+    for (let i = 0; i < w.enemies.n; i++) expect(w.enemies.pin[i]!).toBe(0);
+    const v = quiet('tetherin');
+    spawnEnemy(v, EnemyType.Colony, 8, 0, 30);
+    spawnEnemy(v, EnemyType.Opportunist, 8.5, 0.5, 30);
+    run(v, 40);
+    expect(v.enemies.pin[0]!).toBeGreaterThan(0);
+    expect(v.enemies.pin[1]!).toBe(0);
+  });
+
+  it('is offered as a starter only in a viral infection', () => {
+    const opening = (infection: 'bacterial' | 'viral' | 'mixed', seed: number): string[] => createGame(seed, undefined, undefined, infection).choices.map((c) => (c.kind === 'weapon' ? c.id : ''));
+    const seen = (infection: 'bacterial' | 'viral' | 'mixed'): boolean => Array.from({ length: 300 }, (_, k) => opening(infection, k + 1)).some((h) => h.includes('tetherin'));
+    expect(seen('viral')).toBe(true);
+    expect(seen('bacterial')).toBe(false);
+    expect(seen('mixed')).toBe(false);
   });
 
   it('hurts a budding virus more than other viruses of the same toughness, and only when sourced', () => {

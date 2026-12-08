@@ -26,8 +26,8 @@ function armed(id: BaseWeaponId, mods: readonly ModId[], level: number): World {
   return w;
 }
 
-function put(w: World, x: number, z: number): number {
-  spawnEnemy(w, EnemyType.Collector, x, z);
+function put(w: World, x: number, z: number, type: number = EnemyType.Collector): number {
+  spawnEnemy(w, type, x, z);
   return w.enemies.n - 1;
 }
 
@@ -156,11 +156,11 @@ function probe(id: BaseWeaponId, mods: readonly ModId[]): Probe {
     }
     case 'tetherin': {
       const w = armed(id, mods, 3);
-      for (const a of [0, 60, 120, 180, 240, 300]) put(w, ...polar(5, a));
+      for (const a of [0, 60, 120, 180, 240, 300]) put(w, ...polar(5, a), EnemyType.Colony);
       tick(w);
       const first = { zones: w.zones.n, radius: w.zones.r[0]!, life: w.zones.life[0]!, cd: w.weapons[0]!.cd };
       const f = armed(id, mods, 3);
-      const t = put(f, 8, 0);
+      const t = put(f, 8, 0, EnemyType.Colony);
       const hp0 = f.enemies.hp[t]!;
       let held = 0;
       for (let k = 0; k < 90; k++) { tick(f); if (f.enemies.pin[t]! > 0) held++; }

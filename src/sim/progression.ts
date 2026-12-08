@@ -132,9 +132,12 @@ function openAdvance(w: World): void {
   pushEvent(w, { t: 'levelup' });
 }
 
-/** Three distinct starter weapons, at least one of which can mark enemies. */
+/**
+ * Three distinct starter weapons, at least one of which can mark enemies. The leash is left out unless the run is a viral
+ * infection: it acts on viruses only, and a run that has none yet would have nothing to kill and so no way to level.
+ */
 export function drawOpening(w: World): Card[] {
-  const pool: WeaponId[] = [...BASE_WEAPON_IDS];
+  const pool: WeaponId[] = BASE_WEAPON_IDS.filter((id) => id !== 'tetherin' || w.infection === 'viral');
   const picks: WeaponId[] = [];
   while (picks.length < 3) picks.push(pool.splice(w.rng.int(pool.length), 1)[0]!);
   if (!picks.some((id) => MARK_WEAPONS.includes(id))) picks[w.rng.int(picks.length)] = w.rng.pick(MARK_WEAPONS);
