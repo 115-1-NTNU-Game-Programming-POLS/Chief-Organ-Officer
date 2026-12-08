@@ -84,19 +84,22 @@ const WEAPONS: Record<WeaponId, { title: string; body: string; fact: string }> =
 
 interface DecisionText { title: string; body: string; fact: string; icon: string; /** Replaces the cost line when the card borrows nothing but still has a price. */ cost?: string }
 
+/** The sentence that says how much ATP each periodic effect of a loan card pays back. */
+const pulseHeal = (id: DecisionId): string => `每次並回復 ${Math.round(LOAN_SIZES[DECISION_DEF[id].loan!].pulse * 100)}% ATP。`;
+
 const DECISION_TEXT: Record<DecisionId, DecisionText> = {
   electrolyte: { title: '分解葡萄糖', body: '立即回復 40% ATP，並解除發炎體過度活化。', fact: '糖解一個葡萄糖淨得約 2 個 ATP；經過細胞呼吸完全氧化後，教科書估計約可得 30 到 32 個。', icon: 'drop' },
   walk: { title: '檢查點暫停', body: '立即還清借貸，扣押的 ATP 全數歸還、不會有聚集體來襲，但 3 秒內武器與勤務都停止出手。', fact: '細胞週期檢查點在 DNA 受損時可以讓細胞週期暫停，留出時間讓修復機制運作。', icon: 'walk' },
   sickleave: { title: '自噬回收', body: '回復 30% ATP，之後 60 秒內受到的傷害 -20%。', fact: '養分不足等壓力下，細胞會增加自噬：把受損的胞器與蛋白質包進囊泡，送到溶酶體分解，再回收其中的原料。', icon: 'bed' },
   doctor: { title: '補充泛素', body: '標記持續時間 +50%；若沒有泛素連接酶，獲得泛素連接酶 1 級。', fact: '泛素是細胞接在其他蛋白質上的小標籤；一串泛素通常會讓蛋白質被送去蛋白酶體分解。', icon: 'doctor' },
   friend: { title: '伴護蛋白協助', body: '立即還清借貸，回復 20% ATP，並解除蛋白質合成受抑與發炎體過度活化。', fact: '分子伴護蛋白（例如 Hsp70）幫助蛋白質折疊成正確的形狀；Hsp70 靠 ATP 的結合與水解運作。', icon: 'chat' },
-  coffee: { title: '鎖住鐵離子', body: `借貸期間每 ${DECISION_DEF.coffee.every} 秒，入侵細菌停止移動 ${LOAN_EFFECT.coffee} 秒並多受 ${Math.round((IRON_LOCK_DAMAGE - 1) * 100)}% 傷害；已經貼在身邊的仍會碰傷你。`, fact: '宿主會用轉鐵蛋白、乳鐵蛋白與鐵蛋白把鐵綁起來，限制細菌生長所需的養分。', icon: 'cup' },
-  pushthrough: { title: '加速蛋白質合成', body: `借貸期間每 ${DECISION_DEF.pushthrough.every} 秒，所有傷害 +${Math.round((OVERDRIVE_DAMAGE - 1) * 100)}%，持續 ${LOAN_EFFECT.pushthrough} 秒。`, fact: '蛋白質合成量超過內質網的折疊能力時，未折疊的蛋白質會堆積，引發內質網壓力。', icon: 'push' },
-  leftover: { title: '強制自噬清除', body: `借貸期間每 ${DECISION_DEF.leftover.every} 秒，清除 ${CLEAR_RADIUS} 公尺內所有入侵細菌（含等待重組的），第一次在拿到時立刻發生。`, fact: '自噬能把侵入細胞質的細菌包起來分解；但有些細菌（例如志賀氏菌、李斯特菌）會用特定蛋白躲過自噬，所以自噬清不掉每一種入侵者。', icon: 'engulf' },
-  allnighter: { title: '略過檢查點', body: `借貸期間每 ${DECISION_DEF.allnighter.every} 秒，獲得的經驗 ×${SURGE_XP}，持續 ${LOAN_EFFECT.allnighter} 秒。`, fact: '檢查點的功能是在 DNA 受損時讓細胞週期暫停、留出修復時間；略過它，就沒有這段修復時間。', icon: 'moon' },
+  coffee: { title: '鎖住鐵離子', body: `借貸期間每 ${DECISION_DEF.coffee.every} 秒，入侵細菌停止移動 ${LOAN_EFFECT.coffee} 秒並多受 ${Math.round((IRON_LOCK_DAMAGE - 1) * 100)}% 傷害；已經貼在身邊的仍會碰傷你。${pulseHeal('coffee')}`, fact: '宿主會用轉鐵蛋白、乳鐵蛋白與鐵蛋白把鐵綁起來，限制細菌生長所需的養分。', icon: 'cup' },
+  pushthrough: { title: '加速蛋白質合成', body: `借貸期間每 ${DECISION_DEF.pushthrough.every} 秒，所有傷害 +${Math.round((OVERDRIVE_DAMAGE - 1) * 100)}%，持續 ${LOAN_EFFECT.pushthrough} 秒。${pulseHeal('pushthrough')}`, fact: '蛋白質合成量超過內質網的折疊能力時，未折疊的蛋白質會堆積，引發內質網壓力。', icon: 'push' },
+  leftover: { title: '強制自噬清除', body: `借貸期間每 ${DECISION_DEF.leftover.every} 秒，清除 ${CLEAR_RADIUS} 公尺內所有入侵細菌（含等待重組的），第一次在拿到時立刻發生。${pulseHeal('leftover')}`, fact: '自噬能把侵入細胞質的細菌包起來分解；但有些細菌（例如志賀氏菌、李斯特菌）會用特定蛋白躲過自噬，所以自噬清不掉每一種入侵者。', icon: 'engulf' },
+  allnighter: { title: '略過檢查點', body: `借貸期間每 ${DECISION_DEF.allnighter.every} 秒，獲得的經驗 ×${SURGE_XP}，持續 ${LOAN_EFFECT.allnighter} 秒。${pulseHeal('allnighter')}`, fact: '檢查點的功能是在 DNA 受損時讓細胞週期暫停、留出修復時間；略過它，就沒有這段修復時間。', icon: 'moon' },
   cytokine: { title: '啟動發炎體', body: '獲得強力武器：大範圍持續傷害，但每輪之後有發炎體過度活化，等級越高越重。', fact: '發炎體是蛋白質複合體，活化後會促成發炎性細胞激素的釋放，也可能引發細胞焦亡，一種會讓細胞自己死亡的發炎反應。', icon: 'cytokine' },
   cortisol: { title: '啟動整合壓力反應', body: '獲得強力武器：定時大範圍爆發，但爆發時蛋白質合成就暫停，讓標記失效、其他武器變慢。', fact: '壓力下，細胞會讓 eIF2α 被磷酸化，整體蛋白質合成因此降低，但壓力因子 ATF4 反而照常製造。', icon: 'cortisol' },
-  triple: { title: '全面超載', body: `借貸期間每 ${DECISION_DEF.triple.every} 秒，所有傷害 ×3，持續 ${LOAN_EFFECT.triple} 秒。`, fact: '蛋白質折疊出錯時會聚成聚集體；當伴護蛋白與蛋白酶體應付不來，動力蛋白可以沿微管把它們運到細胞核旁的聚集小體。', icon: 'gauge' },
+  triple: { title: '全面超載', body: `借貸期間每 ${DECISION_DEF.triple.every} 秒，所有傷害 ×3，持續 ${LOAN_EFFECT.triple} 秒。${pulseHeal('triple')}`, fact: '蛋白質折疊出錯時會聚成聚集體；當伴護蛋白與蛋白酶體應付不來，動力蛋白可以沿微管把它們運到細胞核旁的聚集小體。', icon: 'gauge' },
   rollover: { title: '暫緩降解', body: `把目前的借貸延長 ${LOAN_EXTEND} 秒，週期效果繼續；每筆借貸只能延長一次。`, fact: '', icon: 'bin', cost: '借貸 +60 秒，受傷放大更久' },
 };
 
@@ -104,7 +107,7 @@ const TIER_NAMES = ['一般', '重大', '極端'] as const;
 
 const DUTIES: Record<DutyId, { title: string; body: string; fact: string }> = {
   summon: { title: '囊泡增援', body: '定時召來囊泡協防約 10 秒，自動追擊附近的敵人。', fact: '驅動蛋白與動力蛋白會沿微管把囊泡與胞器運往不同方向。' },
-  plug: { title: '肌動蛋白網', body: '定時在前進方向織出一道短暫的屏障，敵人無法穿過，貼著屏障的敵人會被纏住而減速。', fact: '細胞膜內側有一層肌動蛋白纖維織成的薄網，幫助細胞維持形狀。' },
+  plug: { title: '肌動蛋白網', body: '定時在前進方向織出一道短暫的屏障，敵人無法穿過，貼著屏障的敵人會被纏住，減速並持續受到輕微傷害。', fact: '細胞膜內側有一層肌動蛋白纖維織成的薄網，幫助細胞維持形狀。' },
   present: { title: '抗原呈現', body: '定時標記附近所有敵人。', fact: 'MHC 第一類分子會把細胞內蛋白質的片段展示在細胞表面，讓 T 細胞辨認受感染的細胞。' },
   fever: { title: '干擾素', body: '定時讓附近所有敵人減速數秒。', fact: '受病毒感染的細胞會分泌干擾素，讓自己與鄰近的細胞啟動抗病毒基因，抑制病毒複製。' },
   cough: { title: '胞吐', body: '定時向外噴出內容物，推開並擊傷附近的敵人。', fact: '囊泡與細胞膜融合後，就能把內容物釋放到細胞外。' },

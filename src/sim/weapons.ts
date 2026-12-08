@@ -2,6 +2,8 @@ import { BILE_ENEMY_DAMAGE, BILE_PLAYER_DAMAGE, BILE_TICK, MAX_PROJECTILES, MAX_
 
 /** Seconds an enemy stays slowed after it touches the actin barrier; refreshed every half second while it stays. */
 const PLUG_SLOW = 0.6;
+/** Damage, scaled with the enemies' hit points over time, that the barrier deals every half second to what it holds. */
+const PLUG_DAMAGE = 1;
 import { contactScale, hpScale } from './difficulty.ts';
 import {
   ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, complement, cortisol, cough, cytokine, ENEMY_DEFS, fever, hasDutyMod, hasMod, inflammation, isStrong, macrophage, MACROPHAGE_SHOVE, nets, plug, present,
@@ -529,6 +531,7 @@ export function updateZones(w: World, dt: number): void {
           const dx = e.x[i]! - z.x[k]!, dz = e.z[i]! - z.z[k]!, d = Math.hypot(dx, dz) || 0.01;
           if (d < z.r[k]!) { e.x[i] = z.x[k]! + (dx / d) * z.r[k]!; e.z[i] = z.z[k]! + (dz / d) * z.r[k]!; }
           e.slow[i] = Math.max(e.slow[i]!, PLUG_SLOW);
+          if (strike) damageEnemy(w, i, PLUG_DAMAGE * hpScale(w.time), { area: true });
           continue;
         }
         e.slow[i] = Math.max(e.slow[i]!, 0.25);

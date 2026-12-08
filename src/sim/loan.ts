@@ -57,6 +57,7 @@ function pulse(w: World, id: DecisionId): void {
     case 'triple': t.triple = Math.max(t.triple, LOAN_EFFECT.triple); break;
     default: return;
   }
+  if (w.loan) w.player.hp = Math.min(hpMax(w), w.player.hp + w.stats.maxHp * LOAN_SIZES[w.loan.size].pulse);
   pushEvent(w, { t: 'loan', phase: 'pulse' });
 }
 

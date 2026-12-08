@@ -47,13 +47,13 @@ export const BACKLASH_WARNING = 8;
 /** Share of the held ATP that comes back when a loan runs to term; paying early returns all of it. */
 export const LOAN_REFUND = 0.6;
 /**
- * Loan size classes: share of maximum ATP held out of reach, damage taken multiplier, seconds to term and the aggregates
- * that arrive when it falls due.
+ * Loan size classes: share of maximum ATP held out of reach, damage taken multiplier, seconds to term, the aggregates
+ * that arrive when it falls due, and the share of maximum ATP each periodic effect pays back while the loan runs.
  */
 export const LOAN_SIZES = [
-  { held: 0.05, amp: 1.05, secs: 60, wave: 1 },
-  { held: 0.1, amp: 1.08, secs: 80, wave: 2 },
-  { held: 0.18, amp: 1.15, secs: 100, wave: 4 },
+  { held: 0.05, amp: 1.05, secs: 60, wave: 1, pulse: 0.03 },
+  { held: 0.1, amp: 1.08, secs: 80, wave: 2, pulse: 0.04 },
+  { held: 0.18, amp: 1.15, secs: 100, wave: 4, pulse: 0.05 },
 ] as const;
 export const REST_FIRST_AT = 120;
 export const REST_EVERY = 180;

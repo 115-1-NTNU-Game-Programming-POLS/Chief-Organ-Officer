@@ -88,7 +88,7 @@ export interface AdrenalineStats { cd: number; dur: number; guard: number }
 /** Cytokines call white cells over to help for a while. */
 export const summon = (lv: number): SummonStats => ({ cd: 22 - 2 * (lv - 1), count: 2 + lv, life: 10, dmg: 4 + 1.5 * (lv - 1), speed: 7 });
 /** Platelets clot into a plug ahead of the captain that enemies cannot walk through. */
-export const plug = (lv: number): PlugStats => ({ cd: 11 - 1 * (lv - 1), radius: 2.6 + 0.4 * (lv - 1), life: 4.5 + 0.8 * (lv - 1), ahead: 3.6 });
+export const plug = (lv: number): PlugStats => ({ cd: 9.5 - 0.9 * (lv - 1), radius: 3 + 0.4 * (lv - 1), life: 5.5 + 0.8 * (lv - 1), ahead: 3.8 });
 /** A dendritic cell shows the pathogen to the others, so every enemy near is marked. */
 export const present = (lv: number): PresentStats => ({ cd: 12 - 1 * (lv - 1), radius: 14, mark: 5 + 0.8 * (lv - 1) });
 

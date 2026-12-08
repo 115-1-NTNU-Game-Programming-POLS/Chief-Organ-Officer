@@ -311,8 +311,24 @@ describe('loans', () => {
     const w = running(5);
     w.player.hp = 3;
     applyCard(w, { kind: 'decision', id: 'triple' });
-    expect(w.player.hp).toBe(1);
+    // The first periodic effect fires at once and pays back its share, on top of the single point the floor leaves.
+    expect(w.player.hp).toBeCloseTo(1 + w.stats.maxHp * LOAN_SIZES[2].pulse, 5);
     expect(w.status).toBe('running');
+  });
+
+  it('pays back a share of maximum ATP with every periodic effect, never past what the loan leaves open', () => {
+    const w = running(5);
+    w.stats.maxHp = 100; w.player.hp = 100;
+    applyCard(w, { kind: 'decision', id: 'coffee' });
+    const after = w.player.hp;
+    expect(after).toBeCloseTo(Math.min(hpMax(w), 100 - w.loan!.held + 100 * LOAN_SIZES[0].pulse), 5);
+    w.player.hp = 40;
+    const every = w.loan!.every;
+    for (let k = 0; k < Math.round(every * 60) + 2; k++) { w.player.invuln = 1; w.weapons.length = 0; w.enemies.n = 0; stepWorld(w, idle); }
+    expect(w.player.hp).toBeCloseTo(40 + 100 * LOAN_SIZES[0].pulse, 3);
+    w.player.hp = hpMax(w);
+    for (let k = 0; k < Math.round(every * 60) + 2; k++) { w.player.invuln = 1; w.enemies.n = 0; stepWorld(w, idle); }
+    expect(w.player.hp).toBeLessThanOrEqual(hpMax(w));
   });
 
   it('multiplies the damage taken by the size of the loan, and a hit that reaches zero is the end', () => {
