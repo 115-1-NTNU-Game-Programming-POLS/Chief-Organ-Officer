@@ -11,7 +11,7 @@ import { runBot, type RunResult } from './bot.ts';
 
 type Policy = (w: World) => number;
 
-const cost = (c: Card): number => (c.kind === 'decision' ? DECISION_DEF[c.id].debt : 0);
+const cost = (c: Card): number => (c.kind === 'decision' && DECISION_DEF[c.id].loan !== undefined ? DECISION_DEF[c.id].loan! + 1 : 0);
 const isStrongCard = (c: Card): boolean => c.kind === 'decision' && (c.id === 'cytokine' || c.id === 'cortisol');
 
 /** Upgrades: prefer new weapons, then the lowest-level one. Decisions: answered by the policy under test. */
@@ -64,7 +64,7 @@ const POLICIES: Record<string, Policy> = {
     });
     return best >= 0 ? best : healthiest(w);
   },
-  'most debt': (w) => {
+  'biggest loan': (w) => {
     let best = lastIndex(w), most = -Infinity;
     w.choices.forEach((c, i) => { if (c.kind === 'decision' && cost(c) > most) { most = cost(c); best = i; } });
     return best;
@@ -84,6 +84,6 @@ for (const [name, decide] of Object.entries(POLICIES)) {
   }
   console.log(
     `${name.padEnd(22)} kills ${String(avg(rows.map((r) => r.kills))).padStart(5)}  crowd ${String(avg(rows.map((r) => r.tailEnemies))).padStart(4)}` +
-    `  damage taken ${String(avg(rows.map((r) => r.damageTaken))).padStart(6)}  debt at the end ${String(avg(rows.map((r) => r.debt))).padStart(2)}`,
+    `  damage taken ${String(avg(rows.map((r) => r.damageTaken))).padStart(6)}  seconds on loan ${String(avg(rows.map((r) => r.loaned))).padStart(3)}`,
   );
 }

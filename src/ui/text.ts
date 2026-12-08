@@ -1,4 +1,4 @@
-import { ADRENALINE_TRIGGER, MACROPHAGE_SHOVE, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, BACKLASH_EVERY, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
+import { ADRENALINE_TRIGGER, MACROPHAGE_SHOVE, PEROXISOME_HEAL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, CLEAR_RADIUS, IRON_LOCK_DAMAGE, LOAN_EFFECT, LOAN_EXTEND, OVERDRIVE_DAMAGE, SURGE_XP, LOAN_REFUND, LOAN_SIZES, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -62,6 +62,7 @@ export const ICONS: Record<string, string> = {
   chat: svg('<path d="M8 6 C3 13 3 20 10 27 M24 6 C29 13 29 20 22 27"/><circle cx="16" cy="16" r="4"/><path d="M12 22 q4 3 8 0"/>'),
   walk: svg('<path d="M6 27 V5 M26 27 V5"/><path d="M6 11 H26 M6 21 H26"/>'),
   proteasome: svg('<ellipse cx="16" cy="7.5" rx="7" ry="2.4"/><ellipse cx="16" cy="12.5" rx="7" ry="2.4"/><ellipse cx="16" cy="17.5" rx="7" ry="2.4"/><ellipse cx="16" cy="22.5" rx="7" ry="2.4"/><path d="M9 7.5 V22.5 M23 7.5 V22.5"/><path d="M5 27 a13 5 0 0 0 22 0"/>'),
+  peroxisome: svg('<circle cx="16" cy="16" r="4.5"/><path d="M13.5 14.5 h5 M13.5 17.5 h5"/><circle cx="16" cy="16" r="11.5" stroke-dasharray="4 4"/><circle cx="16" cy="4.5" r="2.6"/><circle cx="26" cy="22" r="2.6"/><circle cx="6" cy="22" r="2.6"/>'),
   protonpump: svg('<circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="7.5" stroke-dasharray="2 3"/><path d="M16 21.5 V10.5 M11.5 15 L16 10.5 L20.5 15"/>'),
   doctor: svg('<circle cx="22" cy="10" r="4.5"/><circle cx="14" cy="17" r="3.4"/><circle cx="8" cy="23" r="2.4"/><path d="M19 13 L16.5 15 M11.8 19.5 L9.5 21.5"/>'),
   bed: svg('<path d="M25 11 a9.5 9.5 0 1 0 2 8"/><path d="M27 5 V11 H21"/>'),
@@ -76,33 +77,34 @@ const WEAPONS: Record<WeaponId, { title: string; body: string; fact: string }> =
   antibody: { title: '泛素連接酶', body: '發射連接酶，會飛向附近的敵人，命中時留下泛素標記。', fact: '泛素連接酶負責讓泛素接上特定的目標。' },
   proteasome: { title: '蛋白酶體', body: `數個桶狀的蛋白酶體環繞著你旋轉，碰到的敵人受傷並被彈開；被標記的敵人受到的傷害 ×${PROTEASOME_MARKED}。等級越高，數量越多。`, fact: '蛋白酶體是桶狀的蛋白質複合體，會分解被泛素標記的蛋白質。' },
   protonpump: { title: '質子幫浦', body: `在腳下形成持續的酸性區，範圍內的敵人每 ${protonpump(1).cd} 秒受傷一次，入侵細菌受傷更重。你走到哪裡，酸性區就跟到哪裡。`, fact: '液泡型 ATP 酶（V-ATPase）會把質子打進溶酶體等胞器，使內部變酸。' },
+  peroxisome: { title: '過氧化物酶體', body: '數個過氧化物酶體組成的護盾環繞著你旋轉：擋下出芽病毒射來的出芽顆粒，碰到的敵人受到輕微傷害並被推開。等級越高，護盾越多。', fact: '過氧化物酶體含有過氧化氫酶，能把過氧化氫分解成水和氧。' },
   cytokine: { title: '發炎體', body: '每輪先對大範圍內的敵人持續造成傷害，之後進入發炎體過度活化：你變慢並持續損失 ATP。等級越高，爆發與反噬都越強。', fact: '發炎體是會引發發炎訊號的蛋白質複合體。' },
   cortisol: { title: '整合壓力反應', fact: '整合壓力反應會讓細胞大幅降低蛋白質合成。', body: '定時對大範圍內的敵人爆發壓力反應。你短暫加速並增傷，但蛋白質合成受抑從爆發當下就開始、持續得更久：標記失效，其他武器變慢。等級越高，兩邊都越強。' },
 };
 
-interface DecisionText { title: string; body: string; fact: string; icon: string; /** Replaces the cost line when the debt number alone would mislead. */ cost?: string }
+interface DecisionText { title: string; body: string; fact: string; icon: string; /** Replaces the cost line when the card borrows nothing but still has a price. */ cost?: string }
 
 const DECISION_TEXT: Record<DecisionId, DecisionText> = {
   electrolyte: { title: '分解葡萄糖', body: '立即回復 40% ATP，並解除發炎體過度活化。', fact: '糖解一個葡萄糖淨得約 2 個 ATP；經過細胞呼吸完全氧化後，教科書估計約可得 30 到 32 個。', icon: 'drop' },
-  walk: { title: '檢查點暫停', body: '透支 -1，但 3 秒內武器與勤務都停止出手。', fact: '細胞週期檢查點在 DNA 受損時可以讓細胞週期暫停，留出時間讓修復機制運作。', icon: 'walk' },
+  walk: { title: '檢查點暫停', body: '立即還清借貸，扣押的 ATP 全數歸還、不會有聚集體來襲，但 3 秒內武器與勤務都停止出手。', fact: '細胞週期檢查點在 DNA 受損時可以讓細胞週期暫停，留出時間讓修復機制運作。', icon: 'walk' },
   sickleave: { title: '自噬回收', body: '回復 30% ATP，之後 60 秒內受到的傷害 -20%。', fact: '養分不足等壓力下，細胞會增加自噬：把受損的胞器與蛋白質包進囊泡，送到溶酶體分解，再回收其中的原料。', icon: 'bed' },
   doctor: { title: '補充泛素', body: '標記持續時間 +50%；若沒有泛素連接酶，獲得泛素連接酶 1 級。', fact: '泛素是細胞接在其他蛋白質上的小標籤；一串泛素通常會讓蛋白質被送去蛋白酶體分解。', icon: 'doctor' },
-  friend: { title: '伴護蛋白協助', body: '透支 -1，回復 20% ATP，並解除蛋白質合成受抑與發炎體過度活化。', fact: '分子伴護蛋白（例如 Hsp70）幫助蛋白質折疊成正確的形狀；Hsp70 靠 ATP 的結合與水解運作。', icon: 'chat' },
-  coffee: { title: '鎖住鐵離子', body: '25 秒內入侵細菌的移動速度降為 20%，仍會靠近，碰到仍會受傷。', fact: '宿主會用轉鐵蛋白、乳鐵蛋白與鐵蛋白把鐵綁起來，限制細菌生長所需的養分。', icon: 'cup' },
-  pushthrough: { title: '加速蛋白質合成', body: '90 秒內所有傷害 +40%，但泛素連接酶與鈣離子波的冷卻延長 50%。', fact: '蛋白質合成量超過內質網的折疊能力時，未折疊的蛋白質會堆積，引發內質網壓力。', icon: 'push' },
-  leftover: { title: '強制自噬清除', body: '立刻清除場上約一半的入侵細菌（含等待重組的）；之後出現的入侵細菌血量 +50%。', fact: '自噬能把侵入細胞質的細菌包起來分解；但有些細菌（例如志賀氏菌、李斯特菌）會用特定蛋白躲過自噬，所以自噬清不掉每一種入侵者。', icon: 'engulf' },
-  allnighter: { title: '略過檢查點', body: '40 秒內獲得的經驗加倍。', fact: '檢查點的功能是在 DNA 受損時讓細胞週期暫停、留出修復時間；略過它，就沒有這段修復時間。', icon: 'moon' },
+  friend: { title: '伴護蛋白協助', body: '立即還清借貸，回復 20% ATP，並解除蛋白質合成受抑與發炎體過度活化。', fact: '分子伴護蛋白（例如 Hsp70）幫助蛋白質折疊成正確的形狀；Hsp70 靠 ATP 的結合與水解運作。', icon: 'chat' },
+  coffee: { title: '鎖住鐵離子', body: `借貸期間每 ${DECISION_DEF.coffee.every} 秒，入侵細菌停止移動 ${LOAN_EFFECT.coffee} 秒並多受 ${Math.round((IRON_LOCK_DAMAGE - 1) * 100)}% 傷害；已經貼在身邊的仍會碰傷你。`, fact: '宿主會用轉鐵蛋白、乳鐵蛋白與鐵蛋白把鐵綁起來，限制細菌生長所需的養分。', icon: 'cup' },
+  pushthrough: { title: '加速蛋白質合成', body: `借貸期間每 ${DECISION_DEF.pushthrough.every} 秒，所有傷害 +${Math.round((OVERDRIVE_DAMAGE - 1) * 100)}%，持續 ${LOAN_EFFECT.pushthrough} 秒。`, fact: '蛋白質合成量超過內質網的折疊能力時，未折疊的蛋白質會堆積，引發內質網壓力。', icon: 'push' },
+  leftover: { title: '強制自噬清除', body: `借貸期間每 ${DECISION_DEF.leftover.every} 秒，清除 ${CLEAR_RADIUS} 公尺內所有入侵細菌（含等待重組的），第一次在拿到時立刻發生。`, fact: '自噬能把侵入細胞質的細菌包起來分解；但有些細菌（例如志賀氏菌、李斯特菌）會用特定蛋白躲過自噬，所以自噬清不掉每一種入侵者。', icon: 'engulf' },
+  allnighter: { title: '略過檢查點', body: `借貸期間每 ${DECISION_DEF.allnighter.every} 秒，獲得的經驗 ×${SURGE_XP}，持續 ${LOAN_EFFECT.allnighter} 秒。`, fact: '檢查點的功能是在 DNA 受損時讓細胞週期暫停、留出修復時間；略過它，就沒有這段修復時間。', icon: 'moon' },
   cytokine: { title: '啟動發炎體', body: '獲得強力武器：大範圍持續傷害，但每輪之後有發炎體過度活化，等級越高越重。', fact: '發炎體是蛋白質複合體，活化後會促成發炎性細胞激素的釋放，也可能引發細胞焦亡，一種會讓細胞自己死亡的發炎反應。', icon: 'cytokine' },
   cortisol: { title: '啟動整合壓力反應', body: '獲得強力武器：定時大範圍爆發，但爆發時蛋白質合成就暫停，讓標記失效、其他武器變慢。', fact: '壓力下，細胞會讓 eIF2α 被磷酸化，整體蛋白質合成因此降低，但壓力因子 ATF4 反而照常製造。', icon: 'cortisol' },
-  triple: { title: '全面超載', body: '60 秒內所有傷害 ×3；結束時額外來襲一波蛋白質聚集體，原本每 90 秒的反撲照常。', fact: '蛋白質折疊出錯時會聚成聚集體；當伴護蛋白與蛋白酶體應付不來，動力蛋白可以沿微管把它們運到細胞核旁的聚集小體。', icon: 'gauge' },
-  rollover: { title: '暫緩降解', body: '取消下一次反撲，但透支變成 1.5 倍（無條件進位）。', fact: '', icon: 'bin', cost: '透支 ×1.5' },
+  triple: { title: '全面超載', body: `借貸期間每 ${DECISION_DEF.triple.every} 秒，所有傷害 ×3，持續 ${LOAN_EFFECT.triple} 秒。`, fact: '蛋白質折疊出錯時會聚成聚集體；當伴護蛋白與蛋白酶體應付不來，動力蛋白可以沿微管把它們運到細胞核旁的聚集小體。', icon: 'gauge' },
+  rollover: { title: '暫緩降解', body: `把目前的借貸延長 ${LOAN_EXTEND} 秒，週期效果繼續；每筆借貸只能延長一次。`, fact: '', icon: 'bin', cost: '借貸 +60 秒，受傷放大更久' },
 };
 
 const TIER_NAMES = ['一般', '重大', '極端'] as const;
 
 const DUTIES: Record<DutyId, { title: string; body: string; fact: string }> = {
   summon: { title: '囊泡增援', body: '定時召來囊泡協防約 10 秒，自動追擊附近的敵人。', fact: '驅動蛋白與動力蛋白會沿微管把囊泡與胞器運往不同方向。' },
-  plug: { title: '肌動蛋白網', body: '定時在前進方向織出一道短暫的屏障，敵人無法穿過。', fact: '細胞膜內側有一層肌動蛋白纖維織成的薄網，幫助細胞維持形狀。' },
+  plug: { title: '肌動蛋白網', body: '定時在前進方向織出一道短暫的屏障，敵人無法穿過，貼著屏障的敵人會被纏住而減速。', fact: '細胞膜內側有一層肌動蛋白纖維織成的薄網，幫助細胞維持形狀。' },
   present: { title: '抗原呈現', body: '定時標記附近所有敵人。', fact: 'MHC 第一類分子會把細胞內蛋白質的片段展示在細胞表面，讓 T 細胞辨認受感染的細胞。' },
   fever: { title: '干擾素', body: '定時讓附近所有敵人減速數秒。', fact: '受病毒感染的細胞會分泌干擾素，讓自己與鄰近的細胞啟動抗病毒基因，抑制病毒複製。' },
   cough: { title: '胞吐', body: '定時向外噴出內容物，推開並擊傷附近的敵人。', fact: '囊泡與細胞膜融合後，就能把內容物釋放到細胞外。' },
@@ -127,7 +129,7 @@ export const BOSS_LINES = {
 export const LANDMARKS: readonly { name: string; gain: string; line: Line }[] = [
   { name: '高爾基體包裝站', gain: '一圈經驗結晶（至少半級）', line: { rule: '高爾基體包裝站：你得到一圈經驗結晶。', fact: '高爾基體接收內質網送來的蛋白質，修飾與分類後再以囊泡送往目的地。' } },
   { name: '溶酶體回收站', gain: `回復 ${Math.round(LANDMARK_HEAL * 100)}% ATP`, line: { rule: `溶酶體回收站：你回復了 ${Math.round(LANDMARK_HEAL * 100)}% ATP。`, fact: '溶酶體含有水解酶，把大分子分解成可以再利用的小分子。' } },
-  { name: '內質網伴護站', gain: '透支 -1', line: { rule: '內質網伴護站：你的透支減少 1（沒有透支時改為回復 15% ATP）。', fact: '內質網腔內的伴護蛋白（例如 BiP）協助新合成的蛋白質摺疊。' } },
+  { name: '內質網伴護站', gain: '還清借貸', line: { rule: '內質網伴護站：你的借貸立即還清（沒有借貸時改為回復 15% ATP）。', fact: '內質網腔內的伴護蛋白（例如 BiP）協助新合成的蛋白質摺疊。' } },
 ];
 
 /** Region labels and the line shown the first time the walker enters one; the effects are game rules, the sentences about structures are checked in factcheck.md. */
@@ -147,15 +149,15 @@ export const FIRST_LANDMARK_LINE = '地圖上出現了發亮的胞器站，走�
 export const DUTY_NAMES = Object.fromEntries(Object.entries(DUTIES).map(([id, d]) => [id, d.title])) as Record<DutyId, string>;
 
 const PERKS: Record<PerkId, { title: string; body: string }> = {
-  speed: { title: '步頻加快', body: '移動速度 +8%。' },
-  magnet: { title: '受體感應', body: '經驗結晶的吸附範圍 +30%。' },
+  speed: { title: '步頻加快', body: '移動速度 +10%，受傷後的保護時間 +0.15 秒。' },
+  magnet: { title: '受體感應', body: '經驗結晶的吸附範圍 +30%，每撿起一顆結晶回復 0.02 點 ATP。' },
   damage: { title: '催化效率', body: '所有武器傷害 +10%。' },
   cooldown: { title: '快速週轉', body: '武器冷卻時間縮短 7%。' },
   area: { title: '擴散加強', body: '武器範圍 +10%。' },
   maxhp: { title: 'ATP 儲備', body: '最大 ATP +15，並同時回復相同數值。' },
   xp: { title: '養分吸收', body: '獲得的經驗值 +12%。' },
   regen: { title: '新陳代謝', body: '每秒回復 0.35 點 ATP。' },
-  mark: { title: '標記強化', body: '標記持續時間 +30%，標記增傷 +5%。' },
+  mark: { title: '標記強化', body: '標記持續時間 +50%，標記增傷 +15%，被標記的敵人移動速度 -7%。' },
 };
 
 export interface BuildItem {
@@ -186,7 +188,7 @@ export function buildSummary(w: World): BuildItem[] {
 
 export const WEAPON_NAMES: Record<WeaponId, string> = {
   macrophage: WEAPONS.macrophage.title, complement: WEAPONS.complement.title, inflammation: WEAPONS.inflammation.title,
-  nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title, proteasome: WEAPONS.proteasome.title, protonpump: WEAPONS.protonpump.title, cytokine: WEAPONS.cytokine.title, cortisol: WEAPONS.cortisol.title,
+  nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title, proteasome: WEAPONS.proteasome.title, protonpump: WEAPONS.protonpump.title, peroxisome: WEAPONS.peroxisome.title, cytokine: WEAPONS.cytokine.title, cortisol: WEAPONS.cortisol.title,
 };
 
 const MOD_AXIS: Record<ModDef['axis'], string> = {
@@ -225,6 +227,11 @@ const MOD_TEXT: Record<ModId, { title: string; body: string }> = {
   'proteasome.swarm': { title: '更多複合體', body: '多環繞 2 個蛋白酶體。' },
   'proteasome.swift': { title: '高速旋轉', body: '轉速 +40%。' },
   'proteasome.counter': { title: '逆向外環', body: '外側多一圈朝相反方向旋轉的蛋白酶體，數量比內圈少 1 個（至少 2 個）。' },
+  'peroxisome.heavy': { title: '高活性氧化酶', body: '碰撞傷害 +60%。' },
+  'peroxisome.wide': { title: '外擴護盾', body: '環繞半徑 +35%。' },
+  'peroxisome.swarm': { title: '更多過氧化物酶體', body: '多環繞 2 個護盾。' },
+  'peroxisome.swift': { title: '高速運轉', body: '轉速 +40%。' },
+  'peroxisome.catalase': { title: '過氧化氫酶', body: `每擋下一顆出芽顆粒，回復 ${PEROXISOME_HEAL} 點 ATP。` },
   'protonpump.strong': { title: '強質子梯度', body: '傷害 +50%。' },
   'protonpump.wide': { title: '擴大酸性區', body: '半徑 +35%。' },
   'protonpump.rapid': { title: '加快泵送', body: '作用間隔縮短 25%。' },
@@ -271,8 +278,8 @@ export const ADVANCE_TEXT: Record<AdvanceId, { title: string; first: string; sec
   },
   'd.aggresome': {
     title: '動力蛋白　聚集體搬運型',
-    first: '對蛋白質聚集體的傷害 +40%，每次反撲來襲的聚集體減少 25%。',
-    second: '傷害再 +30%，反撲的聚集體再減少 15%。',
+    first: '對蛋白質聚集體的傷害 +40%，借貸到期時來襲的聚集體減少 25%。',
+    second: '傷害再 +30%，到期的聚集體再減少 15%。',
     fact: '細胞處理不了的錯誤折疊蛋白會被運到細胞核旁的聚集小體（aggresome），這個過程需要動力蛋白。',
   },
   'd.cortex': {
@@ -311,7 +318,7 @@ const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒'
 /** Fixed advice for causes where the counter table says nothing useful; the rest is built from `COUNTER`. */
 const CAUSE_TIPS: Record<number, string> = {
   3: '潛伏病毒會躲過偵測，對大部分武器免疫，要先被泛素標記、泛素連接酶或抗原呈現標記，標記期間才會受到一般傷害。',
-  4: '蛋白質聚集體是透支引來的。少選會增加透支的細胞決策；粒線體、檢查點暫停與伴護蛋白協助都能降低透支。',
+  4: '蛋白質聚集體是借貸到期引來的。借貸提早還清就不會來襲：粒線體休息點、檢查點暫停與伴護蛋白協助都能還清借貸。',
   5: '巨型病毒的身體撞上去很痛，與它保持距離，專心躲預警圈。',
   6: '出芽病毒會保持距離射出顆粒，優先清掉它。',
   [CAUSE.Droplet]: '出芽顆粒瞄準發射當下的位置，橫向移動就能躲開；直線後退通常躲不掉。',
@@ -338,10 +345,12 @@ export function investigate(w: World): Investigation {
   const tip = CAUSE_TIPS[top] ?? (counters.length > 0 ? `${CAUSE_NAMES[top]}怕 ${counters.join('、')}，下一局可以優先選擇或升級它們。` : '');
   return {
     last: w.lastCause >= 0 ? `最後一擊：${CAUSE_NAMES[w.lastCause]}` : '',
-    main: `受傷最多：${CAUSE_NAMES[top]}（${share}%）${w.debt > 0 ? `　倒下時透支 ${w.debt}` : ''}`,
+    main: `受傷最多：${CAUSE_NAMES[top]}（${share}%）${w.loan ? `　倒下時仍有借貸（扣押 ${w.loan.held} ATP）` : ''}`,
     tip: tip ? `建議：${tip}` : '',
   };
 }
+
+export const decisionTitle = (id: DecisionId): string => DECISION_TEXT[id].title;
 
 export function describeCard(card: Card, w: World): CardView {
   switch (card.kind) {
@@ -415,14 +424,15 @@ export function describeCard(card: Card, w: World): CardView {
     }
     case 'decision': {
       const d = DECISION_DEF[card.id], t = DECISION_TEXT[card.id];
-      const cost = t.cost ?? (d.debt > 0 ? `透支 +${d.debt}` : d.debt < 0 ? `透支 ${d.debt}` : '不增加透支');
+      const sz = d.loan === undefined ? null : LOAN_SIZES[d.loan];
+      const cost = t.cost ?? (sz ? `借貸：扣押 ${Math.round(sz.held * 100)}% ATP・受傷 ×${sz.amp}・${sz.secs} 秒・到期歸還 ${Math.round(LOAN_REFUND * 100)}%` : '不借貸');
       return {
         title: t.title,
         tag: `${TIER_NAMES[d.tier]}${d.field ? '・擅長' : ''}`,
         body: t.body,
         level: cost,
         icon: ICONS[t.icon]!,
-        tone: d.debt > 0 || t.cost ? 'risk' : 'util',
+        tone: sz || t.cost ? 'risk' : 'util',
         fact: t.fact,
       };
     }

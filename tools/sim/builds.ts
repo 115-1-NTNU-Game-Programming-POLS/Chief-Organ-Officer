@@ -6,6 +6,7 @@
  *   node tools/sim/builds.ts [seconds=420]
  */
 import { applyCard } from '../../src/sim/progression.ts';
+import { repayLoan } from '../../src/sim/loan.ts';
 import type { World, WeaponId } from '../../src/sim/index.ts';
 import { runBot } from './bot.ts';
 
@@ -24,7 +25,7 @@ const diverse = (w: World): number => {
   w.choices.forEach((c, i) => { if (c.kind === 'weapon') { const lv = w.weapons.find((x) => x.id === c.id)?.level ?? 0; if (lv < lo) { lo = lv; best = i; } } });
   return best >= 0 ? best : 0;
 };
-const grant = (...ids: ('cytokine' | 'cortisol')[]) => (w: World) => { for (const id of ids) applyCard(w, { kind: 'decision', id }); if (!process.env.KEEP_DEBT) w.debt = 0; };
+const grant = (...ids: ('cytokine' | 'cortisol')[]) => (w: World) => { for (const id of ids) applyCard(w, { kind: 'decision', id }); if (!process.env.KEEP_LOAN) repayLoan(w); };
 const first = (w: World): number => (w.choiceKind === 'opening' ? w.choices.findIndex((c) => c.kind === 'weapon' && c.id === 'macrophage') >= 0 ? w.choices.findIndex((c) => c.kind === 'weapon' && c.id === 'macrophage') : 0 : -1);
 
 const seeds = 12, secs = Number(process.argv[2] ?? 420);

@@ -1,4 +1,4 @@
-import { chooseCard, createGame, createRng, REST_RADIUS, stepWorld, type CharacterId, type Input, type Rng, type World } from '../../src/sim/index.ts';
+import { chooseCard, createGame, createRng, hpMax, REST_RADIUS, stepWorld, type CharacterId, type Input, type Rng, type World } from '../../src/sim/index.ts';
 
 /** Steering bot: keep weapons in range of the horde while stepping away from close contact, and collect gems. */
 export function botInput(w: World, seekRest = false): Input {
@@ -36,7 +36,7 @@ export function botInput(w: World, seekRest = false): Input {
     fx += ((g.x[best]! - p.x) / d) * 0.8;
     fz += ((g.z[best]! - p.z) / d) * 0.8;
   }
-  if (seekRest && w.rest.active && w.debt > 0) {
+  if (seekRest && w.rest.active && w.loan !== null) {
     const dx = w.rest.x - p.x, dz = w.rest.z - p.z, d = Math.hypot(dx, dz);
     if (d < REST_RADIUS * 0.7 && nearestD > 6) return { x: 0, z: 0 };
     if (d > 0.1) { fx += (dx / d) * 1.6; fz += (dz / d) * 1.6; }
@@ -57,7 +57,8 @@ export interface RunResult {
   died: boolean;
   /** Hit points lost to enemies and side effects; only meaningful with `heal`. */
   damageTaken: number;
-  debt: number;
+  /** Seconds a loan was open during the run. */
+  loaned: number;
   bosses: number;
 }
 
@@ -71,13 +72,15 @@ export interface BotOptions {
   tailSeconds?: number;
   /** Runs once, right after the opening weapon is chosen; used to hand out builds. */
   onStart?: (w: World) => void;
+  /** Runs after every step of the simulation. */
+  onTick?: (w: World) => void;
 }
 
 export function runBot(seed: number, maxSeconds: number, pick?: (w: World, rng: Rng) => number, opts: BotOptions = {}): RunResult {
   const w = createGame(seed, undefined, opts.character);
   const rng = createRng(seed ^ 0x9e3779b9);
   let maxEnemies = 0;
-  let tailSum = 0, tailTicks = 0, damageTaken = 0;
+  let tailSum = 0, tailTicks = 0, damageTaken = 0, loanedTicks = 0;
   const tailFrom = maxSeconds - (opts.tailSeconds ?? 60);
   while (w.status !== 'dead' && w.time < maxSeconds) {
     if (w.status === 'choosing') {
@@ -91,10 +94,12 @@ export function runBot(seed: number, maxSeconds: number, pick?: (w: World, rng: 
     stepWorld(w, botInput(w, opts.seekRest));
     if (opts.heal) {
       if (w.player.hp < hpBefore) damageTaken += hpBefore - w.player.hp;
-      w.player.hp = w.stats.maxHp;
+      w.player.hp = hpMax(w);
       if ((w.status as string) === 'dead') w.status = 'running';
     }
     w.events.length = 0;
+    opts.onTick?.(w);
+    if (w.loan) loanedTicks++;
     if (w.enemies.n > maxEnemies) maxEnemies = w.enemies.n;
     if (w.time >= tailFrom) { tailSum += w.enemies.n; tailTicks++; }
   }
@@ -108,7 +113,7 @@ export function runBot(seed: number, maxSeconds: number, pick?: (w: World, rng: 
     tailEnemies: tailTicks > 0 ? Math.round(tailSum / tailTicks) : 0,
     died: w.status === 'dead',
     damageTaken: Math.round(damageTaken),
-    debt: w.debt,
+    loaned: Math.round(loanedTicks / 60),
     bosses: w.boss.defeated,
   };
 }

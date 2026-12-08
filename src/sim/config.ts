@@ -42,9 +42,19 @@ export const MAX_WEAPON_LEVEL = 5;
 export const MAX_PERK_LEVEL = 3;
 
 export const UPGRADES_PER_DECISION = 5;
-export const BACKLASH_EVERY = 90;
+/** Seconds before a loan falls due at which the countdown becomes a warning. */
 export const BACKLASH_WARNING = 8;
-export const MAX_DEBT = 12;
+/** Share of the held ATP that comes back when a loan runs to term; paying early returns all of it. */
+export const LOAN_REFUND = 0.6;
+/**
+ * Loan size classes: share of maximum ATP held out of reach, damage taken multiplier, seconds to term and the aggregates
+ * that arrive when it falls due.
+ */
+export const LOAN_SIZES = [
+  { held: 0.05, amp: 1.05, secs: 60, wave: 1 },
+  { held: 0.1, amp: 1.08, secs: 80, wave: 2 },
+  { held: 0.18, amp: 1.15, secs: 100, wave: 4 },
+] as const;
 export const REST_FIRST_AT = 120;
 export const REST_EVERY = 180;
 export const REST_LIFE = 30;

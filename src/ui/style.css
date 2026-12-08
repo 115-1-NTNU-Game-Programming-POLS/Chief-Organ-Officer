@@ -28,7 +28,7 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #hp { position: absolute; top: 18px; left: 18px; width: min(300px, 38vw); }
 #hp .label { display: flex; justify-content: space-between; font-size: 13px; color: var(--dim); letter-spacing: 0.1em; }
 #hp .label b { color: var(--ink); font-size: 15px; }
-#hp .bar { height: 12px; margin-top: 4px; border: 1px solid var(--edge); background: rgba(0, 0, 0, 0.45); border-radius: 7px; overflow: hidden; }
+#hp .bar { position: relative; height: 12px; margin-top: 4px; border: 1px solid var(--edge); background: rgba(0, 0, 0, 0.45); border-radius: 7px; overflow: hidden; }
 #hp .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff3a6a, #ff8fb0); box-shadow: 0 0 12px #ff4d94; transition: width 0.12s; }
 
 #clock { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); text-align: center; }
@@ -50,13 +50,13 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 
 #adapt { position: absolute; left: 18px; bottom: 82px; max-width: min(520px, 70vw); padding: 6px 12px; font-size: 13px; color: var(--gold); background: var(--panel); border: 1px solid rgba(255, 208, 90, 0.4); border-radius: 10px; }
 
-#debt { position: absolute; top: 58px; left: 18px; width: min(300px, 38vw); }
+#side { position: absolute; top: 58px; left: 18px; width: min(300px, 38vw); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 #debt .label { display: flex; justify-content: space-between; font-size: 13px; color: var(--dim); letter-spacing: 0.1em; }
 #debt .label b { color: var(--gold); font-size: 15px; }
-#debt .pips { display: flex; gap: 3px; margin-top: 4px; }
-#debt .pips i { flex: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); }
-#debt .pips i.on { background: var(--gold); box-shadow: 0 0 8px rgba(255, 208, 90, 0.7); }
-#debt .note { margin-top: 4px; font-size: 12px; color: var(--dim); min-height: 16px; }
+#hp .bar s { position: absolute; top: 0; right: 0; bottom: 0; width: 0; background: repeating-linear-gradient(135deg, rgba(8, 10, 16, 0.92) 0 4px, rgba(255, 208, 90, 0.45) 4px 8px); border-left: 1px solid var(--gold); transition: width 0.2s; }
+#debt .timebar { height: 6px; margin-top: 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+#debt .timebar i { display: block; height: 100%; width: 100%; background: var(--gold); box-shadow: 0 0 8px rgba(255, 208, 90, 0.7); }
+#debt .note { margin-top: 4px; font-size: 12px; color: var(--dim); min-height: 16px; white-space: pre-line; }
 #debt .note.warn { color: var(--pink); font-weight: 600; animation: pulse 0.8s infinite; }
 
 #boss { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); width: min(420px, 60vw); }
@@ -78,7 +78,7 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #lmHint i { display: inline-block; font-style: normal; font-size: 16px; }
 #region { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); padding: 2px 12px; font-size: 12px; letter-spacing: 0.08em; color: var(--dim); background: var(--panel); border: 1px solid var(--edge); border-radius: 999px; white-space: nowrap; }
 
-#status { position: absolute; top: 112px; left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; pointer-events: none; }
+#status { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 #status span { width: fit-content; padding: 2px 9px; color: var(--teal); background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; }
 #status span.bad { color: var(--pink); border-color: rgba(255, 77, 148, 0.45); }
 

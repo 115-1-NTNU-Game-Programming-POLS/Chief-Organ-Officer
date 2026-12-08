@@ -37,10 +37,10 @@ export const CAUSE_COUNT = ENEMY_DEFS.length + 3;
  * inflammation = calcium wave, nets = autophagosome, antibody = ubiquitin ligase, cytokine = inflammasome,
  * cortisol = integrated stress response. Duties: summon = vesicle reinforcement, plug = actin meshwork, present = antigen
  * presentation, fever = interferon, cough = exocytosis, adrenaline = mitochondrial sprint.
- * The two weapons added in the cell phase have no predecessor and are named for what they are: proteasome orbits the
- * walker and protonpump is an acid field under its feet.
+ * The weapons added in the cell phase have no predecessor and are named for what they are: proteasome orbits the walker,
+ * protonpump is an acid field under its feet and peroxisome is a ring of shields that stops droplets.
  */
-export const BASE_WEAPON_IDS = ['macrophage', 'complement', 'inflammation', 'nets', 'antibody', 'proteasome', 'protonpump'] as const;
+export const BASE_WEAPON_IDS = ['macrophage', 'complement', 'inflammation', 'nets', 'antibody', 'proteasome', 'protonpump', 'peroxisome'] as const;
 export const STRONG_WEAPON_IDS = ['cytokine', 'cortisol'] as const;
 export const WEAPON_IDS = [...BASE_WEAPON_IDS, ...STRONG_WEAPON_IDS] as const;
 export type WeaponId = (typeof WEAPON_IDS)[number];
@@ -88,16 +88,16 @@ export interface AdrenalineStats { cd: number; dur: number; guard: number }
 /** Cytokines call white cells over to help for a while. */
 export const summon = (lv: number): SummonStats => ({ cd: 22 - 2 * (lv - 1), count: 2 + lv, life: 10, dmg: 4 + 1.5 * (lv - 1), speed: 7 });
 /** Platelets clot into a plug ahead of the captain that enemies cannot walk through. */
-export const plug = (lv: number): PlugStats => ({ cd: 15 - 1.5 * (lv - 1), radius: 2.2 + 0.4 * (lv - 1), life: 3.5 + 0.7 * (lv - 1), ahead: 3.6 });
+export const plug = (lv: number): PlugStats => ({ cd: 11 - 1 * (lv - 1), radius: 2.6 + 0.4 * (lv - 1), life: 4.5 + 0.8 * (lv - 1), ahead: 3.6 });
 /** A dendritic cell shows the pathogen to the others, so every enemy near is marked. */
-export const present = (lv: number): PresentStats => ({ cd: 16 - 1.5 * (lv - 1), radius: 14, mark: 3 + 0.6 * (lv - 1) });
+export const present = (lv: number): PresentStats => ({ cd: 12 - 1 * (lv - 1), radius: 14, mark: 5 + 0.8 * (lv - 1) });
 
 /** A fever slows the growth of many germs, so everything near the captain crawls for a few seconds. */
-export const fever = (lv: number): FeverStats => ({ cd: 26 - 2 * (lv - 1), radius: 11 + (lv - 1), slow: 4 + 0.6 * (lv - 1) });
+export const fever = (lv: number): FeverStats => ({ cd: 18 - 1.5 * (lv - 1), radius: 12 + (lv - 1), slow: 5 + 0.6 * (lv - 1) });
 /** The cough reflex clears the airway: a short burst that shoves everything nearby outward. */
-export const cough = (lv: number): CoughStats => ({ cd: 14 - 1.5 * (lv - 1), radius: 6 + 0.6 * (lv - 1), dmg: 3 + 1.2 * (lv - 1), knock: 6 });
+export const cough = (lv: number): CoughStats => ({ cd: 10 - 1 * (lv - 1), radius: 6.5 + 0.6 * (lv - 1), dmg: 12 + 4 * (lv - 1), knock: 6 });
 /** Adrenaline speeds the captain up and gives a moment of grace, but only fires when enemies crowd in. */
-export const adrenaline = (lv: number): AdrenalineStats => ({ cd: 30 - 3 * (lv - 1), dur: 3 + 0.5 * (lv - 1), guard: 0.8 + 0.2 * (lv - 1) });
+export const adrenaline = (lv: number): AdrenalineStats => ({ cd: 20 - 2 * (lv - 1), dur: 3.5 + 0.5 * (lv - 1), guard: 1.2 + 0.3 * (lv - 1) });
 /** Enemies this close, and at least this many of them, trigger adrenaline. */
 export const ADRENALINE_TRIGGER = { radius: 4.5, count: 3 } as const;
 
@@ -186,6 +186,12 @@ export interface Stats {
   markDuration: number;
   markDamage: number;
   maxHp: number;
+  /** ATP restored for every experience crystal picked up. */
+  gemHeal: number;
+  /** Seconds of protection added after a hit. */
+  guard: number;
+  /** Speed multiplier of a marked enemy. */
+  markSlow: number;
 }
 
 /**
@@ -224,6 +230,11 @@ export const MODS = [
   { id: 'proteasome.swarm', weapon: 'proteasome', axis: 'count', skin: 3 },
   { id: 'proteasome.swift', weapon: 'proteasome', axis: 'speed', skin: 8 },
   { id: 'proteasome.counter', weapon: 'proteasome', axis: 'shape', skin: 7 },
+  { id: 'peroxisome.heavy', weapon: 'peroxisome', axis: 'damage', skin: 6 },
+  { id: 'peroxisome.wide', weapon: 'peroxisome', axis: 'range', skin: 4 },
+  { id: 'peroxisome.swarm', weapon: 'peroxisome', axis: 'count', skin: 3 },
+  { id: 'peroxisome.swift', weapon: 'peroxisome', axis: 'speed', skin: 8 },
+  { id: 'peroxisome.catalase', weapon: 'peroxisome', axis: 'effect', skin: 5 },
   { id: 'protonpump.strong', weapon: 'protonpump', axis: 'damage', skin: 6 },
   { id: 'protonpump.wide', weapon: 'protonpump', axis: 'range', skin: 1 },
   { id: 'protonpump.rapid', weapon: 'protonpump', axis: 'speed', skin: 8 },
@@ -321,27 +332,40 @@ export interface DecisionDef {
   tier: 0 | 1 | 2;
   /** Belongs to the walker's specialty (protein quality control and stress responses): drawn twice as often. */
   field: boolean;
-  /** Overdraft added (negative repays). */
-  debt: number;
+  /** Size class of the loan the card opens (an index into `LOAN_SIZES`); absent when it borrows nothing. */
+  loan?: 0 | 1 | 2;
+  /** Seconds between the card's effect while the loan is open; the first one comes the moment the card is taken. */
+  every?: number;
   /** Strong weapon this card grants, if any. */
   weapon?: StrongWeaponId;
 }
 
 export const DECISIONS: readonly DecisionDef[] = [
-  { id: 'electrolyte', tier: 0, field: false, debt: 0 },
-  { id: 'walk', tier: 0, field: false, debt: -1 },
-  { id: 'sickleave', tier: 0, field: true, debt: 0 },
-  { id: 'doctor', tier: 0, field: true, debt: 0 },
-  { id: 'friend', tier: 0, field: true, debt: -1 },
-  { id: 'coffee', tier: 1, field: false, debt: 2 },
-  { id: 'pushthrough', tier: 1, field: true, debt: 2 },
-  { id: 'leftover', tier: 1, field: false, debt: 2 },
-  { id: 'allnighter', tier: 1, field: false, debt: 3 },
-  { id: 'cytokine', tier: 1, field: false, debt: 2, weapon: 'cytokine' },
-  { id: 'cortisol', tier: 1, field: true, debt: 2, weapon: 'cortisol' },
-  { id: 'triple', tier: 2, field: false, debt: 5 },
-  { id: 'rollover', tier: 2, field: false, debt: 0 },
+  { id: 'electrolyte', tier: 0, field: false },
+  { id: 'walk', tier: 0, field: false },
+  { id: 'sickleave', tier: 0, field: true },
+  { id: 'doctor', tier: 0, field: true },
+  { id: 'friend', tier: 0, field: true },
+  { id: 'coffee', tier: 1, field: false, loan: 0, every: 7 },
+  { id: 'pushthrough', tier: 1, field: true, loan: 1, every: 10 },
+  { id: 'leftover', tier: 1, field: false, loan: 1, every: 9 },
+  { id: 'allnighter', tier: 1, field: false, loan: 0, every: 15 },
+  { id: 'cytokine', tier: 1, field: false, weapon: 'cytokine' },
+  { id: 'cortisol', tier: 1, field: true, weapon: 'cortisol' },
+  { id: 'triple', tier: 2, field: false, loan: 2, every: 12 },
+  { id: 'rollover', tier: 2, field: false },
 ];
+
+/** Seconds each periodic loan effect lasts every time it fires. */
+export const LOAN_EFFECT = { coffee: 6, pushthrough: 6, allnighter: 8, triple: 8 } as const;
+/** Damage multiplier while the faster synthesis runs, experience multiplier of the skipped checkpoint, and the extra damage bacteria take while iron is locked. */
+export const OVERDRIVE_DAMAGE = 2;
+export const SURGE_XP = 3;
+export const IRON_LOCK_DAMAGE = 2;
+/** Distance within which a forced autophagy clears bacteria. */
+export const CLEAR_RADIUS = 16;
+/** Seconds a roll-over adds to the loan it extends. */
+export const LOAN_EXTEND = 60;
 
 export const DECISION_TIER_WEIGHT = [3, 2, 1] as const;
 export const DECISION_DEF: Record<DecisionId, DecisionDef> = Object.fromEntries(DECISIONS.map((d) => [d.id, d])) as Record<DecisionId, DecisionDef>;
@@ -363,6 +387,11 @@ export const nets = (lv: number): NetsStats => ({ cd: 4.0 - 0.3 * (lv - 1), dmg:
 /** Barrels circling the walker: how many, how far out, how fast, how hard they hit and how far they throw what they touch. */
 export interface ProteasomeStats { count: number; radius: number; spin: number; dmg: number; knock: number; hit: number }
 export const proteasome = (lv: number): ProteasomeStats => ({ count: 2 + Math.floor((lv - 1) / 2), radius: 2.6 + 0.15 * (lv - 1), spin: 2.0, dmg: 3 + 0.8 * (lv - 1), knock: 1.2, hit: 0.65 });
+/** Shields circling the walker; they stop enemy droplets, and knock back and graze what they touch. */
+export interface PeroxisomeStats { count: number; radius: number; spin: number; dmg: number; knock: number; hit: number }
+export const peroxisome = (lv: number): PeroxisomeStats => ({ count: 2 + Math.floor(lv / 2), radius: 2.0 + 0.1 * (lv - 1), spin: 1.6, dmg: 2 + 0.6 * (lv - 1), knock: 0.8, hit: 0.75 });
+/** The catalase mod restores this much ATP for every droplet a shield stops. */
+export const PEROXISOME_HEAL = 1;
 /** Marked enemies are the proteasome's own target, so it hurts them more. */
 export const PROTEASOME_MARKED = 1.5;
 /** An acid field around the walker that hurts everything inside it on every beat. */

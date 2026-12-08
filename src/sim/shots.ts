@@ -1,8 +1,9 @@
 import { PLAYER_RADIUS, SHOT_DAMAGE, SHOT_LIFE, SHOT_RADIUS, SHOT_SPEED } from './config.ts';
 import { hurtPlayer } from './combat.ts';
-import { CAUSE } from './data.ts';
+import { CAUSE, peroxisome, PEROXISOME_HEAL, hasMod } from './data.ts';
+import { barrelAngle, shieldRings } from './orbit.ts';
 import { contactScale } from './difficulty.ts';
-import type { World } from './world.ts';
+import { hpMax, type World } from './world.ts';
 
 /** Aims a droplet at where the player stands now; moving sideways is enough to dodge it. */
 export function spawnShot(w: World, x: number, z: number): boolean {
@@ -17,10 +18,34 @@ export function spawnShot(w: World, x: number, z: number): boolean {
   return true;
 }
 
+/** Where the shields are right now, as x, z pairs, and how far from a shield's centre a droplet is stopped. */
+function shieldOrbs(w: World, out: number[]): number {
+  out.length = 0;
+  const wp = w.weapons.find((x) => x.id === 'peroxisome');
+  if (!wp || w.timers.disarm > 0) return 0;
+  for (const ring of shieldRings(w, wp)) {
+    for (let k = 0; k < ring.count; k++) {
+      const a = barrelAngle(ring, k, wp.aux);
+      out.push(w.player.x + Math.cos(a) * ring.radius, w.player.z + Math.sin(a) * ring.radius);
+    }
+  }
+  return peroxisome(wp.level).hit + SHOT_RADIUS;
+}
+
+function distanceToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
+  const abx = bx - ax, abz = bz - az, len2 = abx * abx + abz * abz;
+  const t = len2 > 1e-9 ? Math.max(0, Math.min(1, ((px - ax) * abx + (pz - az) * abz) / len2)) : 0;
+  return Math.hypot(px - (ax + abx * t), pz - (az + abz * t));
+}
+
+const ORBS: number[] = [];
+
 export function updateShots(w: World, dt: number): void {
   const s = w.shots, p = w.player;
   const touch = SHOT_RADIUS + PLAYER_RADIUS;
   const dmg = SHOT_DAMAGE * contactScale(w.time);
+  const stop = shieldOrbs(w, ORBS);
+  const catalase = stop > 0 && hasMod(w.weapons.find((x) => x.id === 'peroxisome')!, 'peroxisome.catalase');
   for (let i = s.n - 1; i >= 0; i--) {
     s.px[i] = s.x[i]!; s.pz[i] = s.z[i]!;
     s.x[i] = s.x[i]! + s.vx[i]! * dt;
@@ -28,7 +53,15 @@ export function updateShots(w: World, dt: number): void {
     s.life[i] = s.life[i]! - dt;
     const dx = p.x - s.x[i]!, dz = p.z - s.z[i]!;
     let gone = s.life[i]! <= 0;
-    if (dx * dx + dz * dz < touch * touch) {
+    let blocked = false;
+    for (let k = 0; k < ORBS.length && !gone; k += 2) {
+      if (distanceToSegment(ORBS[k]!, ORBS[k + 1]!, s.px[i]!, s.pz[i]!, s.x[i]!, s.z[i]!) < stop) blocked = true;
+    }
+    if (blocked) {
+      gone = true;
+      if (catalase) p.hp = Math.min(hpMax(w), p.hp + PEROXISOME_HEAL);
+      w.events.push({ t: 'hit', x: s.x[i]!, z: s.z[i]!, marked: false, immune: false });
+    } else if (dx * dx + dz * dz < touch * touch) {
       // A droplet that lands during the hit protection window is spent, not saved for later.
       hurtPlayer(w, dmg, CAUSE.Droplet);
       gone = true;

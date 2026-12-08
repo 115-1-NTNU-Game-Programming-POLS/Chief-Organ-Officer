@@ -222,6 +222,11 @@ export class Sound {
         case 'backlash':
           for (let i = 0; i < 3; i++) this.tone('square', 330, 330, 0.12, 0.07, i * 0.2);
           break;
+        case 'loan':
+          if (e.phase === 'pulse') this.tone('sine', 520, 780, 0.1, 0.04);
+          else if (e.phase === 'open') this.tone('triangle', 220, 330, 0.25, 0.08);
+          else if (e.phase === 'repaid') this.tone('sine', 440, 880, 0.2, 0.06);
+          break;
         case 'reform':
           if (this.ready_('reform', 120)) this.tone('sine', 300, 520, 0.12, 0.035);
           break;

@@ -207,6 +207,9 @@ export class Fx {
           this.shake = Math.max(this.shake, 0.5 * rf);
           this.flashLight(this.playerX, this.playerZ, [1.0, 0.8, 0.25], 20, 0.6);
           break;
+        case 'loan':
+          this.flashLight(this.playerX, this.playerZ, e.phase === 'pulse' ? [0.35, 1.0, 0.8] : [1.0, 0.8, 0.3], e.phase === 'pulse' ? 14 : 10, 0.4);
+          break;
         case 'netThrow': {
           const steps = 6;
           for (let s = 1; s <= steps; s++) {

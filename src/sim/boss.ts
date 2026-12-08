@@ -3,6 +3,7 @@ import { discScale } from './geometry.ts';
 import { CAUSE, EnemyType } from './data.ts';
 import { pushEvent, hurtPlayer } from './combat.ts';
 import { spawnEnemy } from './enemies.ts';
+import { hpMax } from './loan.ts';
 import type { World } from './world.ts';
 
 /**
@@ -74,7 +75,7 @@ export function updateBoss(w: World, dt: number): void {
     s.defeated++;
     s.variant++;
     s.nextAt = Math.max(w.time + 30, s.nextAt + BOSS_EVERY);
-    w.player.hp = Math.min(w.stats.maxHp, w.player.hp + w.stats.maxHp * 0.3);
+    w.player.hp = Math.min(hpMax(w), w.player.hp + w.stats.maxHp * 0.3);
     pushEvent(w, { t: 'bossDown', x: w.player.x, z: w.player.z });
     return;
   }

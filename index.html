@@ -12,11 +12,14 @@
 
   <div id="hud" hidden>
     <div id="xpbar"><i></i></div>
-    <div id="hp"><div class="label"><span>ATP</span><b id="hpText">100</b></div><div class="bar"><i id="hpFill"></i></div></div>
-    <div id="debt" hidden>
-      <div class="label"><span>透支</span><b id="debtN">0</b></div>
-      <div class="pips" id="debtPips"></div>
-      <div class="note" id="backlash"></div>
+    <div id="hp"><div class="label"><span>ATP</span><b id="hpText">100</b></div><div class="bar"><i id="hpFill"></i><s id="hpHeld"></s></div></div>
+    <div id="side">
+      <div id="debt" hidden>
+        <div class="label"><span id="loanName">借貸</span><b id="debtN">0</b></div>
+        <div class="timebar"><i id="loanFill"></i></div>
+        <div class="note" id="backlash"></div>
+      </div>
+      <div id="status"></div>
     </div>
     <div id="boss" hidden>
       <div class="name"><span id="bossName"></span><em id="bossPhase"></em></div>
@@ -26,7 +29,6 @@
     <div id="restHint" hidden><i id="restArrow">➤</i><span id="restText"></span></div>
     <div id="lmHint" hidden><i id="lmArrow">➤</i><span id="lmText"></span></div>
     <div id="region" hidden></div>
-    <div id="status"></div>
     <div id="clock"><span class="cap">撐過時間</span><b id="time">00:00</b><em id="overtime" hidden>加班中</em></div>
     <div id="stats"><span>Lv <b id="level">1</b></span><span>擊退 <b id="kills">0</b></span></div>
     <div id="weapons"></div>
@@ -62,7 +64,7 @@
   <section id="meta" class="overlay" hidden>
     <div class="titlebox metabox">
       <h2>能力養成</h2>
-      <p class="hint">用每局得到的養成點數永久強化你的馬達蛋白。強化只提升你自己的能力，不會改變透支的數值：蛋白質聚集體的數量，以及各種副作用的強度與持續時間都不變。</p>
+      <p class="hint">用每局得到的養成點數永久強化你的馬達蛋白。強化只提升你自己的能力，不會改變借貸的數值：扣押的 ATP、受傷的放大、蛋白質聚集體的數量，以及各種副作用的強度與持續時間都不變。</p>
       <p id="metaCrystals" class="best"></p>
       <div id="metaRows"></div>
       <div class="actions"><button id="metaClose" class="primary">返回</button></div>

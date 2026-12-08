@@ -1,5 +1,5 @@
 import { BOSS_KNOCK, COLONY_CELLS, CORTEX_GUARD, ENEMY_DAMP, ER_XP_BONUS, MAX_GEMS, MAX_REFORMS, PLAYER_HURT_INVULN, REFORM_CAPACITY } from './config.ts';
-import { COUNTER, ENEMY_DEFS, EnemyType, type WeaponId } from './data.ts';
+import { COUNTER, ENEMY_DEFS, EnemyType, IRON_LOCK_DAMAGE, OVERDRIVE_DAMAGE, SURGE_XP, type WeaponId } from './data.ts';
 import { REGION, regionAt } from './geometry.ts';
 import type { SimEvent, World } from './world.ts';
 
@@ -25,11 +25,11 @@ export interface HitOpts {
 
 export function damageMul(w: World): number {
   const t = w.timers;
-  return w.stats.damage * (t.overdrive > 0 ? 1.4 : 1) * (t.triple > 0 ? 3 : 1) * (t.stress > 0 ? t.stressMul : 1);
+  return w.stats.damage * (t.overdrive > 0 ? OVERDRIVE_DAMAGE : 1) * (t.triple > 0 ? 3 : 1) * (t.stress > 0 ? t.stressMul : 1);
 }
 
 export function xpMul(w: World): number {
-  return w.stats.xpGain * (w.timers.xpBoost > 0 ? 2 : 1) * (regionAt(w.player.x, w.player.z) === REGION.perinuclear ? 1 + ER_XP_BONUS : 1);
+  return w.stats.xpGain * (w.timers.surge > 0 ? SURGE_XP : w.timers.xpBoost > 0 ? 2 : 1) * (regionAt(w.player.x, w.player.z) === REGION.perinuclear ? 1 + ER_XP_BONUS : 1);
 }
 
 export function damageEnemy(w: World, i: number, amount: number, opts: HitOpts): void {
@@ -51,6 +51,7 @@ export function damageEnemy(w: World, i: number, amount: number, opts: HitOpts):
     w.recent[opts.src] += base;
   }
   if (e.type[i] === EnemyType.Collector) dealt *= 1 + w.adv.aggDamage;
+  if (e.type[i] === EnemyType.Opportunist && w.timers.cloak > 0) dealt *= IRON_LOCK_DAMAGE;
   e.hp[i] = e.hp[i]! - dealt;
   e.flash[i] = 0.12;
   if (opts.knock) {
@@ -97,12 +98,12 @@ function killEnemy(w: World, i: number, byArea: boolean): void {
 export function hurtPlayer(w: World, amount: number, cause: number): void {
   const p = w.player;
   if (p.invuln > 0) return;
-  const dealt = amount * (w.timers.shield > 0 ? 0.8 : 1) * (regionAt(p.x, p.z) === REGION.cortex ? 1 - CORTEX_GUARD : 1);
+  const dealt = amount * (w.timers.shield > 0 ? 0.8 : 1) * (w.loan ? w.loan.amp : 1) * (regionAt(p.x, p.z) === REGION.cortex ? 1 - CORTEX_GUARD : 1);
   const lost = Math.min(dealt, Math.max(0, p.hp));
   p.hp -= dealt;
   w.hurtBy[cause] = w.hurtBy[cause]! + lost;
   w.lastCause = cause;
-  p.invuln = PLAYER_HURT_INVULN;
+  p.invuln = PLAYER_HURT_INVULN + w.stats.guard;
   pushEvent(w, { t: 'hurt', x: p.x, z: p.z });
   if (p.hp <= 0) w.status = 'dead';
 }

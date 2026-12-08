@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { barrelAngle, proteasomeRings, proteasomeSpin } from '../src/sim/orbit.ts';
+import { barrelAngle, proteasomeRings, proteasomeSpin, shieldRings, shieldSpin } from '../src/sim/orbit.ts';
+import { spawnShot } from '../src/sim/shots.ts';
 import { spawnEnemy } from '../src/sim/enemies.ts';
-import { COUNTER, EnemyType, MODS, MOD_BIT, PROTEASOME_MARKED, proteasome, protonpump, PUMP_BURST, type ModId } from '../src/sim/data.ts';
+import { COUNTER, EnemyType, MODS, MOD_BIT, peroxisome, PROTEASOME_MARKED, proteasome, protonpump, PUMP_BURST, type ModId } from '../src/sim/data.ts';
 import { chooseCard, createGame, stepWorld } from '../src/sim/index.ts';
-import type { World } from '../src/sim/world.ts';
+import { hpMax, type World } from '../src/sim/world.ts';
 
 const idle = { x: 0, z: 0 };
 
-function armed(id: 'proteasome' | 'protonpump', level = 3, mods: readonly ModId[] = []): World {
+function armed(id: 'proteasome' | 'protonpump' | 'peroxisome', level = 3, mods: readonly ModId[] = []): World {
   const w = createGame(31);
   chooseCard(w, 0);
   w.enemies.n = 0;
@@ -205,5 +206,80 @@ describe('proton pump', () => {
   it('is one of the starters a run can open with, and has every mod it is meant to', () => {
     expect(MODS.filter((m) => m.weapon === 'proteasome')).toHaveLength(5);
     expect(MODS.filter((m) => m.weapon === 'protonpump')).toHaveLength(5);
+  });
+});
+
+describe('peroxisome shields', () => {
+  const spit = (w: World, x: number, z: number): void => { spawnShot(w, x, z); };
+
+  it('stops a droplet that crosses a shield, and spares the walker', () => {
+    const w = armed('peroxisome');
+    w.player.hp = 100;
+    spit(w, 10, 0);
+    for (let k = 0; k < 120 && w.shots.n > 0; k++) { w.player.invuln = 0; stepWorld(w, idle); w.player.invuln = 0; }
+    expect(w.shots.n).toBe(0);
+    expect(w.player.hp).toBe(100);
+    expect(w.hurtBy.reduce((a, b) => a + b, 0)).toBe(0);
+  });
+
+  it('lets the same droplet through when no shield is on its path, and through when there are no shields at all', () => {
+    const gap = armed('peroxisome');
+    gap.player.hp = 100;
+    gap.weapons[0]!.aux = -Math.PI / 3;
+    spit(gap, 10, 0);
+    for (let k = 0; k < 120 && gap.shots.n > 0; k++) { gap.player.invuln = 0; stepWorld(gap, idle); }
+    expect(gap.player.hp).toBeLessThan(100);
+    const none = armed('proteasome');
+    none.player.hp = 100;
+    spit(none, 10, 0);
+    for (let k = 0; k < 120 && none.shots.n > 0; k++) { none.player.invuln = 0; stepWorld(none, idle); }
+    expect(none.player.hp).toBeLessThan(100);
+  });
+
+  it('stops blocking while the walker is disarmed', () => {
+    const w = armed('peroxisome');
+    w.player.hp = 100;
+    w.timers.disarm = 5;
+    spit(w, 10, 0);
+    for (let k = 0; k < 120 && w.shots.n > 0; k++) { w.player.invuln = 0; stepWorld(w, idle); }
+    expect(w.player.hp).toBeLessThan(100);
+  });
+
+  it('turns the opposite way from the barrels, and grows with its level', () => {
+    const w = armed('peroxisome', 3);
+    const wp = w.weapons[0]!;
+    expect(shieldRings(w, wp)[0]!.dir).toBe(-1);
+    expect(proteasomeRings(w, { level: 3, mods: 0 })[0]!.dir).toBe(1);
+    expect(shieldSpin(w, wp)).toBeCloseTo(peroxisome(3).spin, 9);
+    expect(peroxisome(5).count).toBeGreaterThan(peroxisome(1).count);
+    expect(peroxisome(5).dmg).toBeGreaterThan(peroxisome(1).dmg);
+  });
+
+  it('restores ATP for each droplet it stops with the catalase mod, never past what a loan leaves open', () => {
+    const run = (mods: readonly ModId[], loan: boolean): number[] => {
+      const w = armed('peroxisome', 3, mods);
+      w.stats.maxHp = 100;
+      w.player.hp = loan ? 60 : 50;
+      if (loan) w.loan = { id: 'coffee', size: 0, held: 30, amp: 1, left: 1e6, clock: 0, every: 0, extended: false };
+      const hp0 = w.player.hp;
+      for (let k = 0; k < 40; k++) { spit(w, 10 * Math.cos(k), 10 * Math.sin(k)); for (let t = 0; t < 30; t++) { w.player.invuln = 1; stepWorld(w, idle); } }
+      return [w.player.hp - hp0, hpMax(w) - w.player.hp];
+    };
+    const plain = run([], false);
+    const heal = run(['peroxisome.catalase'], false);
+    expect(plain[0]).toBe(0);
+    expect(heal[0]).toBeGreaterThan(3);
+    const loaned = run(['peroxisome.catalase'], true);
+    expect(loaned[1]).toBeGreaterThanOrEqual(-1e-9);
+    expect(loaned[0]).toBeGreaterThan(0);
+  });
+
+  it('grazes and throws what it touches, once per pass', () => {
+    const w = armed('peroxisome');
+    const [lost] = hold(w, [[2.5, 0]], 240);
+    const hits = lost! / peroxisome(3).dmg;
+    expect(hits).toBeGreaterThanOrEqual(3);
+    expect(hits).toBeLessThanOrEqual(7);
+    expect(MODS.filter((m) => m.weapon === 'peroxisome')).toHaveLength(5);
   });
 });

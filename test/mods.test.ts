@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { applyCard, drawCards } from '../src/sim/progression.ts';
 import { spawnEnemy } from '../src/sim/enemies.ts';
 import { ENEMY_DAMP } from '../src/sim/config.ts';
-import { proteasomeRings, proteasomeSpin } from '../src/sim/orbit.ts';
+import { proteasomeRings, proteasomeSpin, shieldRings, shieldSpin } from '../src/sim/orbit.ts';
+import { spawnShot } from '../src/sim/shots.ts';
 import {
   BASE_WEAPON_IDS, EnemyType, hasMod, MAX_MODS_PER_WEAPON, MOD_BIT, MOD_MIN_LEVEL, modCount, MODS, type BaseWeaponId, type ModId,
 } from '../src/sim/data.ts';
@@ -106,6 +107,22 @@ function probe(id: BaseWeaponId, mods: readonly ModId[]): Probe {
       const { hit } = pinned(w, [polar(2.9, 0), polar(4.6, 100), polar(4.65, 200)], 240);
       return { inner: hit[0]!, mid: hit[1]!, outer: hit[2]!, rings: rings.length, barrels: rings.reduce((n, r) => n + r.count, 0), spin: proteasomeSpin(w, wp) };
     }
+    case 'peroxisome': {
+      const w = armed(id, mods, 3);
+      const wp = w.weapons[0]!;
+      const rings = shieldRings(w, wp);
+      const { hit } = pinned(w, [polar(2.3, 0), polar(4.0, 100)], 240);
+      const t = armed(id, mods, 3);
+      t.stats.maxHp = 100; t.player.hp = 50;
+      let blocked = 0;
+      for (let k = 0; k < 600; k++) {
+        if (k % 20 === 0) spawnShot(t, 10 * Math.cos(k), 10 * Math.sin(k));
+        tick(t);
+        blocked += count(t, 'hit');
+        t.events.length = 0;
+      }
+      return { inner: hit[0]!, mid: hit[1]!, orbs: rings.reduce((n, r) => n + r.count, 0), spin: shieldSpin(w, wp), blocked, healed: t.player.hp - 50 };
+    }
     case 'protonpump': {
       const w = armed(id, mods, 3);
       const wp = w.weapons[0]!;
@@ -154,6 +171,11 @@ const EXPECT: Record<ModId, (m: Probe, b: Probe) => boolean> = {
   'proteasome.swarm': (m, b) => m.barrels === b.barrels + 2 && m.inner > b.inner,
   'proteasome.swift': (m, b) => m.spin > b.spin * 1.3 && m.inner > b.inner,
   'proteasome.counter': (m, b) => m.rings === 2 && b.rings === 1 && m.outer > 0 && b.outer === 0,
+  'peroxisome.heavy': (m, b) => m.inner > b.inner * 1.3,
+  'peroxisome.wide': (m, b) => m.mid > 0 && b.mid === 0,
+  'peroxisome.swarm': (m, b) => m.orbs === b.orbs + 2 && m.blocked > b.blocked,
+  'peroxisome.swift': (m, b) => m.spin > b.spin * 1.3 && m.inner > b.inner,
+  'peroxisome.catalase': (m, b) => m.healed > 0 && b.healed === 0,
   'protonpump.strong': (m, b) => m.inner > b.inner * 1.3,
   'protonpump.wide': (m, b) => m.mid > 0 && b.mid === 0,
   'protonpump.rapid': (m, b) => m.cd < b.cd * 0.8 && m.inner > b.inner,
@@ -187,6 +209,10 @@ describe('weapon mods', () => {
     expect(base.proteasome.rings).toBe(1);
     expect(base.protonpump.inner).toBeGreaterThan(0);
     expect(base.protonpump.mid).toBe(0);
+    expect(base.peroxisome.inner).toBeGreaterThan(0);
+    expect(base.peroxisome.mid).toBe(0);
+    expect(base.peroxisome.blocked).toBeGreaterThan(5);
+    expect(base.peroxisome.healed).toBe(0);
   });
 
   it('applies a mod card to the weapon and gives it the mod skin', () => {

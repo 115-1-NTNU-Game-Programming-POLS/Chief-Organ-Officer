@@ -7,6 +7,7 @@ import { CAUSE } from '../src/sim/data.ts';
 import { hurtPlayer } from '../src/sim/combat.ts';
 import { REGION, chooseCard, createGame, regionAt, stepWorld, xpNeeded } from '../src/sim/index.ts';
 import { placeLandmark } from '../src/sim/landmarks.ts';
+import { openLoan } from '../src/sim/loan.ts';
 import type { World } from '../src/sim/world.ts';
 
 const idle = { x: 0, z: 0 };
@@ -185,18 +186,17 @@ describe('landmarks', () => {
     expect(w.player.hp).toBe(w.stats.maxHp);
   });
 
-  it('a chaperone station lowers debt by one, and heals a little when there is none', () => {
+  it('a chaperone station pays a loan back in full, and heals a little when there is none', () => {
     const w = calm();
     w.nextLandmarkAt = 1e9;
-    w.debt = 3;
+    openLoan(w, 'coffee');
     dropLandmark(w, 2);
     tick(w);
-    expect(w.debt).toBe(2);
-    w.debt = 0;
+    expect(w.loan).toBeNull();
     w.player.hp = 100;
     dropLandmark(w, 2);
     tick(w);
-    expect(w.debt).toBe(0);
+    expect(w.loan).toBeNull();
     expect(w.player.hp).toBeCloseTo(100 + w.stats.maxHp * LANDMARK_FALLBACK_HEAL, 6);
   });
 
@@ -210,21 +210,21 @@ describe('landmarks', () => {
     expect(w.player.hp).toBe(100);
   });
 
-  it('offers the chaperone station only while the walker carries debt', () => {
-    const kinds = (debt: number): Set<number> => {
+  it('offers the chaperone station only while the walker carries a loan', () => {
+    const kinds = (loan: boolean): Set<number> => {
       const seen = new Set<number>();
       for (let seed = 1; seed <= 60; seed++) {
         const w = calm(seed);
-        w.debt = debt;
+        if (loan) openLoan(w, 'coffee');
         setTime(w, LANDMARK_FIRST_AT - 0.05);
         tick(w, 10);
         for (const m of w.landmarks) seen.add(m.kind);
       }
       return seen;
     };
-    expect(kinds(0).has(2)).toBe(false);
-    expect(kinds(0).size).toBe(2);
-    expect(kinds(2).has(2)).toBe(true);
+    expect(kinds(false).has(2)).toBe(false);
+    expect(kinds(false).size).toBe(2);
+    expect(kinds(true).has(2)).toBe(true);
   });
 
   it('places the same landmarks for the same seed', () => {

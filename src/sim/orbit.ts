@@ -1,4 +1,4 @@
-import { hasMod, PROTEASOME_OUTER, proteasome, type WeaponId } from './data.ts';
+import { hasMod, PROTEASOME_OUTER, peroxisome, proteasome, type WeaponId } from './data.ts';
 import type { WeaponState, World } from './world.ts';
 
 const TAU = Math.PI * 2;
@@ -23,6 +23,16 @@ export function proteasomeRings(w: World, wp: Pick<WeaponState, 'level' | 'mods'
   return rings;
 }
 
+/** The shields turn the other way from the barrels, so a build with both does not stack them on the same track. */
+export function shieldRings(w: World, wp: Pick<WeaponState, 'level' | 'mods'>): OrbitRing[] {
+  const s = peroxisome(wp.level);
+  const count = s.count + (hasMod(wp, 'peroxisome.swarm') ? 2 : 0);
+  const radius = s.radius * w.stats.area * (hasMod(wp, 'peroxisome.wide') ? 1.35 : 1);
+  return [{ count, radius, dir: -1, speed: 1 }];
+}
+
+export const orbitRings = (w: World, wp: Pick<WeaponState, 'id' | 'level' | 'mods'>): OrbitRing[] => (wp.id === 'peroxisome' ? shieldRings(w, wp) : proteasomeRings(w, wp));
+
 /** Radians per second of the inner ring. A weapon is slowed by suppression and quickened by a lower cooldown stat like any other. */
 export function proteasomeSpin(w: World, wp: Pick<WeaponState, 'level' | 'mods'>): number {
   const slow = (w.timers.suppress > 0 ? w.timers.suppressCd : 1) * w.stats.cooldown;
@@ -34,5 +44,12 @@ export function barrelAngle(ring: OrbitRing, k: number, phase: number): number {
   return ring.dir * ring.speed * phase + (k / ring.count) * TAU;
 }
 
-/** Whether a weapon id is the one that orbits; its `aux` field is the turn counter, in radians. */
-export const isOrbit = (id: WeaponId): boolean => id === 'proteasome';
+export function shieldSpin(w: World, wp: Pick<WeaponState, 'level' | 'mods'>): number {
+  const slow = (w.timers.suppress > 0 ? w.timers.suppressCd : 1) * w.stats.cooldown;
+  return (peroxisome(wp.level).spin * (hasMod(wp, 'peroxisome.swift') ? 1.4 : 1)) / slow;
+}
+
+export const orbitSpin = (w: World, wp: Pick<WeaponState, 'id' | 'level' | 'mods'>): number => (wp.id === 'peroxisome' ? shieldSpin(w, wp) : proteasomeSpin(w, wp));
+
+/** Whether a weapon id is one that orbits; its `aux` field is the turn counter, in radians. */
+export const isOrbit = (id: WeaponId): boolean => id === 'proteasome' || id === 'peroxisome';

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { updateAdvance } from '../src/sim/advance.ts';
 import { damageEnemy } from '../src/sim/combat.ts';
-import { backlashCount } from '../src/sim/debt.ts';
+import { backlashCount, openLoan, repayLoan } from '../src/sim/loan.ts';
 import { spawnEnemy } from '../src/sim/enemies.ts';
 import { addXp, applyCard, drawAdvance, xpNeeded } from '../src/sim/progression.ts';
 import {
   ADVANCE_AT, ADVANCE_DEFS, ADVANCE_IDS, ADVANCE_DEF, EnemyType, resolveAdvance, type AdvanceId, type CharacterId,
 } from '../src/sim/data.ts';
-import { MT_BOOST } from '../src/sim/config.ts';
+import { LOAN_SIZES, MT_BOOST } from '../src/sim/config.ts';
 import { LANES, chooseCard, createGame, laneHeading, lanePoint, rerollChoices, stepWorld } from '../src/sim/index.ts';
 import type { World } from '../src/sim/world.ts';
 
@@ -227,7 +227,7 @@ describe('advancement effects', () => {
     expect(inward(a)).toBeGreaterThan(inward(walker('dynein')) * 1.15);
   });
 
-  it('d.aggresome hurts aggregates harder, and only them, and shrinks the backlash', () => {
+  it('d.aggresome hurts aggregates harder, and only them, and shrinks the wave a loan brings when it falls due', () => {
     const hit = (w: World, type: number) => {
       spawnEnemy(w, type, 5, 0);
       const i = w.enemies.n - 1, hp0 = w.enemies.hp[i]!;
@@ -237,11 +237,15 @@ describe('advancement effects', () => {
     const b = walker('dynein'), a = taken('dynein', 'd.aggresome');
     expect(hit(a, EnemyType.Collector)).toBeCloseTo(hit(b, EnemyType.Collector) * 1.4, 4);
     expect(hit(a, EnemyType.Salesman)).toBeCloseTo(hit(b, EnemyType.Salesman), 6);
-    b.debt = 5; a.debt = 5;
-    expect(backlashCount(b)).toBe(8);
-    expect(backlashCount(a)).toBe(6);
-    expect(backlashCount(taken('dynein', 'd.aggresome', 2))).toBeLessThan(6);
-    b.debt = 0; a.debt = 0;
+    openLoan(b, 'triple'); openLoan(a, 'triple');
+    const wave = LOAN_SIZES[2].wave;
+    expect(backlashCount(b)).toBe(wave);
+    expect(backlashCount(a)).toBe(Math.round(wave * 0.75));
+    expect(backlashCount(a)).toBeLessThan(wave);
+    const second = taken('dynein', 'd.aggresome', 2);
+    openLoan(second, 'triple');
+    expect(backlashCount(second)).toBeLessThan(backlashCount(a));
+    repayLoan(a);
     expect(backlashCount(a)).toBe(0);
   });
 

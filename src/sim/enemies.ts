@@ -25,8 +25,7 @@ export function spawnEnemy(w: World, type: number, x: number, z: number, hpFacto
   const def = ENEMY_DEFS[type]!;
   place(e, i, x, z, true);
   e.vx[i] = 0; e.vz[i] = 0;
-  const resist = type === EnemyType.Opportunist && w.mods.resist > 0 ? 1.5 : 1;
-  e.hp[i] = def.hp * hpScale(w.time) * hpFactor * resist;
+  e.hp[i] = def.hp * hpScale(w.time) * hpFactor;
   e.type[i] = type;
   e.uid[i] = w.nextUid++;
   e.alive[i] = 1;
@@ -117,7 +116,7 @@ export function moveEnemies(w: World, dt: number): void {
   const speedMul = speedScale(w.time);
   const contactMul = contactScale(w.time);
   const damp = Math.max(0, 1 - ENEMY_DAMP * dt);
-  const ironLock = w.timers.cloak > 0 ? 0.2 : 1;
+  const ironLock = w.timers.cloak > 0 ? 0 : 1;
   const despawn2 = DESPAWN_DIST * DESPAWN_DIST;
   for (let i = 0; i < e.n; i++) {
     if (!e.alive[i]) continue;
@@ -135,7 +134,7 @@ export function moveEnemies(w: World, dt: number): void {
     }
     const d = Math.sqrt(d2) || 1;
     dx /= d; dz /= d;
-    let sp = def.speed * speedMul * (e.slow[i]! > 0 ? 0.35 : 1) * (e.type[i] === EnemyType.Opportunist ? ironLock : 1);
+    let sp = def.speed * speedMul * (e.slow[i]! > 0 ? 0.35 : 1) * (e.type[i] === EnemyType.Opportunist ? ironLock : 1) * (e.mark[i]! > 0 && e.type[i] !== EnemyType.Boss ? w.stats.markSlow : 1);
     if (e.type[i] === EnemyType.Sneezer) {
       // Keeps its distance: closes in when far, backs away when near, and spits while holding position.
       if (d < SNEEZER_RANGE_MIN) sp = -sp * 0.7;

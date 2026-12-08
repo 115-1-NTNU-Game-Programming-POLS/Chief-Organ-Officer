@@ -1,9 +1,10 @@
-import { DECLINE_HEAL, MAX_DEBT, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, UPGRADES_PER_DECISION } from './config.ts';
+import { DECLINE_HEAL, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, UPGRADES_PER_DECISION } from './config.ts';
 import {
-  ADAPT, ADVANCE_AT, ADVANCE_DEF, ADVANCE_DEFS, BASE_WEAPON_IDS, CHARACTER_DEFS, resolveAdvance, cortisol, DUTY_MOD_BIT, DUTY_MOD_MIN_LEVEL, DUTY_MODS, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MOD_BIT, MOD_MIN_LEVEL, modCount, MODS, DECISION_DEF, DECISION_TIER_WEIGHT, DECISIONS, DUTY_IDS, EnemyType, isCharacter, isStrong, MARK_WEAPONS,
+  ADAPT, ADVANCE_AT, ADVANCE_DEF, ADVANCE_DEFS, BASE_WEAPON_IDS, CHARACTER_DEFS, resolveAdvance, cortisol, DUTY_MOD_BIT, DUTY_MOD_MIN_LEVEL, DUTY_MODS, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MOD_BIT, MOD_MIN_LEVEL, modCount, MODS, DECISION_DEF, LOAN_EXTEND, DECISION_TIER_WEIGHT, DECISIONS, DUTY_IDS, EnemyType, isCharacter, isStrong, MARK_WEAPONS,
   MAX_DUTIES, MAX_DUTY_LEVEL, PERK_IDS, WEAPON_IDS, type Card, type DecisionId, type PerkId, type Stats, type WeaponId,
 } from './data.ts';
 import { damageEnemy, pushEvent, xpMul } from './combat.ts';
+import { hpMax, openLoan, repayLoan } from './loan.ts';
 import { sanitizeMeta, type MetaLevels } from './meta.ts';
 import { baseStats, createWorld, type World } from './world.ts';
 
@@ -20,16 +21,19 @@ export function deriveStats(w: World): Stats {
   s.knock *= c.knock;
   s.maxHp = Math.round(s.maxHp * c.hp);
   const l = w.perkLevels;
-  s.speed *= 1 + 0.08 * l.speed;
+  s.speed *= 1 + 0.1 * l.speed;
+  s.guard += 0.15 * l.speed;
   s.magnet *= 1 + 0.3 * l.magnet;
+  s.gemHeal += 0.02 * l.magnet;
   s.damage *= 1 + 0.1 * l.damage;
   s.cooldown *= Math.pow(0.93, l.cooldown);
   s.area *= 1 + 0.1 * l.area;
   s.maxHp += 15 * l.maxhp;
   s.xpGain *= 1 + 0.12 * l.xp;
   s.regen += 0.35 * l.regen;
-  s.markDuration *= (1 + 0.3 * l.mark) * (w.mods.precise > 0 ? 1.5 : 1);
-  s.markDamage += 0.05 * l.mark;
+  s.markDuration *= (1 + 0.5 * l.mark) * (w.mods.precise > 0 ? 1.5 : 1);
+  s.markDamage += 0.15 * l.mark;
+  s.markSlow *= 1 - 0.07 * l.mark;
   const m = w.meta;
   s.damage *= 1 + 0.03 * m.damage;
   s.area *= 1 + 0.03 * m.area;
@@ -158,17 +162,16 @@ export function updateAdaptation(w: World): void {
 
 function eligible(w: World, id: DecisionId): boolean {
   const def = DECISION_DEF[id];
+  if (def.loan !== undefined && w.loan) return false;
   if (def.weapon) return !w.weapons.some((x) => x.id === def.weapon) && w.weapons.length < MAX_WEAPONS;
   switch (id) {
     case 'walk':
     case 'friend':
-      return w.debt >= 1;
+      return w.loan !== null;
     case 'rollover':
-      return w.debt >= 2 && w.debt < MAX_DEBT && w.mods.skipBacklash === 0;
+      return w.loan !== null && !w.loan.extended;
     case 'doctor':
       return w.mods.precise === 0;
-    case 'pushthrough':
-      return w.timers.overdrive <= 0;
     default:
       return true;
   }
@@ -178,14 +181,14 @@ function eligible(w: World, id: DecisionId): boolean {
 export function drawDecisions(w: World): Card[] {
   w.lifeChoices++;
   const maxTier = Math.min(2, w.lifeChoices - 1);
-  const pool: Array<{ card: Card; weight: number; debt: number }> = [];
+  const pool: Array<{ card: Card; weight: number; loan: boolean }> = [];
   for (const d of DECISIONS) {
     if (d.tier > maxTier || !eligible(w, d.id)) continue;
-    const weight = DECISION_TIER_WEIGHT[d.tier] * (d.field ? (d.debt <= 0 ? 3 : 2) : 1);
-    pool.push({ card: { kind: 'decision', id: d.id }, weight, debt: d.debt });
+    const weight = DECISION_TIER_WEIGHT[d.tier] * (d.field ? (d.loan === undefined ? 3 : 2) : 1);
+    pool.push({ card: { kind: 'decision', id: d.id }, weight, loan: d.loan !== undefined });
   }
-  const free = pool.filter((p) => p.debt <= 0);
-  const picks: Array<{ card: Card; weight: number; debt: number }> = [];
+  const free = pool.filter((p) => !p.loan);
+  const picks: Array<{ card: Card; weight: number; loan: boolean }> = [];
   while (picks.length < 3 && pool.length > 0) {
     let total = 0;
     for (const p of pool) total += p.weight;
@@ -193,7 +196,7 @@ export function drawDecisions(w: World): Card[] {
     for (let i = 0; i < pool.length; i++) { r -= pool[i]!.weight; if (r <= 0) { at = i; break; } }
     picks.push(pool.splice(at, 1)[0]!);
   }
-  if (!picks.some((p) => p.debt <= 0)) {
+  if (!picks.some((p) => !p.loan)) {
     const rescue = free[w.rng.int(free.length)];
     if (rescue) picks[picks.length - 1] = rescue;
   }
@@ -201,7 +204,7 @@ export function drawDecisions(w: World): Card[] {
 }
 
 function heal(w: World, fraction: number): void {
-  w.player.hp = Math.min(w.stats.maxHp, w.player.hp + w.stats.maxHp * fraction);
+  w.player.hp = Math.min(hpMax(w), w.player.hp + w.stats.maxHp * fraction);
 }
 
 function addWeapon(w: World, id: WeaponId): void {
@@ -211,14 +214,15 @@ function addWeapon(w: World, id: WeaponId): void {
 function applyDecision(w: World, id: DecisionId): void {
   const def = DECISION_DEF[id];
   const t = w.timers;
-  w.debt = Math.max(0, Math.min(MAX_DEBT, w.debt + def.debt));
   if (def.weapon) addWeapon(w, def.weapon);
+  openLoan(w, id);
   switch (id) {
     case 'electrolyte':
       heal(w, 0.4);
       t.sick = 0;
       break;
     case 'walk':
+      repayLoan(w);
       t.disarm = 3;
       break;
     case 'sickleave':
@@ -231,44 +235,13 @@ function applyDecision(w: World, id: DecisionId): void {
       if (!w.weapons.some((x) => x.id === 'antibody') && w.weapons.length < MAX_WEAPONS) addWeapon(w, 'antibody');
       break;
     case 'friend':
+      repayLoan(w);
       heal(w, 0.2);
       t.suppress = 0;
       t.sick = 0;
       break;
-    case 'coffee':
-      t.cloak = 25;
-      break;
-    case 'pushthrough':
-      t.overdrive = 90;
-      break;
-    case 'leftover': {
-      const e = w.enemies;
-      // Every second opportunist is cleared, in storage order; the rest escape the clean-up.
-      let seen = 0;
-      for (let i = 0; i < e.n; i++) if (e.alive[i] && e.type[i] === EnemyType.Opportunist && seen++ % 2 === 0) damageEnemy(w, i, 1e9, { area: true });
-      {
-        // The same half of the opportunists' comebacks is cancelled; colony cells waiting in the queue stay.
-        const r = w.reforms;
-        let keep = 0, opp = 0;
-        for (let k = 0; k < r.n; k++) {
-          if (r.type[k] === EnemyType.Opportunist && opp++ % 2 === 0) continue;
-          r.time[keep] = r.time[k]!; r.x[keep] = r.x[k]!; r.z[keep] = r.z[k]!; r.type[keep] = r.type[k]!;
-          keep++;
-        }
-        r.n = keep;
-      }
-      w.mods.resist = 1;
-      break;
-    }
-    case 'allnighter':
-      t.xpBoost = 40;
-      break;
-    case 'triple':
-      t.triple = 60;
-      break;
     case 'rollover':
-      w.mods.skipBacklash = 1;
-      w.debt = Math.min(MAX_DEBT, Math.ceil(w.debt * 1.5));
+      if (w.loan) { w.loan.left += LOAN_EXTEND; w.loan.extended = true; }
       break;
   }
 }
@@ -279,7 +252,7 @@ export function applyCard(w: World, card: Card): void {
       applyDecision(w, card.id);
       break;
     case 'decline':
-      w.player.hp = Math.min(w.stats.maxHp, w.player.hp + w.stats.maxHp * DECLINE_HEAL);
+      w.player.hp = Math.min(hpMax(w), w.player.hp + w.stats.maxHp * DECLINE_HEAL);
       break;
     case 'duty': {
       if (card.isNew) w.duties.push({ id: card.id, level: 1, cd: 3, mods: 0, skin: 0 });
@@ -315,7 +288,7 @@ export function applyCard(w: World, card: Card): void {
       w.rank = card.tier;
       w.adv = resolveAdvance(w.branch, w.rank);
       w.stats = deriveStats(w);
-      w.player.hp = Math.min(w.stats.maxHp, w.player.hp + Math.max(0, w.stats.maxHp - before));
+      w.player.hp = Math.min(hpMax(w), w.player.hp + Math.max(0, w.stats.maxHp - before));
       w.advCd = 0;
       pushEvent(w, { t: 'advance', x: w.player.x, z: w.player.z, skin: ADVANCE_DEF[card.id].skin });
       break;
@@ -324,11 +297,11 @@ export function applyCard(w: World, card: Card): void {
       const before = w.stats.maxHp;
       w.perkLevels[card.id as PerkId]++;
       w.stats = deriveStats(w);
-      if (card.id === 'maxhp') w.player.hp = Math.min(w.stats.maxHp, w.player.hp + (w.stats.maxHp - before));
+      if (card.id === 'maxhp') w.player.hp = Math.min(hpMax(w), w.player.hp + (w.stats.maxHp - before));
       break;
     }
     case 'heal':
-      w.player.hp = Math.min(w.stats.maxHp, w.player.hp + 40);
+      w.player.hp = Math.min(hpMax(w), w.player.hp + 40);
       break;
     case 'bonus':
       addXp(w, xpNeeded(w.level) * 0.3, true);
@@ -405,6 +378,7 @@ export function updateGems(w: World, dt: number): void {
     if (d2 < pickup2) {
       pushEvent(w, { t: 'pickup', x: g.x[k]!, z: g.z[k]! });
       const v = g.value[k]!;
+      if (w.stats.gemHeal > 0) p.hp = Math.min(hpMax(w), p.hp + w.stats.gemHeal);
       const last = --g.n;
       g.x[k] = g.x[last]!; g.z[k] = g.z[last]!; g.value[k] = g.value[last]!; g.pull[k] = g.pull[last]!;
       addXp(w, v);

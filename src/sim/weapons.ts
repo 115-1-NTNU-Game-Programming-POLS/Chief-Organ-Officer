@@ -1,12 +1,15 @@
 import { BILE_ENEMY_DAMAGE, BILE_PLAYER_DAMAGE, BILE_TICK, MAX_PROJECTILES, MAX_ZONES } from './config.ts';
+
+/** Seconds an enemy stays slowed after it touches the actin barrier; refreshed every half second while it stays. */
+const PLUG_SLOW = 0.6;
 import { contactScale, hpScale } from './difficulty.ts';
 import {
   ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, complement, cortisol, cough, cytokine, ENEMY_DEFS, fever, hasDutyMod, hasMod, inflammation, isStrong, macrophage, MACROPHAGE_SHOVE, nets, plug, present,
-  PROTEASOME_MARKED, proteasome, protonpump, PUMP_BURST, PUMP_SLOW, summon,
+  PROTEASOME_MARKED, peroxisome, proteasome, protonpump, PUMP_BURST, PUMP_SLOW, summon,
   type BaseWeaponId, type DutyModId, type ModId, type StrongWeaponId,
 } from './data.ts';
 import { damageEnemy, hurtPlayer, pushEvent } from './combat.ts';
-import { barrelAngle, proteasomeRings, proteasomeSpin } from './orbit.ts';
+import { barrelAngle, isOrbit, orbitRings, orbitSpin } from './orbit.ts';
 import { queryGrid } from './spatial.ts';
 import type { DutyState, WeaponState, World } from './world.ts';
 
@@ -127,7 +130,8 @@ function fire(w: World, wp: BaseWeapon): boolean {
       return placed > 0;
     }
     case 'proteasome':
-      // Barrels act every tick through `updateOrbit`, not on a cooldown.
+    case 'peroxisome':
+      // Orbiting weapons act every tick through `updateOrbit`, not on a cooldown.
       return false;
     case 'protonpump': {
       const a = protonpump(lv), radius = a.radius * s.area * (hasMod(wp, 'protonpump.wide') ? 1.35 : 1);
@@ -190,6 +194,7 @@ const COOLDOWN: Record<BaseWeaponId, (lv: number) => number> = {
   nets: (lv) => nets(lv).cd,
   antibody: (lv) => antibody(lv).cd,
   proteasome: () => 0,
+  peroxisome: () => 0,
   protonpump: (lv) => protonpump(lv).cd,
 };
 
@@ -201,7 +206,6 @@ function cooldownMul(w: World, wp: BaseWeapon): number {
   const id = wp.id;
   const t = w.timers;
   let m = t.suppress > 0 ? t.suppressCd : 1;
-  if (t.overdrive > 0 && (id === 'antibody' || id === 'inflammation')) m *= 1.5;
   const rapid = RAPID[id];
   if (rapid && hasMod(wp, rapid)) m *= 0.75;
   return m;
@@ -286,8 +290,8 @@ export function updateDuties(w: World, dt: number): void {
         const s = plug(d.level);
         cd = s.cd;
         if (w.zones.n >= MAX_ZONES || w.enemies.n === 0) break;
-        const reach = s.ahead * w.stats.area;
         const radius = s.radius * w.stats.area * (mod(d, 'plug.broad') ? 1.5 : 1);
+        const reach = Math.max(s.ahead * w.stats.area, radius + 0.5);
         const life = s.life * (mod(d, 'plug.lasting') ? 1.7 : 1);
         for (const side of mod(d, 'plug.twin') ? [1, -1] : [1]) {
           if (w.zones.n >= MAX_ZONES) break;
@@ -381,11 +385,13 @@ export function updateDuties(w: World, dt: number): void {
  * stands still hits it once per pass.
  */
 function updateOrbit(w: World, wp: WeaponState, dt: number): void {
-  const p = w.player, e = w.enemies, s = proteasome(wp.level);
-  const next = wp.aux + proteasomeSpin(w, wp) * dt;
-  const dmg = s.dmg * (hasMod(wp, 'proteasome.heavy') ? 1.5 : 1);
-  const live = w.timers.suppress <= 0;
-  for (const ring of proteasomeRings(w, wp)) {
+  const p = w.player, e = w.enemies;
+  const shield = wp.id === 'peroxisome';
+  const s = shield ? peroxisome(wp.level) : proteasome(wp.level);
+  const next = wp.aux + orbitSpin(w, wp) * dt;
+  const dmg = shield ? s.dmg * (hasMod(wp, 'peroxisome.heavy') ? 1.6 : 1) : s.dmg * (hasMod(wp, 'proteasome.heavy') ? 1.5 : 1);
+  const live = !shield && w.timers.suppress <= 0;
+  for (const ring of orbitRings(w, wp)) {
     for (let k = 0; k < ring.count; k++) {
       const a0 = barrelAngle(ring, k, wp.aux), a1 = barrelAngle(ring, k, next);
       const x0 = p.px + Math.cos(a0) * ring.radius, z0 = p.pz + Math.sin(a0) * ring.radius;
@@ -397,7 +403,7 @@ function updateOrbit(w: World, wp: WeaponState, dt: number): void {
         const reach = s.hit + ENEMY_DEFS[e.type[i]!]!.radius;
         if (Math.hypot(e.x[i]! - x1, e.z[i]! - z1) >= reach || Math.hypot(e.px[i]! - x0, e.pz[i]! - z0) < reach) continue;
         const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z, d = Math.hypot(dx, dz) || 1;
-        damageEnemy(w, i, dmg * (live && e.mark[i]! > 0 ? PROTEASOME_MARKED : 1), { src: 'proteasome', knock: s.knock, kx: dx / d, kz: dz / d });
+        damageEnemy(w, i, dmg * (live && e.mark[i]! > 0 ? PROTEASOME_MARKED : 1), { src: wp.id, knock: s.knock, kx: dx / d, kz: dz / d });
       }
     }
   }
@@ -411,7 +417,7 @@ export function updateWeapons(w: World, dt: number): void {
       if (armed) updateStrong(w, wp, dt);
       continue;
     }
-    if (wp.id === 'proteasome') {
+    if (isOrbit(wp.id)) {
       if (armed) updateOrbit(w, wp, dt);
       continue;
     }
@@ -521,6 +527,7 @@ export function updateZones(w: World, dt: number): void {
         if (plugged) {
           const dx = e.x[i]! - z.x[k]!, dz = e.z[i]! - z.z[k]!, d = Math.hypot(dx, dz) || 0.01;
           if (d < z.r[k]!) { e.x[i] = z.x[k]! + (dx / d) * z.r[k]!; e.z[i] = z.z[k]! + (dz / d) * z.r[k]!; }
+          e.slow[i] = Math.max(e.slow[i]!, PLUG_SLOW);
           continue;
         }
         e.slow[i] = Math.max(e.slow[i]!, 0.25);

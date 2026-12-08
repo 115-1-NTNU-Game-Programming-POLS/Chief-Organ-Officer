@@ -1,11 +1,16 @@
 import {
-  BACKLASH_EVERY, BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_SHOTS, MAX_ZONES, REFORM_CAPACITY, TERRAIN_FIRST_AT, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
+  BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_SHOTS, MAX_ZONES, REFORM_CAPACITY, TERRAIN_FIRST_AT, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
   REST_FIRST_AT, LANDMARK_FIRST_AT,
 } from './config.ts';
-import { CAUSE_COUNT, NO_ADVANCE, PERK_IDS, WEAPON_IDS, type AdvanceId, type Card, type CharacterId, type DutyId, type PerkId, type ResolvedAdvance, type Stats, type WeaponId } from './data.ts';
+import { CAUSE_COUNT, NO_ADVANCE, PERK_IDS, WEAPON_IDS, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type PerkId, type ResolvedAdvance, type Stats, type WeaponId } from './data.ts';
 import { emptyMeta, type MetaLevels } from './meta.ts';
 import { createRng, type Rng } from './rng.ts';
 import { createGrid, type Grid } from './spatial.ts';
+
+/** The most ATP the walker can hold right now: a loan keeps part of the pool out of reach until it is closed. */
+export function hpMax(w: Pick<World, 'stats' | 'loan'>): number {
+  return Math.max(1, w.stats.maxHp - (w.loan ? w.loan.held : 0));
+}
 
 export type Status = 'running' | 'choosing' | 'dead';
 export type ChoiceKind = 'opening' | 'level' | 'decision' | 'advance';
@@ -30,6 +35,7 @@ export type SimEvent =
   | { t: 'terrain'; kind: number; x: number; z: number }
   | { t: 'spit'; x: number; z: number }
   | { t: 'backlash'; n: number }
+  | { t: 'loan'; phase: 'open' | 'pulse' | 'repaid' | 'due' }
   | { t: 'levelup' }
   | { t: 'reform'; x: number; z: number };
 
@@ -170,6 +176,8 @@ export interface Timers {
   cloak: number;
   overdrive: number;
   xpBoost: number;
+  /** Experience tripled by a skipped checkpoint. */
+  surge: number;
   triple: number;
   sick: number;
   sickSlow: number;
@@ -200,8 +208,18 @@ export interface RestPoint {
 
 export interface Mods {
   precise: number;
-  resist: number;
-  skipBacklash: number;
+}
+
+/** The one loan the walker can carry: ATP held out of the pool, a damage multiplier, and a clock for the card's periodic effect. */
+export interface Loan {
+  id: DecisionId;
+  size: 0 | 1 | 2;
+  held: number;
+  amp: number;
+  left: number;
+  clock: number;
+  every: number;
+  extended: boolean;
 }
 
 export interface World {
@@ -230,7 +248,7 @@ export interface World {
   draws: number;
   upgrades: number;
   lifeChoices: number;
-  debt: number;
+  loan: Loan | null;
   /** Hit points lost per cause, indexed as in `CAUSE_COUNT`, and the cause of the latest hit (-1 before any). */
   hurtBy: Float32Array;
   lastCause: number;
@@ -245,8 +263,6 @@ export interface World {
   rerolls: number;
   timers: Timers;
   mods: Mods;
-  backlashAt: number;
-  backlashNow: boolean;
   rest: RestPoint;
   landmarks: Landmark[];
   nextLandmarkAt: number;
@@ -292,7 +308,7 @@ function zeroByWeapon(): Record<WeaponId, number> {
 export function baseStats(): Stats {
   return {
     speed: PLAYER_SPEED, magnet: PLAYER_MAGNET, knock: 1, damage: 1, cooldown: 1, area: 1, xpGain: 1, regen: 0,
-    markDuration: 1, markDamage: 1.15, maxHp: PLAYER_MAX_HP,
+    markDuration: 1, markDamage: 1.15, maxHp: PLAYER_MAX_HP, gemHeal: 0, guard: 0, markSlow: 1,
   };
 }
 
@@ -330,7 +346,7 @@ export function createWorld(seed: number): World {
     draws: 0,
     upgrades: 0,
     lifeChoices: 0,
-    debt: 0,
+    loan: null,
     hurtBy: new Float32Array(CAUSE_COUNT),
     lastCause: -1,
     character: 'kinesin',
@@ -341,12 +357,10 @@ export function createWorld(seed: number): World {
     meta: emptyMeta(),
     rerolls: 0,
     timers: {
-      disarm: 0, shield: 0, cloak: 0, overdrive: 0, xpBoost: 0, triple: 0, sick: 0, sickSlow: 1, sickDrain: 0,
+      disarm: 0, shield: 0, cloak: 0, overdrive: 0, xpBoost: 0, surge: 0, triple: 0, sick: 0, sickSlow: 1, sickDrain: 0,
       stress: 0, stressMul: 1, suppress: 0, suppressCd: 1, rush: 0, flow: 0,
     },
-    mods: { precise: 0, resist: 0, skipBacklash: 0 },
-    backlashAt: BACKLASH_EVERY,
-    backlashNow: false,
+    mods: { precise: 0 },
     rest: { active: false, x: 0, z: 0, life: 0, progress: 0 },
     landmarks: [],
     nextLandmarkAt: LANDMARK_FIRST_AT,

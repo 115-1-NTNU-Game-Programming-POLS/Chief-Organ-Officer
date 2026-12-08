@@ -16,7 +16,7 @@ const TEXT: Record<MetaId, { title: string; body: (lv: number) => string }> = {
   maxhp: { title: '擴充 ATP 儲備', body: (lv) => `最大 ATP +${8 * lv}` },
   speed: { title: '加快步伐', body: (lv) => `移動速度 +${2 * lv}%` },
   reroll: { title: '再折疊一次', body: (lv) => `每局可重抽 ${lv} 次升級或細胞決策的卡` },
-  warning: { title: '壓力感測', body: (lv) => `反撲倒數提早 ${3 * lv} 秒轉為醒目警示` },
+  warning: { title: '壓力感測', body: (lv) => `借貸到期倒數提早 ${3 * lv} 秒轉為醒目警示` },
 };
 
 interface Stored {

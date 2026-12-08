@@ -4,7 +4,7 @@ import { CHARACTER_DEFS } from './data.ts';
 import { discScale } from './geometry.ts';
 import { onTrack } from './lanes.ts';
 import { updateBlasts, updateBoss } from './boss.ts';
-import { updateBacklash, updateRest, updateTimers } from './debt.ts';
+import { hpMax, updateLoan, updateRest, updateTimers } from './loan.ts';
 import { compactEnemies, moveEnemies, updateReforms, updateSpawner } from './enemies.ts';
 import { updateAdaptation, updateGems } from './progression.ts';
 import { updateShots } from './shots.ts';
@@ -41,10 +41,10 @@ export function stepWorld(w: World, input: Input): void {
     p.z = nz * s;
   }
   if (p.invuln > 0) p.invuln -= DT;
-  if (w.stats.regen > 0) p.hp = Math.min(w.stats.maxHp, p.hp + w.stats.regen * DT);
+  if (w.stats.regen > 0) p.hp = Math.min(hpMax(w), p.hp + w.stats.regen * DT);
 
   updateTimers(w, DT);
-  updateBacklash(w);
+  updateLoan(w, DT);
   updateRest(w, DT);
   updateTerrain(w);
   updateLandmarks(w);

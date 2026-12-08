@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import {
   ADVANCE_DEF, BLAST_WARNING, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, DT, hasMod, LANDMARK_LIFE, LANES, protonpump, REST_STAND, type CharacterId, type SimEvent, type World,
 } from '../sim/index.ts';
-import { barrelAngle, proteasomeRings, proteasomeSpin } from '../sim/orbit.ts';
+import { barrelAngle, proteasomeRings, proteasomeSpin, shieldRings, shieldSpin } from '../sim/orbit.ts';
 import { createMitochondrion, type Mitochondrion } from './organelle.ts';
 import { createAvatar, type Avatar } from './avatar.ts';
 import { DualBloomPass } from './dualbloom.ts';
@@ -350,6 +350,17 @@ export class GameRenderer {
           const along = ring.dir;
           const th = Math.atan2(-Math.cos(a) * along * SIN_PITCH, -Math.sin(a) * along);
           put(px + Math.cos(a) * ring.radius, 0.8, pz + Math.sin(a) * ring.radius, 2.3, tint[0]!, tint[1]!, tint[2]!, 5 + (((th / (Math.PI * 2)) % 1) + 1) % 1 * 0.999);
+        }
+      }
+    }
+    for (const wp of w.weapons) {
+      if (wp.id !== 'peroxisome' || w.timers.disarm > 0) continue;
+      const tint = skinColor(wp.skin, [0.4, 0.95, 1.0]);
+      const phase = wp.aux + shieldSpin(w, wp) * alpha * DT;
+      for (const ring of shieldRings(w, wp)) {
+        for (let k = 0; k < ring.count; k++) {
+          const a = barrelAngle(ring, k, phase);
+          put(px + Math.cos(a) * ring.radius, 0.8, pz + Math.sin(a) * ring.radius, 2.0, tint[0]!, tint[1]!, tint[2]!, 2);
         }
       }
     }

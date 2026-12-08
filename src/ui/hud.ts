@@ -1,5 +1,5 @@
-import { BACKLASH_EVERY, BACKLASH_WARNING, backlashCount, MAX_DEBT, OVERTIME_AT, REGION, regionAt, REST_RADIUS, REST_STAND, xpNeeded, type World } from '../sim/index.ts';
-import { ADVANCE_TEXT, BOSS_LINES, buildSummary, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, LANDMARKS, REGION_TEXT, WEAPON_NAMES, type Line } from './text.ts';
+import { BACKLASH_WARNING, backlashCount, hpMax, LOAN_EXTEND, LOAN_REFUND, LOAN_SIZES, OVERTIME_AT, REGION, regionAt, REST_RADIUS, REST_STAND, xpNeeded, type World } from '../sim/index.ts';
+import { ADVANCE_TEXT, BOSS_LINES, buildSummary, decisionTitle, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, LANDMARKS, REGION_TEXT, WEAPON_NAMES, type Line } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
 const BOSS_PHASES = ['囊泡轟炸', '潛伏病毒護衛', '病毒大軍'];
@@ -30,7 +30,9 @@ export class Hud {
   private readonly rerollBtn = el<HTMLButtonElement>('reroll');
   private readonly debtBox = el('debt');
   private readonly debtN = el('debtN');
-  private readonly debtPips = el('debtPips');
+  private readonly loanName = el('loanName');
+  private readonly loanFill = el('loanFill');
+  private readonly hpHeld = el('hpHeld');
   private readonly backlash = el('backlash');
   private readonly restHint = el('restHint');
   private readonly restArrow = el('restArrow');
@@ -53,11 +55,6 @@ export class Hud {
   private phaseShown = -1;
   private chipKey = '';
   private statusKey = '';
-  private debtShown = -1;
-
-  constructor() {
-    this.debtPips.innerHTML = '<i></i>'.repeat(MAX_DEBT);
-  }
 
   show(visible: boolean): void {
     this.root.hidden = !visible;
@@ -156,8 +153,10 @@ export class Hud {
   update(w: World): void {
     if (!this.line.hidden && w.time >= this.lineUntil) this.line.hidden = true;
     const hp = Math.max(0, w.player.hp);
+    const held = w.loan ? w.loan.held : 0;
     this.hpFill.style.width = `${(hp / w.stats.maxHp) * 100}%`;
-    this.hpText.textContent = `${Math.ceil(hp)} / ${w.stats.maxHp}`;
+    this.hpHeld.style.width = `${(held / w.stats.maxHp) * 100}%`;
+    this.hpText.textContent = held > 0 ? `${Math.ceil(hp)} / ${hpMax(w)}（借出 ${held}）` : `${Math.ceil(hp)} / ${w.stats.maxHp}`;
     this.time.textContent = formatTime(w.time);
     this.overtime.hidden = w.time < OVERTIME_AT;
     this.level.textContent = String(w.level);
@@ -197,19 +196,24 @@ export class Hud {
   }
 
   private updateDebt(w: World): void {
-    this.debtBox.hidden = w.debt <= 0 && w.lifeChoices === 0;
-    if (w.debt !== this.debtShown) {
-      this.debtShown = w.debt;
-      this.debtN.textContent = String(w.debt);
-      this.debtPips.querySelectorAll('i').forEach((pip, i) => pip.classList.toggle('on', i < w.debt));
+    const l = w.loan;
+    this.debtBox.hidden = !l;
+    if (l) {
+      const warn = l.left <= BACKLASH_WARNING + 3 * w.meta.warning;
+      this.loanName.textContent = `借貸：${decisionTitle(l.id)}`;
+      this.debtN.textContent = `${Math.ceil(l.left)} 秒`;
+      this.loanFill.style.width = `${Math.max(0, Math.min(100, (l.left / (LOAN_SIZES[l.size].secs + (l.extended ? LOAN_EXTEND : 0))) * 100))}%`;
+      this.backlash.classList.toggle('warn', warn);
+      const rule = `扣押 ${l.held} ATP・受到的傷害 ×${l.amp}${l.every > 0 ? `・下次效果 ${Math.ceil(l.clock)} 秒後` : ''}`;
+      this.backlash.textContent = warn
+        ? `${rule}
+${Math.ceil(l.left)} 秒後到期：歸還 ${Math.round(LOAN_REFUND * 100)}%，${backlashCount(w)} 個蛋白質聚集體來襲`
+        : `${rule}
+到期歸還 ${Math.round(LOAN_REFUND * 100)}%，來襲 ${backlashCount(w)} 個聚集體；提早還清則全數歸還`;
+    } else {
+      this.backlash.classList.remove('warn');
+      this.backlash.textContent = '';
     }
-    const left = w.backlashAt - w.time;
-    const warn = w.debt > 0 && left <= BACKLASH_WARNING + 3 * w.meta.warning && w.mods.skipBacklash === 0;
-    this.backlash.classList.toggle('warn', warn);
-    if (w.debt <= 0) this.backlash.textContent = '';
-    else if (w.mods.skipBacklash > 0) this.backlash.textContent = '下一次反撲已取消';
-    else if (warn) this.backlash.textContent = `${Math.ceil(left)} 秒後：${backlashCount(w)} 個蛋白質聚集體來襲`;
-    else this.backlash.textContent = `下一次反撲：${formatTime(left)}　預計 ${backlashCount(w)} 個蛋白質聚集體`;
 
     const r = w.rest;
     this.restHint.hidden = !r.active;
@@ -217,8 +221,8 @@ export class Hud {
       const dx = r.x - w.player.x, dz = r.z - w.player.z, d = Math.hypot(dx, dz);
       this.restArrow.style.transform = `rotate(${Math.atan2(dz, dx)}rad)`;
       this.restText.textContent = d < REST_RADIUS
-        ? `在粒線體旁休息中 ${r.progress.toFixed(1)} / ${REST_STAND} 秒，完成後透支 -1`
-        : `粒線體 ${Math.round(d)} 公尺　剩 ${Math.ceil(r.life)} 秒　站到旁邊 ${REST_STAND} 秒可透支 -1`;
+        ? `在粒線體旁休息中 ${r.progress.toFixed(1)} / ${REST_STAND} 秒，完成後還清借貸`
+        : `粒線體 ${Math.round(d)} 公尺　剩 ${Math.ceil(r.life)} 秒　站到旁邊 ${REST_STAND} 秒可還清借貸`;
     }
 
     this.updateRegion(w);
@@ -231,11 +235,12 @@ export class Hud {
       [true, '檢查點暫停：武器停火', t.disarm],
       [false, '整合壓力反應：加速並增傷', t.stress],
       [false, '粒線體衝刺：加速，前一小段時間無敵', t.rush],
-      [false, '全面超載：所有傷害 ×3，結束時蛋白質聚集體來襲', t.triple],
-      [false, '加速合成：傷害 +40%，泛素連接酶與鈣離子波變慢', t.overdrive],
+      [false, '全面超載：所有傷害 ×3', t.triple],
+      [false, '加速合成：傷害 +80%', t.overdrive],
       [false, '經驗加倍', t.xpBoost],
+      [false, '略過檢查點：經驗 ×3', t.surge],
       [false, '細胞質流動：移動 +25%', t.flow],
-      [false, '鎖住鐵離子：入侵細菌移動速度降為 20%', t.cloak],
+      [false, '鎖住鐵離子：入侵細菌無法移動，受到的傷害 +50%', t.cloak],
       [false, '自噬回收：受到的傷害 -20%', t.shield],
     ];
     const live = items.filter((x) => x[2] > 0);
@@ -262,7 +267,7 @@ export class Hud {
         : '你選的方向發展到了完全體。按 1 也可以。';
     } else if (w.choiceKind === 'decision') {
       this.cardsTitle.textContent = '細胞決策';
-      this.cardsHint.textContent = `好處越強，代價越大。透支越高，每 ${BACKLASH_EVERY} 秒來襲的蛋白質聚集體越多。標示「擅長」的決策出現機率較高。也可以婉拒。按 1 到 4 也可以。`;
+      this.cardsHint.textContent = `借貸會扣押一部分 ATP 並放大你受到的傷害，好處在期間內週期性觸發；到期歸還 ${Math.round(LOAN_REFUND * 100)}% 並引來蛋白質聚集體，提早還清則全數歸還。同時只能借一筆。標示「擅長」的決策出現機率較高。也可以婉拒。按 1 到 4 也可以。`;
     } else {
       this.cardsTitle.textContent = '升級';
       this.cardsHint.textContent = '選擇一項。按 1、2、3 也可以。';

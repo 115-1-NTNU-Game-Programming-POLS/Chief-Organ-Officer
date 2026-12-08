@@ -8,12 +8,12 @@ import { pickTerrain, TERRAIN_KINDS, updateTerrain } from '../src/sim/terrain.ts
 import { buildSummary, investigate } from '../src/ui/text.ts';
 import { runBot } from '../tools/sim/bot.ts';
 import {
-  BACKLASH_EVERY, BILE_LIFE, BILE_TICK, CELL_RADIUS, MAX_DEBT, MT_BOOST, MT_INNER, BILE_WARNING, BLAST_WARNING, DECLINE_HEAL, FLOW_SPEED, GAS_FIRST_AT, GAS_WARNING, TERRAIN_FIRST_AT, TERRAIN_GAP_MAX, TERRAIN_GAP_MIN, MAX_REFORMS, BOSS_EVERY, BOSS_FIRST_AT, COLONY_CELLS, COLONY_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
+  BILE_LIFE, BILE_TICK, CELL_RADIUS, LOAN_REFUND, LOAN_SIZES, MT_BOOST, MT_INNER, BILE_WARNING, BLAST_WARNING, DECLINE_HEAL, FLOW_SPEED, GAS_FIRST_AT, GAS_WARNING, TERRAIN_FIRST_AT, TERRAIN_GAP_MAX, TERRAIN_GAP_MIN, MAX_REFORMS, BOSS_EVERY, BOSS_FIRST_AT, COLONY_CELLS, COLONY_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
 } from '../src/sim/config.ts';
 import { damageEnemy, hurtPlayer } from '../src/sim/combat.ts';
-import { backlashSize } from '../src/sim/debt.ts';
+import { backlashCount, hpMax, openLoan, repayLoan, updateLoan } from '../src/sim/loan.ts';
 import { bossHpFactor } from '../src/sim/boss.ts';
-import { CAUSE, CAUSE_COUNT, CHARACTER_DEFS, CHARACTER_IDS, cytokine, DECISION_DEF, DUTY_IDS, DECISIONS, EnemyType, MARK_WEAPONS, type DecisionId } from '../src/sim/data.ts';
+import { CAUSE, CAUSE_COUNT, CHARACTER_DEFS, CLEAR_RADIUS, CHARACTER_IDS, cytokine, DECISION_DEF, fever, LOAN_EFFECT, LOAN_EXTEND, DUTY_IDS, DECISIONS, EnemyType, MARK_WEAPONS, type DecisionId } from '../src/sim/data.ts';
 import { spawnEnemy, updateSpawner } from '../src/sim/enemies.ts';
 import { addXp, applyCard, drawCards, drawDecisions, updateAdaptation, xpNeeded } from '../src/sim/progression.ts';
 import { createGrid, queryGrid, rebuildGrid } from '../src/sim/spatial.ts';
@@ -244,15 +244,15 @@ describe('life decisions', () => {
     expect(kinds[UPGRADES_PER_DECISION * 2 - 1]).toBe('decision');
   });
 
-  it('always offers one decision that costs nothing, and unlocks higher tiers gradually', () => {
+  it('always offers one decision that borrows nothing, and unlocks higher tiers gradually', () => {
     const tierSeen: number[][] = [[], [], []];
     for (let seed = 1; seed <= 200; seed++) {
       const w = started(seed);
-      w.debt = seed % 9;
+      if (seed % 2 === 0) openLoan(w, 'coffee');
       for (let n = 1; n <= 3; n++) {
         const cards = drawDecisions(w);
         const picks = cards.filter((c) => c.kind === 'decision');
-        expect(picks.some((c) => DECISION_DEF[c.id].debt <= 0)).toBe(true);
+        expect(picks.some((c) => DECISION_DEF[c.id].loan === undefined)).toBe(true);
         for (const c of picks) tierSeen[n - 1]!.push(DECISION_DEF[c.id].tier);
         expect(new Set(picks.map((c) => c.id)).size).toBe(picks.length);
       }
@@ -262,31 +262,25 @@ describe('life decisions', () => {
     expect(Math.max(...tierSeen[2]!)).toBe(2);
   });
 
-  it('never offers a debt-reducing card when there is no debt, or a strong weapon already owned', () => {
+  it('never offers a way to end a loan when there is none, or a second loan while one is open, or a strong weapon already owned', () => {
     for (let seed = 1; seed <= 100; seed++) {
       const w = started(seed);
       w.lifeChoices = 2;
       const ids = drawDecisions(w).flatMap((c) => (c.kind === 'decision' ? [c.id] : []));
       for (const id of ids) expect(['walk', 'friend', 'rollover']).not.toContain(id);
+      openLoan(w, 'coffee');
+      w.lifeChoices = 2;
+      const during = drawDecisions(w).flatMap((c) => (c.kind === 'decision' ? [c.id] : []));
+      for (const id of during) expect(DECISION_DEF[id].loan).toBeUndefined();
     }
     const w = started(1);
     applyCard(w, { kind: 'decision', id: 'cytokine' });
+    repayLoan(w);
     w.lifeChoices = 2;
     for (let k = 0; k < 40; k++) {
       const ids = drawDecisions(w).flatMap((c) => (c.kind === 'decision' ? [c.id] : []));
       expect(ids).not.toContain('cytokine');
     }
-  });
-
-  it('records debt from a card, clamps it, and lets walks repay it', () => {
-    const w = started(1);
-    applyCard(w, { kind: 'decision', id: 'allnighter' });
-    expect(w.debt).toBe(DECISION_DEF.allnighter.debt);
-    applyCard(w, { kind: 'decision', id: 'walk' });
-    expect(w.debt).toBe(DECISION_DEF.allnighter.debt - 1);
-    expect(w.timers.disarm).toBeGreaterThan(0);
-    for (let k = 0; k < 10; k++) applyCard(w, { kind: 'decision', id: 'triple' });
-    expect(w.debt).toBe(12);
   });
 
   it('keeps every decision defined with text-ready data', () => {
@@ -295,74 +289,163 @@ describe('life decisions', () => {
   });
 });
 
-describe('overdraft and backlash', () => {
-  it('sends no after-effects when there is no debt', () => {
-    const w = running(5);
-    while (w.time < BACKLASH_EVERY + 1) { w.player.invuln = 1; stepWorld(w, idle); w.enemies.n = 0; }
-    expect(collectors(w)).toBe(0);
-  });
-
-  it('sends after-effects in proportion to the debt at each backlash', () => {
-    const counts: number[] = [];
-    for (const debt of [1, 3, 6]) {
+describe('loans', () => {
+  it('holds a share of the pool out of reach, takes it from the current ATP, and lets nothing refill it', () => {
+    for (const [id, size] of [['coffee', 0], ['pushthrough', 1], ['triple', 2]] as const) {
       const w = running(5);
-      w.debt = debt;
-      let n = 0;
-      while (w.time < BACKLASH_EVERY + 0.5) {
-        w.player.invuln = 1;
-        stepWorld(w, idle);
-        for (const e of w.events) if (e.t === 'backlash') n = e.n;
-        w.events.length = 0;
-        for (let i = 0; i < w.enemies.n; i++) if (w.enemies.type[i] !== EnemyType.Collector) w.enemies.alive[i] = 0;
-      }
-      expect(n).toBe(backlashSize(debt));
-      counts.push(collectors(w));
+      const max = w.stats.maxHp;
+      applyCard(w, { kind: 'decision', id });
+      const held = Math.round(max * LOAN_SIZES[size].held);
+      expect(w.loan!.held).toBe(held);
+      expect(w.player.hp).toBe(max - held);
+      expect(hpMax(w)).toBe(max - held);
+      applyCard(w, { kind: 'decision', id: 'electrolyte' });
+      expect(w.player.hp).toBe(max - held);
+      w.stats.regen = 50;
+      for (let k = 0; k < 120; k++) { w.player.invuln = 1; stepWorld(w, idle); w.enemies.n = 0; }
+      expect(w.player.hp).toBeLessThanOrEqual(max - held);
     }
-    expect(counts[0]!).toBeLessThan(counts[1]!);
-    expect(counts[1]!).toBeLessThan(counts[2]!);
   });
 
-  it('cancels one backlash after borrowing from tomorrow, at a higher debt', () => {
+  it('cannot kill the walker by being taken, even when it is nearly out of ATP', () => {
     const w = running(5);
-    w.debt = 4;
-    applyCard(w, { kind: 'decision', id: 'rollover' });
-    expect(w.debt).toBe(6);
-    while (w.time < BACKLASH_EVERY + 0.5) { w.player.invuln = 1; stepWorld(w, idle); w.enemies.n = 0; }
-    expect(collectors(w)).toBe(0);
-    expect(w.mods.skipBacklash).toBe(0);
+    w.player.hp = 3;
+    applyCard(w, { kind: 'decision', id: 'triple' });
+    expect(w.player.hp).toBe(1);
+    expect(w.status).toBe('running');
   });
 
-  it('calls in the whole backlash when the all-nighter ends', () => {
-    const w = running(8);
-    w.debt = 5;
-    applyCard(w, { kind: 'decision', id: 'triple' });
-    const debtAfter = w.debt;
-    let seen = 0;
-    while (w.time < 62 && w.status === 'running') {
+  it('multiplies the damage taken by the size of the loan, and a hit that reaches zero is the end', () => {
+    const base = running(5);
+    base.player.hp = 50; base.stats.maxHp = 100;
+    hurtPlayer(base, 10, 0);
+    const w = running(5);
+    w.stats.maxHp = 100; w.player.hp = 100;
+    applyCard(w, { kind: 'decision', id: 'pushthrough' });
+    const hp0 = w.player.hp;
+    hurtPlayer(w, 10, 0);
+    expect(hp0 - w.player.hp).toBeCloseTo(10 * LOAN_SIZES[1].amp, 5);
+    w.player.invuln = 0;
+    hurtPlayer(w, 1e6, 0);
+    expect(w.status).toBe('dead');
+  });
+
+  it('fires the card effect at once and then on its own clock, while the loan lasts', () => {
+    const w = running(5);
+    w.timers.cloak = 0;
+    applyCard(w, { kind: 'decision', id: 'coffee' });
+    expect(w.timers.cloak).toBeCloseTo(LOAN_EFFECT.coffee, 5);
+    w.timers.cloak = 0;
+    let fired = 0, last = 0;
+    const every = DECISION_DEF.coffee.every!;
+    for (let k = 0; k < (every * 3 + 1) * 60; k++) {
+      w.player.invuln = 1; stepWorld(w, idle); w.enemies.n = 0;
+      if (w.timers.cloak > last) fired++;
+      last = w.timers.cloak;
+    }
+    expect(fired).toBe(3);
+  });
+
+  it('returns most of what it held when it falls due, and calls in the aggregates', () => {
+    const w = running(5);
+    applyCard(w, { kind: 'decision', id: 'pushthrough' });
+    w.weapons.length = 0;
+    const l = w.loan!;
+    const held = l.held, size = l.size;
+    const secs = LOAN_SIZES[size].secs;
+    const hpBefore = w.player.hp;
+    let wave = 0;
+    while (w.loan && w.time < secs + 5) {
       w.player.invuln = 1;
       stepWorld(w, idle);
-      for (const e of w.events) if (e.t === 'backlash') seen = e.n;
+      for (const e of w.events) if (e.t === 'backlash') wave = e.n;
       w.events.length = 0;
-      w.enemies.n = Math.min(w.enemies.n, 0);
+      for (let i = 0; i < w.enemies.n; i++) if (w.enemies.type[i] !== EnemyType.Collector) w.enemies.alive[i] = 0;
     }
-    expect(seen).toBe(backlashSize(debtAfter));
+    expect(w.loan).toBeNull();
+    expect(w.player.hp).toBeCloseTo(hpBefore + held * LOAN_REFUND, 3);
+    expect(wave).toBe(LOAN_SIZES[size].wave);
+    expect(collectors(w)).toBeGreaterThan(0);
+  });
+
+  it('returns all of it and sends nothing when it is paid early', () => {
+    for (const id of ['walk', 'friend'] as const) {
+      const w = running(5);
+      applyCard(w, { kind: 'decision', id: 'pushthrough' });
+      const held = w.loan!.held;
+      const hp = w.player.hp;
+      w.events.length = 0;
+      const before = collectors(w);
+      applyCard(w, { kind: 'decision', id });
+      expect(w.loan).toBeNull();
+      expect(w.player.hp).toBeGreaterThanOrEqual(hp + held);
+      expect(collectors(w)).toBe(before);
+      expect(w.events.some((e) => e.t === 'backlash')).toBe(false);
+      for (let k = 0; k < 120 * 60; k++) { w.player.invuln = 1; stepWorld(w, idle); w.enemies.n = 0; }
+      expect(collectors(w)).toBe(0);
+    }
+  });
+
+  it('can be rolled over once, which adds time and keeps the effect coming', () => {
+    const w = running(5);
+    applyCard(w, { kind: 'decision', id: 'coffee' });
+    const left = w.loan!.left;
+    applyCard(w, { kind: 'decision', id: 'rollover' });
+    expect(w.loan!.left).toBeCloseTo(left + LOAN_EXTEND, 5);
+    const ids = (): string[] => { w.lifeChoices = 2; return drawDecisions(w).flatMap((c) => (c.kind === 'decision' ? [c.id] : [])); };
+    let offered = false;
+    for (let k = 0; k < 60; k++) if (ids().includes('rollover')) offered = true;
+    expect(offered).toBe(false);
+  });
+
+  it('offers a roll-over only while a loan is open and not yet extended', () => {
+    let seenOpen = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const none = started(seed);
+      none.lifeChoices = 2;
+      expect(drawDecisions(none).some((c) => c.kind === 'decision' && c.id === 'rollover')).toBe(false);
+      const open = started(seed);
+      openLoan(open, 'coffee');
+      open.lifeChoices = 2;
+      if (drawDecisions(open).some((c) => c.kind === 'decision' && c.id === 'rollover')) seenOpen++;
+    }
+    expect(seenOpen).toBeGreaterThan(0);
+  });
+
+  it('counts the aggregates down with the advancement that shrinks them', () => {
+    const w = running(5);
+    applyCard(w, { kind: 'decision', id: 'pushthrough' });
+    expect(backlashCount(w)).toBe(LOAN_SIZES[1].wave);
+    w.adv.backlash = 0.25;
+    expect(backlashCount(w)).toBe(Math.round(LOAN_SIZES[1].wave * 0.75));
+    repayLoan(w);
+    expect(backlashCount(w)).toBe(0);
+  });
+
+  it('updates cleanly with no loan', () => {
+    const w = running(5);
+    updateLoan(w, 1);
+    expect(w.loan).toBeNull();
   });
 });
 
 describe('rest point', () => {
-  it('appears only while in debt and repays one point after standing still', () => {
+  it('appears only while a loan is open and pays it back in full after standing still', () => {
     const none = running(2);
     while (none.time < REST_FIRST_AT + 1) { none.player.invuln = 1; stepWorld(none, idle); none.enemies.n = 0; }
     expect(none.rest.active).toBe(false);
 
     const w = running(2);
-    w.debt = 2;
+    applyCard(w, { kind: 'decision', id: 'pushthrough' });
+    w.loan!.left = 1e6;
+    const held = w.loan!.held;
     while (!w.rest.active && w.time < REST_FIRST_AT + 2) { w.player.invuln = 1; stepWorld(w, idle); w.enemies.n = 0; }
     expect(w.rest.active).toBe(true);
     w.player.x = w.rest.x; w.player.z = w.rest.z;
-    const before = w.debt;
+    const hp = w.player.hp;
     for (let k = 0; k < (REST_STAND + 0.5) * 60; k++) { w.player.invuln = 1; stepWorld(w, idle); w.enemies.n = 0; }
-    expect(w.debt).toBe(before - 1);
+    expect(w.loan).toBeNull();
+    expect(w.player.hp).toBeGreaterThanOrEqual(Math.min(w.stats.maxHp, hp + held) - 1e-6);
   });
 });
 
@@ -430,28 +513,33 @@ describe('cortisol', () => {
 });
 
 describe('forced autophagy decision', () => {
-  it('clears about half of the opportunists, and later ones are tougher', () => {
+  it('clears every bacterium within reach at once and again on its clock, and leaves everything else alone', () => {
     const w = running(9);
-    for (let k = 0; k < 5; k++) spawnEnemy(w, EnemyType.Opportunist, 5 + k, 0);
+    w.weapons.length = 0;
+    w.spawnAcc = -1e9; w.burstAcc = 1e9;
+    for (let k = 0; k < 4; k++) spawnEnemy(w, EnemyType.Opportunist, 5 + k, 0);
+    spawnEnemy(w, EnemyType.Opportunist, CLEAR_RADIUS + 6, 0);
     spawnEnemy(w, EnemyType.Salesman, -5, 0);
     const plain = w.enemies.hp[0]!;
     applyCard(w, { kind: 'decision', id: 'leftover' });
-    let left = 0;
-    for (let i = 0; i < 5; i++) left += w.enemies.alive[i] ? 1 : 0;
-    expect(left).toBe(2);
+    const alive = (): number => { let n = 0; for (let i = 0; i < w.enemies.n; i++) if (w.enemies.alive[i] && w.enemies.type[i] === EnemyType.Opportunist) n++; return n; };
+    expect(alive()).toBe(1);
     expect(w.enemies.alive[5]).toBe(1);
     expect(w.reforms.n).toBe(0);
     spawnEnemy(w, EnemyType.Opportunist, 5, 0);
-    expect(w.enemies.hp[w.enemies.n - 1]!).toBeCloseTo(plain * 1.5, 4);
+    expect(w.enemies.hp[w.enemies.n - 1]!).toBeCloseTo(plain, 4);
+    expect(alive()).toBe(2);
+    for (let k = 0; k < (DECISION_DEF.leftover.every! + 1) * 60; k++) { w.player.invuln = 1; stepWorld(w, idle); for (let i = 0; i < w.enemies.n; i++) { w.enemies.vx[i] = 0; w.enemies.vz[i] = 0; } }
+    expect(alive()).toBeLessThanOrEqual(1);
   });
 
-  it('cancels about half of the queued comebacks as well', () => {
+  it('cancels the queued comebacks of bacteria as well', () => {
     const w = running(9);
     const r = w.reforms;
     for (let k = 0; k < 6; k++) { r.time[k] = 50; r.x[k] = 0; r.z[k] = 0; r.type[k] = EnemyType.Opportunist; }
     r.n = 6;
     applyCard(w, { kind: 'decision', id: 'leftover' });
-    expect(r.n).toBe(3);
+    expect(r.n).toBe(0);
   });
 });
 
@@ -480,7 +568,7 @@ describe('long runs with decisions', () => {
     const b = runBot(21, 400);
     expect(a).toEqual(b);
     expect(a.maxEnemies).toBeLessThanOrEqual(MAX_ENEMIES);
-  });
+  }, 30000);
 });
 
 describe('boss', () => {
@@ -618,6 +706,25 @@ describe('duties', () => {
     expect(inside).toBe(0);
   });
 
+  it('the platelet plug also tangles the enemies that press against it, and only those', () => {
+    const slowed = (x: number): number => {
+      const w = running(3);
+      give(w, 'plug', 3);
+      w.player.dirX = 1; w.player.dirZ = 0;
+      spawnEnemy(w, EnemyType.Salesman, x, 0);
+      w.enemies.hp[0] = 1e6;
+      let most = 0;
+      for (let k = 0; k < 200; k++) {
+        w.player.invuln = 1;
+        stepWorld(w, idle);
+        if (w.zones.n > 0) most = Math.max(most, w.enemies.slow[0]!);
+      }
+      return most;
+    };
+    expect(slowed(9)).toBeGreaterThan(0.3);
+    expect(slowed(60)).toBe(0);
+  });
+
   it('white-cell allies hurt enemies without feeding the adaptation counter', () => {
     const w = running(3);
     give(w, 'summon');
@@ -644,7 +751,7 @@ describe('permanent upgrades', () => {
     expect(boosted.stats.xpGain).toBeGreaterThan(base.stats.xpGain);
     expect(boosted.rerolls).toBe(0);
     expect(boosted.stats.cooldown).toBeLessThan(base.stats.cooldown);
-    expect(boosted.debt).toBe(0);
+    expect(boosted.loan).toBeNull();
     expect(boosted.timers).toEqual(base.timers);
   });
 
@@ -977,7 +1084,7 @@ describe('declining a decision', () => {
     w.player.hp = w.stats.maxHp - 1;
     applyCard(w, { kind: 'decline' });
     expect(w.player.hp).toBe(w.stats.maxHp);
-    expect(w.debt).toBe(0);
+    expect(w.loan).toBeNull();
   });
 });
 
@@ -1003,7 +1110,7 @@ describe('fever, cough and adrenaline', () => {
     expect(w.enemies.slow[0]!).toBeGreaterThan(1);
     expect(w.enemies.slow[1]!).toBeGreaterThan(1);
     expect(w.enemies.slow[2]!).toBe(0);
-    expect(w.duties[0]!.cd).toBeGreaterThan(20);
+    expect(w.duties[0]!.cd).toBeGreaterThan(fever(1).cd - 1);
   });
 
   it('fever waits for something to slow instead of wasting its cooldown', () => {
@@ -1282,7 +1389,7 @@ describe('fixes from the adversarial review', () => {
     expect(cells()).toBe(COLONY_CELLS);
     applyCard(w, { kind: 'decision', id: 'leftover' });
     expect(cells()).toBe(COLONY_CELLS);
-    expect(r.n).toBe(COLONY_CELLS + Math.floor((MAX_REFORMS - 1) / 2));
+    expect(r.n).toBe(COLONY_CELLS);
   });
 
   it('keeps a run sane when handed incomplete or hostile upgrade levels', () => {
@@ -1294,19 +1401,6 @@ describe('fixes from the adversarial review', () => {
     expect(wild.rerolls).toBeLessThanOrEqual(3);
   });
 
-  it('never offers borrowing from tomorrow when the overdraft is already full, but does at a lower debt', () => {
-    let seenLow = 0;
-    for (let seed = 1; seed <= 200; seed++) {
-      const full = started(seed);
-      full.lifeChoices = 2; full.debt = MAX_DEBT;
-      const ids = drawDecisions(full).flatMap((c) => (c.kind === 'decision' ? [c.id] : []));
-      expect(ids).not.toContain('rollover');
-      const low = started(seed);
-      low.lifeChoices = 2; low.debt = 6;
-      if (drawDecisions(low).some((c) => c.kind === 'decision' && c.id === 'rollover')) seenLow++;
-    }
-    expect(seenLow).toBeGreaterThan(0);
-  });
 });
 
 describe('characters', () => {

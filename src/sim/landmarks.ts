@@ -4,14 +4,15 @@ import {
 } from './config.ts';
 import { pushEvent } from './combat.ts';
 import { discScale } from './geometry.ts';
+import { hpMax, repayLoan } from './loan.ts';
 import { xpNeeded } from './progression.ts';
 import type { World } from './world.ts';
 
 const EDGE_MARGIN = 6;
 
-/** Picks a kind; the chaperone station only comes up while the walker carries debt, since that is all it is good for. */
+/** Picks a kind; the chaperone station only comes up while the walker carries a loan, since that is all it is good for. */
 function pickKind(w: World): number {
-  const weights = [1, 1, w.debt > 0 ? 1.4 : 0];
+  const weights = [1, 1, w.loan ? 1.4 : 0];
   let r = w.rng.next() * weights.reduce((a, b) => a + b, 0);
   for (let k = 0; k < weights.length; k++) if ((r -= weights[k]!) < 0) return k;
   return 0;
@@ -50,11 +51,11 @@ function collect(w: World, kind: number): void {
       break;
     }
     case 1:
-      p.hp = Math.min(w.stats.maxHp, p.hp + w.stats.maxHp * LANDMARK_HEAL);
+      p.hp = Math.min(hpMax(w), p.hp + w.stats.maxHp * LANDMARK_HEAL);
       break;
     default:
-      if (w.debt > 0) w.debt -= 1;
-      else p.hp = Math.min(w.stats.maxHp, p.hp + w.stats.maxHp * LANDMARK_FALLBACK_HEAL);
+      if (w.loan) repayLoan(w);
+      else p.hp = Math.min(hpMax(w), p.hp + w.stats.maxHp * LANDMARK_FALLBACK_HEAL);
       break;
   }
 }
