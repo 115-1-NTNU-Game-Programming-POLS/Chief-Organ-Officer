@@ -9,7 +9,7 @@ import {
   type BaseWeaponId, type DutyModId, type ModId, type StrongWeaponId,
 } from './data.ts';
 import { damageEnemy, hurtPlayer, pushEvent } from './combat.ts';
-import { barrelAngle, isOrbit, orbitRings, orbitSpin } from './orbit.ts';
+import { barrelAngle, isOrbit, orbitHit, orbitRings, orbitSpin } from './orbit.ts';
 import { queryGrid } from './spatial.ts';
 import type { DutyState, WeaponState, World } from './world.ts';
 
@@ -391,16 +391,17 @@ function updateOrbit(w: World, wp: WeaponState, dt: number): void {
   const next = wp.aux + orbitSpin(w, wp) * dt;
   const dmg = shield ? s.dmg * (hasMod(wp, 'peroxisome.heavy') ? 1.6 : 1) : s.dmg * (hasMod(wp, 'proteasome.heavy') ? 1.5 : 1);
   const live = !shield && w.timers.suppress <= 0;
+  const hit = orbitHit(wp);
   for (const ring of orbitRings(w, wp)) {
     for (let k = 0; k < ring.count; k++) {
       const a0 = barrelAngle(ring, k, wp.aux), a1 = barrelAngle(ring, k, next);
       const x0 = p.px + Math.cos(a0) * ring.radius, z0 = p.pz + Math.sin(a0) * ring.radius;
       const x1 = p.x + Math.cos(a1) * ring.radius, z1 = p.z + Math.sin(a1) * ring.radius;
-      const cnt = queryGrid(w.grid, e.x, e.z, x1, z1, s.hit + 1.2, w.scratch);
+      const cnt = queryGrid(w.grid, e.x, e.z, x1, z1, hit + 1.2, w.scratch);
       for (let c = 0; c < cnt; c++) {
         const i = w.scratch[c]!;
         if (!e.alive[i]) continue;
-        const reach = s.hit + ENEMY_DEFS[e.type[i]!]!.radius;
+        const reach = hit + ENEMY_DEFS[e.type[i]!]!.radius;
         if (Math.hypot(e.x[i]! - x1, e.z[i]! - z1) >= reach || Math.hypot(e.px[i]! - x0, e.pz[i]! - z0) < reach) continue;
         const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z, d = Math.hypot(dx, dz) || 1;
         damageEnemy(w, i, dmg * (live && e.mark[i]! > 0 ? PROTEASOME_MARKED : 1), { src: wp.id, knock: s.knock, kx: dx / d, kz: dz / d });

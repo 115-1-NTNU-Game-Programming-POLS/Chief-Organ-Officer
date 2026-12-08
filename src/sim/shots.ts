@@ -1,7 +1,7 @@
 import { PLAYER_RADIUS, SHOT_DAMAGE, SHOT_LIFE, SHOT_RADIUS, SHOT_SPEED } from './config.ts';
 import { hurtPlayer } from './combat.ts';
-import { CAUSE, peroxisome, PEROXISOME_HEAL, hasMod } from './data.ts';
-import { barrelAngle, shieldRings } from './orbit.ts';
+import { CAUSE, PEROXISOME_HEAL, hasMod } from './data.ts';
+import { barrelAngle, orbitHit, shieldRings } from './orbit.ts';
 import { contactScale } from './difficulty.ts';
 import { hpMax, type World } from './world.ts';
 
@@ -29,7 +29,7 @@ function shieldOrbs(w: World, out: number[]): number {
       out.push(w.player.x + Math.cos(a) * ring.radius, w.player.z + Math.sin(a) * ring.radius);
     }
   }
-  return peroxisome(wp.level).hit + SHOT_RADIUS;
+  return orbitHit(wp) + SHOT_RADIUS;
 }
 
 function distanceToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {

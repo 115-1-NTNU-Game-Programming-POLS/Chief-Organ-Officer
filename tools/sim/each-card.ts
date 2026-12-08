@@ -10,6 +10,7 @@
  * perks:  every passive at its top level, on top of the usual diverse weapon play.
  * duties: every duty at level 2 added to the same play.
  * mods:   every weapon mod on a lone level-3 weapon, against the same weapon without it (no other weapon is taken).
+ *           A fifth argument limits it to the named weapons, as a comma separated list.
  */
 import { applyCard } from '../../src/sim/progression.ts';
 import { DUTY_IDS, MAX_PERK_LEVEL, MODS, PERK_IDS, type BaseWeaponId, type Card, type World } from '../../src/sim/index.ts';
@@ -93,7 +94,8 @@ if (kind === 'base') {
     row(`${id} lv2`, runs(diverse, (w) => { applyCard(w, { kind: 'duty', id, isNew: true }); applyCard(w, { kind: 'duty', id, isNew: false }); }), base);
   }
 } else {
-  const weapons = [...new Set(MODS.map((m) => m.weapon))] as BaseWeaponId[];
+  const only = process.argv[5] ? new Set(process.argv[5].split(',')) : null;
+  const weapons = ([...new Set(MODS.map((m) => m.weapon))] as BaseWeaponId[]).filter((id) => !only || only.has(id));
   const level3 = (w: World): void => { for (let k = 0; k < 2; k++) applyCard(w, { kind: 'weapon', id: w.weapons[0]!.id, isNew: false } as Card); };
   let printed = false;
   for (const weapon of weapons) {

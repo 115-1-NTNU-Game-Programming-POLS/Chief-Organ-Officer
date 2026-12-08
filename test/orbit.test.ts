@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barrelAngle, proteasomeRings, proteasomeSpin, shieldRings, shieldSpin } from '../src/sim/orbit.ts';
+import { barrelAngle, orbitHit, proteasomeRings, proteasomeSpin, shieldRings, shieldSpin } from '../src/sim/orbit.ts';
 import { spawnShot } from '../src/sim/shots.ts';
 import { spawnEnemy } from '../src/sim/enemies.ts';
 import { COUNTER, EnemyType, MODS, MOD_BIT, peroxisome, PROTEASOME_MARKED, proteasome, protonpump, PUMP_BURST, type ModId } from '../src/sim/data.ts';
@@ -206,6 +206,31 @@ describe('proton pump', () => {
   it('is one of the starters a run can open with, and has every mod it is meant to', () => {
     expect(MODS.filter((m) => m.weapon === 'proteasome')).toHaveLength(5);
     expect(MODS.filter((m) => m.weapon === 'protonpump')).toHaveLength(5);
+  });
+});
+
+describe('the wide mods', () => {
+  it('grow the body of each barrel or shield along with the orbit, so a longer track does not just thin the coverage', () => {
+    for (const [id, wide] of [['proteasome', 'proteasome.wide'], ['peroxisome', 'peroxisome.wide']] as const) {
+      const plain = armed(id, 3), big = armed(id, 3, [wide]);
+      expect(orbitHit(big.weapons[0]!) / orbitHit(plain.weapons[0]!)).toBeCloseTo(1.35, 9);
+      const ring = (w: World) => (id === 'proteasome' ? proteasomeRings(w, w.weapons[0]!) : shieldRings(w, w.weapons[0]!))[0]!.radius;
+      expect(ring(big) / ring(plain)).toBeCloseTo(1.35, 9);
+    }
+  });
+
+  it('let a barrel reach an enemy that the plain one misses', () => {
+    const reachable = (mods: readonly ModId[]): number => {
+      const w = armed('proteasome', 3, mods);
+      const radius = proteasomeRings(w, w.weapons[0]!)[0]!.radius;
+      spawnEnemy(w, EnemyType.Collector, radius + 1.3, 0);
+      w.enemies.hp[0] = 1e6;
+      const hp0 = w.enemies.hp[0]!;
+      for (let k = 0; k < 360; k++) { w.player.invuln = 1; stepWorld(w, idle); w.enemies.x[0] = radius + 1.3; w.enemies.z[0] = 0; w.enemies.px[0] = radius + 1.3; w.enemies.pz[0] = 0; }
+      return hp0 - w.enemies.hp[0]!;
+    };
+    expect(reachable([])).toBe(0);
+    expect(reachable(['proteasome.wide'])).toBeGreaterThan(0);
   });
 });
 

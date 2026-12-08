@@ -31,6 +31,12 @@ export function shieldRings(w: World, wp: Pick<WeaponState, 'level' | 'mods'>): 
   return [{ count, radius, dir: -1, speed: 1 }];
 }
 
+/** Reach of one barrel or shield; the wide mods grow the body along with the orbit, since a larger track alone only thins the coverage. */
+export function orbitHit(wp: Pick<WeaponState, 'id' | 'level' | 'mods'>): number {
+  if (wp.id === 'peroxisome') return peroxisome(wp.level).hit * (hasMod(wp, 'peroxisome.wide') ? 1.35 : 1);
+  return proteasome(wp.level).hit * (hasMod(wp, 'proteasome.wide') ? 1.35 : 1);
+}
+
 export const orbitRings = (w: World, wp: Pick<WeaponState, 'id' | 'level' | 'mods'>): OrbitRing[] => (wp.id === 'peroxisome' ? shieldRings(w, wp) : proteasomeRings(w, wp));
 
 /** Radians per second of the inner ring. A weapon is slowed by suppression and quickened by a lower cooldown stat like any other. */

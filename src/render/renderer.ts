@@ -3,9 +3,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import {
-  ADVANCE_DEF, BLAST_WARNING, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, DT, hasMod, LANDMARK_LIFE, LANES, protonpump, REST_STAND, type CharacterId, type SimEvent, type World,
+  ADVANCE_DEF, BLAST_WARNING, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, DT, hasMod, LANDMARK_LIFE, LANES, peroxisome, protonpump, proteasome, REST_STAND, type CharacterId, type SimEvent, type World,
 } from '../sim/index.ts';
-import { barrelAngle, proteasomeRings, proteasomeSpin, shieldRings, shieldSpin } from '../sim/orbit.ts';
+import { barrelAngle, orbitHit, proteasomeRings, proteasomeSpin, shieldRings, shieldSpin } from '../sim/orbit.ts';
 import { createMitochondrion, type Mitochondrion } from './organelle.ts';
 import { createAvatar, type Avatar } from './avatar.ts';
 import { DualBloomPass } from './dualbloom.ts';
@@ -344,12 +344,13 @@ export class GameRenderer {
       if (wp.id !== 'proteasome' || w.timers.disarm > 0) continue;
       const tint = skinColor(wp.skin, [1.0, 0.78, 0.4]);
       const phase = wp.aux + proteasomeSpin(w, wp) * alpha * DT;
+      const grow = orbitHit(wp) / proteasome(wp.level).hit;
       for (const ring of proteasomeRings(w, wp)) {
         for (let k = 0; k < ring.count; k++) {
           const a = barrelAngle(ring, k, phase);
           const along = ring.dir;
           const th = Math.atan2(-Math.cos(a) * along * SIN_PITCH, -Math.sin(a) * along);
-          put(px + Math.cos(a) * ring.radius, 0.8, pz + Math.sin(a) * ring.radius, 2.3, tint[0]!, tint[1]!, tint[2]!, 5 + (((th / (Math.PI * 2)) % 1) + 1) % 1 * 0.999);
+          put(px + Math.cos(a) * ring.radius, 0.8, pz + Math.sin(a) * ring.radius, 2.3 * grow, tint[0]!, tint[1]!, tint[2]!, 5 + (((th / (Math.PI * 2)) % 1) + 1) % 1 * 0.999);
         }
       }
     }
@@ -357,10 +358,11 @@ export class GameRenderer {
       if (wp.id !== 'peroxisome' || w.timers.disarm > 0) continue;
       const tint = skinColor(wp.skin, [0.4, 0.95, 1.0]);
       const phase = wp.aux + shieldSpin(w, wp) * alpha * DT;
+      const grow = orbitHit(wp) / peroxisome(wp.level).hit;
       for (const ring of shieldRings(w, wp)) {
         for (let k = 0; k < ring.count; k++) {
           const a = barrelAngle(ring, k, phase);
-          put(px + Math.cos(a) * ring.radius, 0.8, pz + Math.sin(a) * ring.radius, 2.0, tint[0]!, tint[1]!, tint[2]!, 2);
+          put(px + Math.cos(a) * ring.radius, 0.8, pz + Math.sin(a) * ring.radius, 2.0 * grow, tint[0]!, tint[1]!, tint[2]!, 2);
         }
       }
     }
