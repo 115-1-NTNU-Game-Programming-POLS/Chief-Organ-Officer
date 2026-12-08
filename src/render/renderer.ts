@@ -28,7 +28,7 @@ const CYTOPLASM_PARTICLES = 70;
 const CYTOPLASM_DYES = [[0.09, 0.27, 0.29], [0.27, 0.13, 0.21]] as const;
 const hash01 = (n: number): number => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
 const ORBIT_TINT = { proteasome: [1.0, 0.78, 0.4], peroxisome: [0.4, 0.95, 1.0], clathrin: [0.7, 1.0, 0.45] } as const;
-const ENEMY_SIZE = [2.0, 1.7, 1.9, 2.5, 3.0, 7.0, 2.1, 2.7, 2.4, 2.7] as const;
+const ENEMY_SIZE = [2.0, 1.7, 1.9, 2.5, 3.0, 7.0, 2.1, 2.7, 2.4, 2.7, 3.0, 2.7] as const;
 
 function noiseNormalMap(size: number): THREE.DataTexture {
   const hash = (x: number, y: number, seed: number): number => {
@@ -402,6 +402,7 @@ export class GameRenderer {
     }
     const pr = w.projectiles;
     const ligase = skinColor(w.weapons.find((x) => x.id === 'antibody')?.skin ?? 0, [0.55, 1.0, 0.85]);
+    const coat = skinColor(w.weapons.find((x) => x.id === 'gbp')?.skin ?? 0, [1.0, 0.55, 0.9]);
     for (let i = 0; i < pr.n; i++) {
       if (pr.kind[i] === 1) {
         put(pr.x[i]!, 0.7, pr.z[i]!, 1.1, 0.95, 0.97, 1.0, 2);
@@ -410,7 +411,8 @@ export class GameRenderer {
       }
       const th = Math.atan2(-pr.vz[i]! * SIN_PITCH, pr.vx[i]!);
       const packed = 3 + (((th / (Math.PI * 2)) % 1) + 1) % 1 * 0.999;
-      put(pr.x[i]!, 0.8, pr.z[i]!, pr.kind[i] === 2 ? 2.6 : 2.0, ligase[0]!, ligase[1]!, ligase[2]!, packed);
+      const tint = pr.kind[i]! >= 3 ? coat : ligase;
+      put(pr.x[i]!, 0.8, pr.z[i]!, pr.kind[i] === 4 ? 3.0 : pr.kind[i] === 3 ? 2.4 : pr.kind[i] === 2 ? 2.6 : 2.0, tint[0]!, tint[1]!, tint[2]!, packed);
     }
     for (const wp of w.weapons) {
       if (!isOrbit(wp.id) || w.timers.disarm > 0) continue;
@@ -460,11 +462,13 @@ export class GameRenderer {
     }
     const z = w.zones;
     const netColor = skinColor(w.weapons.find((x) => x.id === 'nets')?.skin ?? 0, [0.35, 0.8, 1.0]);
+    const leashColor = skinColor(w.weapons.find((x) => x.id === 'tetherin')?.skin ?? 0, [0.95, 0.85, 0.35]);
     for (let i = 0; i < z.n; i++) {
       const life = z.life[i]!;
       const prog = life > 0.8 ? 0.2 : 0.2 + 0.8 * (1 - life / 0.8);
       if (z.kind[i] === 2) continue;
-      if (z.kind[i] === 1) put(6, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, life < 0.6 ? 1 - life / 0.6 : 0, 1.0, [1.0, 0.28, 0.4]);
+      if (z.kind[i] === 4) put(17, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, life < 0.6 ? 1 - life / 0.6 : 0, z.delay[i]! > 0 ? 0.5 : 1.0, leashColor);
+      else if (z.kind[i] === 1) put(6, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, life < 0.6 ? 1 - life / 0.6 : 0, 1.0, [1.0, 0.28, 0.4]);
       else put(3, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, prog, z.delay[i]! > 0 ? 0.5 : 1.0, netColor);
     }
     for (const wp of w.weapons) {

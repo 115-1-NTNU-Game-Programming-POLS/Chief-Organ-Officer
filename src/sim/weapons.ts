@@ -7,7 +7,7 @@ const PLUG_DAMAGE = 1;
 import { contactScale, hpScale } from './difficulty.ts';
 import {
   ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, chaperone, CLATHRIN_COAT_SLOW, complement, cortisol, cough, cytokine, ENEMY_DEFS, fever, hasDutyMod, hasMod, inflammation, isStrong, macrophage, MACROPHAGE_SHOVE, nets, ORBIT_SHOVE, plug, present,
-  PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, summon,
+  PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, summon, gbp, GBP_PIERCE, GBP_REACH, TETHER, tetherin, EnemyType,
   type BaseWeaponId, type DutyModId, type ModId, type StrongWeaponId,
 } from './data.ts';
 import { damageEnemy, hurtPlayer, pushEvent } from './combat.ts';
@@ -187,6 +187,65 @@ function fire(w: World, wp: BaseWeapon): boolean {
       }
       return taken.length > 0;
     }
+    case 'tetherin': {
+      const a = tetherin(lv), radius = a.radius * s.area * (hasMod(wp, 'tetherin.wide') ? 1.4 : 1);
+      const life = a.life * (hasMod(wp, 'tetherin.long') ? 1.7 : 1);
+      const count = a.count + (hasMod(wp, 'tetherin.twin') ? 2 : 0);
+      const cnt = queryGrid(w.grid, e.x, e.z, p.x, p.z, TETHER.reach, w.scratch);
+      let placed = 0;
+      for (let n = 0; n < count && w.zones.n < MAX_ZONES; n++) {
+        // Nearest first, with a budding virus counted as nearer than it is; a spot already under a leash this throw is skipped.
+        let best = -1, bestScore = Infinity;
+        for (let k = 0; k < cnt; k++) {
+          const i = w.scratch[k]!;
+          if (!e.alive[i] || e.type[i] === EnemyType.Boss) continue;
+          let covered = false;
+          for (let q = w.zones.n - placed; q < w.zones.n; q++) {
+            if (Math.hypot(e.x[i]! - w.zones.x[q]!, e.z[i]! - w.zones.z[q]!) < radius * 0.8) { covered = true; break; }
+          }
+          if (covered) continue;
+          const score = Math.hypot(e.x[i]! - p.x, e.z[i]! - p.z) * (e.type[i] === EnemyType.Sneezer ? TETHER.shooterFirst : 1);
+          if (score < bestScore) { bestScore = score; best = i; }
+        }
+        if (best < 0) break;
+        const z = w.zones, k = z.n++;
+        z.kind[k] = 4;
+        z.x[k] = e.x[best]!; z.z[k] = e.z[best]!; z.r[k] = radius; z.life[k] = life; z.delay[k] = 0.2; z.tick[k] = 0;
+        pushEvent(w, { t: 'netThrow', x: p.x, z: p.z, tx: z.x[k]!, tz: z.z[k]!, radius, skin });
+        placed++;
+      }
+      return placed > 0;
+    }
+    case 'gbp': {
+      const a = gbp(lv);
+      const count = a.count + (hasMod(wp, 'gbp.volley') ? 2 : 0);
+      const pierce = GBP_PIERCE + (hasMod(wp, 'gbp.pierce') ? 2 : 0);
+      const dmg = a.dmg * (hasMod(wp, 'gbp.heavy') ? 1.5 : 1);
+      const kind = hasMod(wp, 'gbp.rupture') ? 4 : 3;
+      const cnt = queryGrid(w.grid, e.x, e.z, p.x, p.z, GBP_REACH, w.scratch);
+      if (cnt === 0) return false;
+      const taken: number[] = [];
+      for (let shot = 0; shot < count && w.projectiles.n < MAX_PROJECTILES; shot++) {
+        // It goes for the toughest enemy in reach, the one the other weapons chip at longest.
+        let best = -1, bestHp = -Infinity;
+        for (let k = 0; k < cnt; k++) {
+          const i = w.scratch[k]!;
+          if (!e.alive[i] || taken.includes(i)) continue;
+          if (e.hp[i]! > bestHp) { bestHp = e.hp[i]!; best = i; }
+        }
+        if (best < 0) break;
+        taken.push(best);
+        const dir = Math.atan2(e.z[best]! - p.z, e.x[best]! - p.x);
+        const pr = w.projectiles, j = pr.n++;
+        pr.kind[j] = kind;
+        pr.x[j] = p.x; pr.z[j] = p.z;
+        pr.vx[j] = Math.cos(dir) * a.speed; pr.vz[j] = Math.sin(dir) * a.speed;
+        pr.life[j] = 2.8; pr.dmg[j] = dmg; pr.pierce[j] = pierce; pr.mark[j] = 0;
+        pr.targetUid[j] = e.uid[best]!; pr.lastUid[j] = 0;
+        pushEvent(w, { t: 'shot', x: p.x, z: p.z, skin });
+      }
+      return taken.length > 0;
+    }
   }
 }
 
@@ -200,10 +259,13 @@ const COOLDOWN: Record<BaseWeaponId, (lv: number) => number> = {
   peroxisome: () => 0,
   clathrin: () => 0,
   protonpump: (lv) => protonpump(lv).cd,
+  tetherin: (lv) => tetherin(lv).cd,
+  gbp: (lv) => gbp(lv).cd,
 };
 
 const RAPID: Partial<Record<BaseWeaponId, ModId>> = {
   macrophage: 'macrophage.rapid', complement: 'complement.rapid', inflammation: 'inflammation.rapid', nets: 'nets.rapid', antibody: 'antibody.swift', protonpump: 'protonpump.rapid',
+  tetherin: 'tetherin.rapid', gbp: 'gbp.swift',
 };
 
 function cooldownMul(w: World, wp: BaseWeapon): number {
@@ -487,13 +549,14 @@ export function updateProjectiles(w: World, dt: number): void {
           break;
         }
         if (e.uid[i] === pr.lastUid[k]) continue;
-        damageEnemy(w, i, pr.dmg[k]!, { src: 'antibody', mark: pr.mark[k]!, knock: 0.15, kx: pr.vx[k]! * 0.1, kz: pr.vz[k]! * 0.1 });
+        const src = pr.kind[k]! >= 3 ? 'gbp' : 'antibody';
+        damageEnemy(w, i, pr.dmg[k]!, { src, mark: pr.mark[k]!, knock: 0.15, kx: pr.vx[k]! * 0.1, kz: pr.vz[k]! * 0.1 });
         pr.lastUid[k] = e.uid[i]!;
-        if (pr.kind[k] === 2) {
+        if (pr.kind[k] === 2 || pr.kind[k] === 4) {
           const hx = e.x[i]!, hz = e.z[i]!, near = queryGrid(w.grid, e.x, e.z, hx, hz, SPLASH_RADIUS, w.scratch);
           for (let s = 0; s < near; s++) {
             const o = w.scratch[s]!;
-            if (o !== i && e.alive[o]) damageEnemy(w, o, pr.dmg[k]! * 0.5, { src: 'antibody', area: true });
+            if (o !== i && e.alive[o]) damageEnemy(w, o, pr.dmg[k]! * 0.5, { src, area: true });
           }
         }
         if (pr.pierce[k]! > 0) pr.pierce[k] = pr.pierce[k]! - 1;
@@ -513,6 +576,12 @@ export function updateProjectiles(w: World, dt: number): void {
   }
 }
 
+/** What one beat of a leash deals: the weapon's own numbers, since a zone carries none. */
+function leashDamage(w: World): number {
+  const wp = w.weapons.find((x) => x.id === 'tetherin');
+  return tetherin(wp?.level ?? 1).dmg * (wp && hasMod(wp, 'tetherin.heavy') ? 1.6 : 1);
+}
+
 export function updateZones(w: World, dt: number): void {
   const z = w.zones, e = w.enemies;
   for (let k = z.n - 1; k >= 0; k--) {
@@ -524,6 +593,7 @@ export function updateZones(w: World, dt: number): void {
       const strike = z.tick[k]! <= 0;
       const plugged = z.kind[k] === 1;
       const bile = z.kind[k] === 2;
+      const leash = z.kind[k] === 4;
       if (strike) z.tick[k] = bile ? BILE_TICK : 0.5;
       if (bile && strike) {
         const dx = w.player.x - z.x[k]!, dz = w.player.z - z.z[k]!;
@@ -538,6 +608,11 @@ export function updateZones(w: World, dt: number): void {
             const dx = e.x[i]! - z.x[k]!, dz = e.z[i]! - z.z[k]!;
             if (dx * dx + dz * dz < z.r[k]! * z.r[k]!) damageEnemy(w, i, BILE_ENEMY_DAMAGE * hpScale(w.time), { area: true, raw: true });
           }
+          continue;
+        }
+        if (leash) {
+          if (e.type[i] !== EnemyType.Boss) e.pin[i] = Math.max(e.pin[i]!, TETHER.pin);
+          if (strike) damageEnemy(w, i, leashDamage(w), { src: 'tetherin', area: true });
           continue;
         }
         if (plugged) {

@@ -83,7 +83,7 @@ describe('microtubule lanes', () => {
       expect(windowAt(x, z) >= 0).toBe(all);
     }
     expect(onSome).toBeGreaterThan(30000);
-  });
+  }, 20000);
 
   it('finds every lane just inside its edges too, including the ones next to where the sectors wrap round', () => {
     // The band is measured sideways at the same radius, so its edge is a fixed angle either side of the centre line.

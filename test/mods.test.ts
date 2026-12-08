@@ -154,6 +154,31 @@ function probe(id: BaseWeaponId, mods: readonly ModId[]): Probe {
       const { hit } = pinned(fight, [polar(2, 0), polar(4.4, 90), polar(5.8, 180)], 150);
       return { inner: hit[0]!, mid: hit[1]!, outer: hit[2]!, slow, cd };
     }
+    case 'tetherin': {
+      const w = armed(id, mods, 3);
+      for (const a of [0, 60, 120, 180, 240, 300]) put(w, ...polar(5, a));
+      tick(w);
+      const first = { zones: w.zones.n, radius: w.zones.r[0]!, life: w.zones.life[0]!, cd: w.weapons[0]!.cd };
+      const f = armed(id, mods, 3);
+      const t = put(f, 8, 0);
+      const hp0 = f.enemies.hp[t]!;
+      let held = 0;
+      for (let k = 0; k < 90; k++) { tick(f); if (f.enemies.pin[t]! > 0) held++; }
+      return { ...first, dmg: hp0 - f.enemies.hp[t]!, held };
+    }
+    case 'gbp': {
+      const w = armed(id, mods, 3);
+      w.enemies.hp[put(w, 4, 0)] = 100;
+      const b = put(w, 4, 1.2);
+      w.enemies.hp[b] = 30;
+      for (const [x, z] of [[-6, 0], [-6, 2], [-6, -2], [-3, 6]]) put(w, x!, z!);
+      const hp0 = w.enemies.hp[b]!;
+      tick(w);
+      const pr = w.projectiles;
+      const out = { shots: pr.n, pierce: pr.pierce[0]!, dmg: pr.dmg[0]!, kind: pr.kind[0]!, cd: w.weapons[0]!.cd };
+      tick(w, 45);
+      return { ...out, splash: hp0 - w.enemies.hp[b]! };
+    }
   }
 }
 
@@ -209,6 +234,16 @@ const EXPECT: Record<ModId, (m: Probe, b: Probe) => boolean> = {
   'protonpump.rapid': (m, b) => m.cd < b.cd * 0.8 && m.inner > b.inner,
   'protonpump.sticky': (m, b) => m.slow > 0.3 && b.slow === 0,
   'protonpump.burst': (m, b) => m.outer > 0 && b.outer === 0,
+  'tetherin.heavy': (m, b) => m.dmg > b.dmg * 1.4,
+  'tetherin.wide': (m, b) => m.radius > b.radius * 1.3,
+  'tetherin.twin': (m, b) => m.zones === b.zones + 2,
+  'tetherin.rapid': (m, b) => m.cd < b.cd * 0.8,
+  'tetherin.long': (m, b) => m.life > b.life * 1.4,
+  'gbp.heavy': (m, b) => m.dmg > b.dmg * 1.4,
+  'gbp.volley': (m, b) => m.shots === b.shots + 2,
+  'gbp.swift': (m, b) => m.cd < b.cd * 0.8,
+  'gbp.rupture': (m, b) => m.kind === 4 && b.kind === 3 && m.splash > b.splash,
+  'gbp.pierce': (m, b) => m.pierce === b.pierce + 2,
 };
 
 describe('weapon mods', () => {
@@ -245,6 +280,11 @@ describe('weapon mods', () => {
     expect(base.clathrin.mid).toBe(0);
     expect(base.clathrin.rings).toBe(1);
     expect(base.clathrin.push).toBeGreaterThan(base.proteasome.push);
+    expect(base.tetherin.zones).toBe(2);
+    expect(base.tetherin.held).toBeGreaterThan(60);
+    expect(base.tetherin.dmg).toBeGreaterThan(0);
+    expect(base.gbp.shots).toBe(2);
+    expect(base.gbp.dmg).toBeGreaterThan(base.antibody.dmg);
   });
 
   it('applies a mod card to the weapon and gives it the mod skin', () => {

@@ -2,7 +2,7 @@ import {
   BACTERIA_REFORM_DELAY, BLAST_WARNING, BOSS_EVERY, BOSS_FIRST_AT, BOSS_PHASE_HP, BOSS_VICTORY_HEAL, bossBlastCount, bossHpFactor,
   COLONY_CELLS, COLONY_FIRST_AT, COUNTER, ENEMY_DEFS, EnemyType, HELPER_BOOST, HELPER_FIRST_AT, HELPER_MAX, HELPER_RADIUS,
   HELPER_RANGE_MAX, HELPER_RANGE_MIN, INVADER_FIRST_AT, LATENT_FIRST_AT, LISTERIA_EVERY, LISTERIA_FIRST_AT, LISTERIA_LUNGE, LISTERIA_WIND,
-  REFORM_SPAWN_HP_FACTOR, SHOT_DAMAGE, SHOT_SPEED, SNEEZER_EVERY, SNEEZER_FIRST_AT, SNEEZER_RANGE_MAX, SNEEZER_RANGE_MIN,
+  MTB_FIRST_AT, REFORM_SPAWN_HP_FACTOR, SALMONELLA_COPY_HP, SALMONELLA_EVERY, SALMONELLA_FIRST_AT, SALMONELLA_MAX, SHOT_DAMAGE, SHOT_SPEED, SNEEZER_EVERY, SNEEZER_FIRST_AT, SNEEZER_RANGE_MAX, SNEEZER_RANGE_MIN,
   VIRION_FIRST_AT, WEAPON_IDS, type EnemyTypeId,
 } from '../sim/index.ts';
 import { hpScale } from '../sim/difficulty.ts';
@@ -68,6 +68,16 @@ const INFO: Record<EnemyTypeId, EnemyInfo> = {
     role: '敵群增益', color: '#c1acf9', firstAt: HELPER_FIRST_AT,
     behavior: `通常離角色約 ${HELPER_RANGE_MIN}～${HELPER_RANGE_MAX} 公尺，場上最多 ${HELPER_MAX} 隻。圈內 ${HELPER_RADIUS} 公尺的其他敵人移速提高 ${PERCENT(HELPER_BOOST - 1)}%，Boss 與輔助病毒除外。`,
     advice: '優先清掉光環中心的輔助病毒，附近敵人的加速就會消失。',
+  },
+  [EnemyType.Mycobacterium]: {
+    role: '厚壁坦克', color: '#eb528c', firstAt: MTB_FIRST_AT,
+    behavior: `移動很慢，但生命多、碰到時很痛，基礎生命是入侵細菌的 ${ENEMY_DEFS[EnemyType.Mycobacterium]!.hp / ENEMY_DEFS[EnemyType.Opportunist]!.hp} 倍。原型結核分枝桿菌生長緩慢，細胞壁含蠟質的分枝菌酸，所以遊戲裡它又慢又耐打。`,
+    advice: '它走得慢，邊退邊打就好；溶酶體與質子幫浦對它效果差，改用泛素標記、自噬體或其他武器。',
+  },
+  [EnemyType.Salmonella]: {
+    role: '複製增生', color: '#40d9cc', firstAt: SALMONELLA_FIRST_AT,
+    behavior: `約每 ${SALMONELLA_EVERY} 秒分裂一次，場上最多 ${SALMONELLA_MAX} 隻；分出的新菌只有 ${PERCENT(SALMONELLA_COPY_HP)}% 生命。被減速時分裂也會變慢。原型沙門氏菌能在腸上皮細胞的細胞質裡大量增殖。`,
+    advice: '放著不管會越積越多，優先處理；範圍武器可以一次清掉分出的小菌。泛素標記、自噬體與 GBP 都對它有效。',
   },
 };
 

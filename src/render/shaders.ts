@@ -107,6 +107,24 @@ export function createEnemyMaterial(portrait = false): THREE.ShaderMaterial {
             vec2 dir = vec2(cos(a), sin(a));
             d = min(d, sdCapsule(p, dir * 0.36, dir * 0.6, 0.014));
           }
+        } else if (vType > 10.5) {    // salmonella: a short rod with flagella all round it, waving, and the nucleoid showing through
+          col = vec3(0.25, 0.85, 0.8);
+          p = rot(t * 0.3 + ph * 6.28) * p;
+          d = sdCapsule(p, vec2(-0.09, 0.0), vec2(0.09, 0.0), 0.17);
+          for (int k = 0; k < 7; k++) {
+            float fk = float(k);
+            vec2 q = rot(fk * 0.8976 + 0.3) * p;
+            if (q.x > 0.16 && q.x < 0.82) d = min(d, abs(q.y - 0.06 * sin(q.x * 11.0 - t * 8.0 + fk * 1.3)) * 0.8 - 0.012);
+          }
+          core = smoothstep(0.07, -0.07, sdCapsule(p, vec2(-0.05, 0.0), vec2(0.05, 0.0), 0.06));
+        } else if (vType > 9.5) {     // tuberculosis bacillus: a long, slightly bent rod inside a thick waxy wall, with granules along it
+          col = vec3(0.92, 0.32, 0.55);
+          p = rot(t * 0.2 + ph * 6.28) * p;
+          p.y -= 0.4 * p.x * p.x;
+          float rod = sdCapsule(p, vec2(-0.36, 0.0), vec2(0.36, 0.0), 0.2);
+          d = rod;
+          seam = smoothstep(0.03, 0.0, abs(rod + 0.06)) * 0.4;
+          for (int k = 0; k < 4; k++) core = max(core, smoothstep(0.05, -0.05, length(p - vec2(-0.255 + 0.17 * float(k), 0.0)) - 0.04));
         } else if (vType > 8.5) {     // helper virus: a hexagonal capsid ringed by a slowly turning crown of small particles that shows the aura it gives off
           col = vec3(0.7, 0.55, 1.0);
           p = rot(t * 0.25) * p;
@@ -339,6 +357,11 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           vec2 f = fract(pc) - 0.5 - (hash22(id) - 0.5) * 0.5;
           float dots = smoothstep(0.26, 0.06, length(f)) * step(0.4, hash21(id));
           v = (dots * 1.0 + 0.06) * inside * (1.0 - r * 0.55) * (1.0 - prog) * step(r, 1.0);
+        } else if (kind > 16.5) {               // tetherin: a rim with short stalks that pull inward from it, and a faint fill that fades as the leash lets go
+          float rimT = smoothstep(0.06, 0.0, abs(r - 0.94));
+          float stalk = smoothstep(0.78, 1.0, cos(ang * 7.0 + 0.4 * sin(uTime * 2.0 + ang * 3.0)));
+          float reachT = step(0.4, r) * step(r, 0.94) * (0.55 + 0.45 * sin(r * 22.0 - uTime * 5.0));
+          v = (rimT * 0.85 + stalk * reachT * 0.7 + (1.0 - r) * 0.12) * step(r, 1.0) * (1.0 - prog);
         } else if (kind > 15.5) {               // stress response: a slow outer boundary and contracting inner bands
           float outer = 1.0 - smoothstep(0.009, 0.031, abs(r - sqrt(prog)));
           float inner = 1.0 - smoothstep(0.006, 0.028, abs(r - 0.58 * (1.0 - prog)));

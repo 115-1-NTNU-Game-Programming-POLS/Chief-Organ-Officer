@@ -1,7 +1,7 @@
 import {
   ADVANCE_AT, ADVANCE_DEFS, adrenaline, antibody, BASE_WEAPON_IDS, chaperone, CHARACTER_IDS, clathrin, complement, cortisol, cough, cytokine, DECISIONS, DUTY_IDS, DUTY_MODS,
   DUTY_MOD_MIN_LEVEL, fever, hasDutyMod, hasMod, inflammation, macrophage, MAX_DUTIES, MAX_DUTY_LEVEL, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MAX_PERK_LEVEL,
-  MAX_WEAPON_LEVEL, MAX_WEAPONS, MOD_MIN_LEVEL, modCount, MODS, nets, peroxisome, PERK_IDS, plug, present, proteasome, protonpump, STRONG_WEAPON_IDS, summon,
+  MAX_WEAPON_LEVEL, MAX_WEAPONS, MOD_MIN_LEVEL, modCount, MODS, nets, peroxisome, tetherin, gbp, PERK_IDS, plug, present, proteasome, protonpump, STRONG_WEAPON_IDS, summon,
   UPGRADES_PER_DECISION, weaponSlotsUsed, type DutyId, type WeaponId, type World,
 } from '../sim/index.ts';
 import {
@@ -54,6 +54,8 @@ const WEAPON_ROWS: Record<WeaponId, Row[]> = {
   protonpump: [['傷害', (l) => protonpump(l).dmg], ['半徑', (l) => protonpump(l).radius, ' 公尺']],
   peroxisome: [['數量', (l) => peroxisome(l).count, ' 個', 0], ['軌道半徑', (l) => peroxisome(l).radius, ' 公尺'], ['傷害', (l) => peroxisome(l).dmg]],
   clathrin: [['數量', (l) => clathrin(l).count, ' 個', 0], ['軌道半徑', (l) => clathrin(l).radius, ' 公尺'], ['傷害', (l) => clathrin(l).dmg]],
+  tetherin: [['傷害', (l) => tetherin(l).dmg], ['半徑', (l) => tetherin(l).radius, ' 公尺'], ['持續', (l) => tetherin(l).life, ' 秒'], ['冷卻', (l) => tetherin(l).cd, ' 秒']],
+  gbp: [['傷害', (l) => gbp(l).dmg], ['冷卻', (l) => gbp(l).cd, ' 秒', 2]],
   cytokine: [['傷害', (l) => cytokine(l).dmg], ['半徑', (l) => cytokine(l).radius, ' 公尺'], ['過度活化', (l) => cytokine(l).side, ' 秒']],
   cortisol: [['傷害', (l) => cortisol(l).dmg], ['半徑', (l) => cortisol(l).radius, ' 公尺'], ['受抑', (l) => cortisol(l).suppress, ' 秒']],
 };

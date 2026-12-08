@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { chooseCard, createGame, stepWorld, type World } from '../src/sim/index.ts';
 import { CAUSE_COUNT, ENEMY_DEFS, EnemyType } from '../src/sim/data.ts';
-import { HELPER_BOOST, HELPER_FIRST_AT, HELPER_MAX, HELPER_RADIUS, LISTERIA_EVERY, LISTERIA_FIRST_AT, LISTERIA_LUNGE, LISTERIA_WIND } from '../src/sim/config.ts';
+import {
+  HELPER_BOOST, HELPER_FIRST_AT, HELPER_MAX, HELPER_RADIUS, LISTERIA_EVERY, LISTERIA_FIRST_AT, LISTERIA_LUNGE, LISTERIA_WIND, MTB_FIRST_AT, SALMONELLA_COPY_HP,
+  SALMONELLA_EVERY, SALMONELLA_FIRST_AT, SALMONELLA_MAX,
+} from '../src/sim/config.ts';
+import { hpScale } from '../src/sim/difficulty.ts';
 import { spawnEnemy, updateSpawner } from '../src/sim/enemies.ts';
 import { CAUSE_NAMES } from '../src/ui/text.ts';
 
@@ -200,5 +204,81 @@ describe('helper viruses', () => {
     }
     expect(minD).toBeGreaterThan(5);
     expect(Math.hypot(w.enemies.x[0]! - w.player.x, w.enemies.z[0]! - w.player.z)).toBeLessThan(10.5);
+  });
+});
+
+describe('tuberculosis bacilli and salmonella', () => {
+  const peak = (type: number, time: number): number => {
+    const w = quiet();
+    w.spawnAcc = 0;
+    let top = 0;
+    for (let k = 0; k < 9000; k++) {
+      w.time = time;
+      w.enemies.n = Math.min(w.enemies.n, 200);
+      updateSpawner(w, 1 / 60);
+      w.spawnAcc += 0.5;
+      top = Math.max(top, alive(w, type));
+    }
+    return top;
+  };
+
+  it('stay out of the mix before their time and join afterwards', () => {
+    expect(peak(EnemyType.Mycobacterium, MTB_FIRST_AT - 1)).toBe(0);
+    expect(peak(EnemyType.Mycobacterium, MTB_FIRST_AT + 300)).toBeGreaterThan(0);
+    expect(peak(EnemyType.Salmonella, SALMONELLA_FIRST_AT - 1)).toBe(0);
+    expect(peak(EnemyType.Salmonella, SALMONELLA_FIRST_AT + 300)).toBeGreaterThan(0);
+  });
+
+  it('make the tuberculosis bacillus the slowest and most durable bacterium', () => {
+    const mtb = ENEMY_DEFS[EnemyType.Mycobacterium]!;
+    for (const other of [EnemyType.Opportunist, EnemyType.Listeria, EnemyType.Salmonella]) {
+      expect(mtb.speed).toBeLessThan(ENEMY_DEFS[other]!.speed);
+      expect(mtb.hp).toBeGreaterThan(ENEMY_DEFS[other]!.hp * 2);
+    }
+  });
+
+  const farm = (n: number): World => {
+    const w = quiet();
+    w.time = SALMONELLA_FIRST_AT + 100;
+    for (let k = 0; k < n; k++) spawnEnemy(w, EnemyType.Salmonella, 20 + k * 0.01, 20);
+    return w;
+  };
+  const runFor = (w: World, seconds: number): void => {
+    for (let k = 0; k < seconds * 60; k++) {
+      w.player.invuln = 1;
+      w.player.x = 0; w.player.z = 0;
+      stepWorld(w, idle);
+    }
+  };
+
+  it('splits in two about every SALMONELLA_EVERY seconds, the copy with a fraction of the hit points', () => {
+    const w = farm(1);
+    w.enemies.cd[0] = SALMONELLA_EVERY;
+    const full = w.enemies.hp[0]!;
+    runFor(w, SALMONELLA_EVERY - 0.5);
+    expect(alive(w, EnemyType.Salmonella)).toBe(1);
+    runFor(w, 1);
+    expect(alive(w, EnemyType.Salmonella)).toBe(2);
+    const hps = [0, 1].map((i) => w.enemies.hp[i]!).sort((a, b) => a - b);
+    expect(hps[0]).toBeCloseTo(ENEMY_DEFS[EnemyType.Salmonella]!.hp * hpScale(w.time) * SALMONELLA_COPY_HP, 0);
+    expect(hps[1]).toBeCloseTo(full, 5);
+  });
+
+  it('never grows past the cap, and a slowed one divides later', () => {
+    const w = farm(SALMONELLA_MAX);
+    for (let i = 0; i < w.enemies.n; i++) w.enemies.cd[i] = 0.01;
+    runFor(w, SALMONELLA_EVERY * 4);
+    expect(alive(w, EnemyType.Salmonella)).toBe(SALMONELLA_MAX);
+
+    const slowed = farm(1), plain = farm(1);
+    slowed.enemies.cd[0] = plain.enemies.cd[0] = 3;
+    for (let k = 0; k < 4.5 * 60; k++) {
+      slowed.enemies.slow[0] = 1;
+      slowed.player.invuln = plain.player.invuln = 1;
+      stepWorld(slowed, idle);
+      stepWorld(plain, idle);
+    }
+    expect(alive(plain, EnemyType.Salmonella)).toBe(2);
+    expect(alive(slowed, EnemyType.Salmonella)).toBe(1);
   });
 });

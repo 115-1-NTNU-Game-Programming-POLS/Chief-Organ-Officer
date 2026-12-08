@@ -1,5 +1,8 @@
-import { COLONY_FIRST_AT, HELPER_FIRST_AT, INVADER_FIRST_AT, LATENT_FIRST_AT, LISTERIA_FIRST_AT, SNEEZER_FIRST_AT, VIRION_FIRST_AT } from './config.ts';
-import { ENEMY_DEFS, EnemyType, INFECTION_MIX, type InfectionId } from './data.ts';
+import {
+  COLONY_FIRST_AT, HELPER_FIRST_AT, INVADER_FIRST_AT, LATENT_FIRST_AT, LISTERIA_FIRST_AT, MTB_FIRST_AT, SALMONELLA_FIRST_AT, SNEEZER_FIRST_AT,
+  VIRION_FIRST_AT,
+} from './config.ts';
+import { ENEMY_DEFS, EnemyType, INFECTION_MIX, type EnemyGroup, type InfectionId } from './data.ts';
 
 /** The weight of each enemy type in the spawn mix at time `t` of a run with this infection; zero for types that do not spawn at random. */
 export function spawnWeights(t: number, infection: InfectionId, helperRoom: boolean): number[] {
@@ -18,6 +21,8 @@ export function spawnWeights(t: number, infection: InfectionId, helperRoom: bool
   at(EnemyType.Colony, (u) => (u > COLONY_FIRST_AT ? 0.07 + Math.min(0.1, (u - COLONY_FIRST_AT) / 2000) : 0));
   at(EnemyType.Listeria, (u) => (u > LISTERIA_FIRST_AT ? 0.07 + Math.min(0.1, (u - LISTERIA_FIRST_AT) / 1800) : 0));
   at(EnemyType.Helper, (u) => (helperRoom && u > HELPER_FIRST_AT ? 0.04 + Math.min(0.06, (u - HELPER_FIRST_AT) / 3000) : 0));
+  at(EnemyType.Mycobacterium, (u) => (u > MTB_FIRST_AT ? 0.05 + Math.min(0.07, (u - MTB_FIRST_AT) / 2500) : 0));
+  at(EnemyType.Salmonella, (u) => (u > SALMONELLA_FIRST_AT ? 0.08 + Math.min(0.1, (u - SALMONELLA_FIRST_AT) / 1800) : 0));
   return out;
 }
 
@@ -46,5 +51,10 @@ function hpPerSpawn(weights: readonly number[]): number {
 export function infectionRate(t: number, infection: InfectionId): number {
   if (infection === 'mixed') return 1;
   const k = hpPerSpawn(spawnWeights(t, 'mixed', true)) / hpPerSpawn(spawnWeights(t, infection, true));
-  return Math.min(INFECTION_MIX.rateMax, Math.max(INFECTION_MIX.rateMin, k * (infection === 'bacterial' ? INFECTION_MIX.bacterialExtra : 1)));
+  return Math.min(INFECTION_MIX.rateMax, Math.max(INFECTION_MIX.rateMin, k));
+}
+
+/** Hit points of an enemy of this group in a run with this infection, as a multiple of its listed hit points. */
+export function infectionHp(infection: InfectionId, group: EnemyGroup): number {
+  return infection === 'bacterial' && group === 'bacterial' ? INFECTION_MIX.bacterialHp : 1;
 }

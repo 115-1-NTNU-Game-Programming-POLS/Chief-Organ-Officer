@@ -14,8 +14,8 @@ const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length
 const se = (xs: number[]): number => Math.sqrt(mean(xs.map((x) => (x - mean(xs)) ** 2)) / xs.length);
 
 const BUILDS: Record<string, WeaponId[]> = {
-  'bacteria build': ['macrophage', 'nets', 'protonpump', 'complement'],
-  'virus build': ['antibody', 'proteasome', 'peroxisome', 'inflammation'],
+  'bacteria build': ['macrophage', 'nets', 'complement', 'gbp'],
+  'virus build': ['antibody', 'proteasome', 'tetherin', 'cortisol'],
 };
 
 const saved = COUNTER.map((row) => ({ ...row }));

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { spawnEnemy } from '../src/sim/enemies.ts';
 import { ENEMY_DEFS, EnemyType, INFECTION_IDS, INFECTION_MIX, chooseCard, createGame, infectionFor, infectionRate, spawnWeights, stepWorld, type InfectionId, type World } from '../src/sim/index.ts';
 
-/** The spawn mix as it was before infections existed, kept here so the neutral infection can be checked against it. */
+/** The spawn mix as it was before infections existed (the ten enemies of that time), kept here so the neutral infection can be checked against it. */
 function legacy(t: number, helperRoom: boolean): number[] {
-  const out = new Array<number>(ENEMY_DEFS.length).fill(0);
+  const out = new Array<number>(EnemyType.Helper + 1).fill(0);
   out[EnemyType.Salesman] = 1;
   out[EnemyType.Flyer] = t > 40 ? 0.45 : 0;
   out[EnemyType.Opportunist] = t > 100 ? 0.4 + Math.min(0.4, (t - 100) / 600) : 0;
@@ -24,14 +25,14 @@ function groupShare(weights: number[], group: 'bacterial' | 'viral'): number {
 describe('infection', () => {
   it('leaves the spawn mix as it was before infections existed when the infection is mixed', () => {
     for (const t of [0, 39, 41, 120, 200, 300, 449, 451, 700, 1500]) {
-      for (const room of [true, false]) expect(spawnWeights(t, 'mixed', room)).toEqual(legacy(t, room));
+      for (const room of [true, false]) expect(spawnWeights(t, 'mixed', room).slice(0, EnemyType.Helper + 1)).toEqual(legacy(t, room));
     }
   });
 
   it('gives every enemy a group, and the groups follow what the enemy is', () => {
     const group = (type: number): string => ENEMY_DEFS[type]!.group;
     expect(group(EnemyType.Opportunist)).toBe('bacterial');
-    expect(group(EnemyType.Listeria)).toBe('bacterial');
+    for (const b of [EnemyType.Listeria, EnemyType.Mycobacterium, EnemyType.Salmonella]) expect(group(b)).toBe('bacterial');
     for (const v of [EnemyType.Flyer, EnemyType.Virus, EnemyType.Sneezer, EnemyType.Colony, EnemyType.Helper]) expect(group(v)).toBe('viral');
   });
 
@@ -62,10 +63,25 @@ describe('infection', () => {
         const k = infectionRate(t, inf);
         expect(k).toBeGreaterThanOrEqual(INFECTION_MIX.rateMin);
         expect(k).toBeLessThanOrEqual(INFECTION_MIX.rateMax);
-        if (k > INFECTION_MIX.rateMin && k < INFECTION_MIX.rateMax) expect(k * hpPer(spawnWeights(t, inf, true))).toBeCloseTo(base * (inf === 'bacterial' ? INFECTION_MIX.bacterialExtra : 1), 6);
+        if (k > INFECTION_MIX.rateMin && k < INFECTION_MIX.rateMax) expect(k * hpPer(spawnWeights(t, inf, true))).toBeCloseTo(base, 6);
       }
     }
     expect(infectionRate(600, 'viral')).toBeLessThan(0.9);
+  });
+
+  it('makes bacteria tougher in a bacterial infection only', () => {
+    const hp = (infection: InfectionId, type: number): number => {
+      const w = createGame(5, undefined, undefined, infection);
+      spawnEnemy(w, type, 20, 0);
+      return w.enemies.hp[0]!;
+    };
+    for (const type of [EnemyType.Opportunist, EnemyType.Mycobacterium, EnemyType.Salmonella]) {
+      expect(hp('bacterial', type) / hp('mixed', type)).toBeCloseTo(INFECTION_MIX.bacterialHp, 6);
+      expect(hp('viral', type)).toBe(hp('mixed', type));
+    }
+    for (const type of [EnemyType.Salesman, EnemyType.Flyer, EnemyType.Virus, EnemyType.Collector]) {
+      for (const infection of INFECTION_IDS) expect(hp(infection, type)).toBe(hp('mixed', type));
+    }
   });
 
   it('is picked from the seed alone, evenly, and without touching the run stream', () => {

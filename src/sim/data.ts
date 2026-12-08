@@ -1,4 +1,4 @@
-export const EnemyType = { Salesman: 0, Flyer: 1, Opportunist: 2, Virus: 3, Collector: 4, Boss: 5, Sneezer: 6, Colony: 7, Listeria: 8, Helper: 9 } as const;
+export const EnemyType = { Salesman: 0, Flyer: 1, Opportunist: 2, Virus: 3, Collector: 4, Boss: 5, Sneezer: 6, Colony: 7, Listeria: 8, Helper: 9, Mycobacterium: 10, Salmonella: 11 } as const;
 export type EnemyTypeId = (typeof EnemyType)[keyof typeof EnemyType];
 
 /** Which kind of infection an enemy belongs to: a run's infection makes its own group more common. Neutral enemies come with any. */
@@ -20,7 +20,8 @@ export interface EnemyDef {
  * The keys come from the predecessor's names; the cell version calls them: salesman = reactive oxygen,
  * flyer = virion, opportunist = invading bacterium, virus = latent virus, collector = backlash (renamed in a later
  * phase), boss = giant virus, sneezer = budding virus, colony = virus factory. The two added in the cell phase are named for
- * what they are: listeria rides an actin tail and lunges, helper is a helper virus that speeds up the enemies around it.
+ * what they are: listeria rides an actin tail and lunges, helper is a helper virus that speeds up the enemies around it,
+ * mycobacterium is the tuberculosis bacillus and salmonella splits in two while the field has room.
  */
 export const ENEMY_DEFS: readonly EnemyDef[] = [
   { key: 'salesman', group: 'neutral', hp: 5, speed: 2.2, radius: 0.45, contact: 4, xp: 1, immune: false, reforms: false },
@@ -33,6 +34,8 @@ export const ENEMY_DEFS: readonly EnemyDef[] = [
   { key: 'colony', group: 'viral', hp: 40, speed: 1.6, radius: 0.62, contact: 6, xp: 4, immune: false, reforms: false },
   { key: 'listeria', group: 'bacterial', hp: 14, speed: 1.9, radius: 0.42, contact: 6, xp: 3, immune: false, reforms: false },
   { key: 'helper', group: 'viral', hp: 30, speed: 1.8, radius: 0.5, contact: 4, xp: 6, immune: false, reforms: false },
+  { key: 'mycobacterium', group: 'bacterial', hp: 48, speed: 1.3, radius: 0.52, contact: 9, xp: 8, immune: false, reforms: false },
+  { key: 'salmonella', group: 'bacterial', hp: 12, speed: 2.1, radius: 0.4, contact: 5, xp: 3, immune: false, reforms: false },
 ];
 
 /** What a run's infection is: bacteria, viruses or both. `mixed` leaves the spawn mix as it was before infections existed. */
@@ -43,11 +46,12 @@ export const isInfection = (x: unknown): x is InfectionId => (INFECTION_IDS as r
 /**
  * How an infection reshapes the spawn mix. The group it names is `own` times as common and its enemies arrive `shift` seconds
  * earlier, the other group is `other` times as common; neutral enemies and the boss clock are untouched. The spawn rate is
- * then scaled to hold the hit points arriving per second at the mixed infection's level, within `rateMin` and `rateMax`;
- * a bacterial infection gets `bacterialExtra` on top, because most of the weapons have a counter for bacteria and the same
- * hit points are cleared faster (measured with the bots, see docs/balance.md).
+ * then scaled to hold the hit points arriving per second at the mixed infection's level, within `rateMin` and `rateMax`.
+ * Bacteria in a bacterial infection also carry `bacterialHp` times their hit points: most weapons have a counter for bacteria
+ * and the bot clears them faster, and more spawns only fed it more experience, so the toughness is what keeps the three
+ * infections of a similar length (measured with the bots, see docs/balance.md).
  */
-export const INFECTION_MIX = { own: 2.6, other: 0.25, shift: 60, rateMin: 0.6, rateMax: 1.3, bacterialExtra: 1.12 } as const;
+export const INFECTION_MIX = { own: 2.6, other: 0.25, shift: 60, rateMin: 0.6, rateMax: 1.3, bacterialHp: 1.5 } as const;
 
 /** What can hurt the captain: an enemy type touching them (0 to 6), a droplet, or a boss bomb. */
 export const CAUSE = { Droplet: ENEMY_DEFS.length, Bomb: ENEMY_DEFS.length + 1, Bile: ENEMY_DEFS.length + 2 } as const;
@@ -60,9 +64,10 @@ export const CAUSE_COUNT = ENEMY_DEFS.length + 3;
  * presentation, fever = interferon, cough = exocytosis, adrenaline = mitochondrial sprint, chaperone = molecular chaperone.
  * The weapons added in the cell phase have no predecessor and are named for what they are: proteasome orbits the walker,
  * protonpump is an acid field under its feet, peroxisome is a ring of shields that stops droplets and clathrin is a wide cage
- * of triskelions that throws enemies back.
+ * of triskelions that throws enemies back. tetherin leashes the nearest enemies in place and gbp is a heavy homing hit on the
+ * toughest enemy in reach.
  */
-export const BASE_WEAPON_IDS = ['macrophage', 'complement', 'inflammation', 'nets', 'antibody', 'proteasome', 'protonpump', 'peroxisome', 'clathrin'] as const;
+export const BASE_WEAPON_IDS = ['macrophage', 'complement', 'inflammation', 'nets', 'antibody', 'proteasome', 'protonpump', 'peroxisome', 'clathrin', 'tetherin', 'gbp'] as const;
 export const STRONG_WEAPON_IDS = ['cytokine', 'cortisol'] as const;
 export const WEAPON_IDS = [...BASE_WEAPON_IDS, ...STRONG_WEAPON_IDS] as const;
 export type WeaponId = (typeof WEAPON_IDS)[number];
@@ -83,10 +88,12 @@ export const COUNTER: ReadonlyArray<Partial<Record<WeaponId, number>>> = [
   {},
   { nets: 1.4, complement: 1.3, proteasome: 0.7 },
   {},
-  { cortisol: 1.4 },
+  { cortisol: 1.4, tetherin: 1.6 },
   { cortisol: 1.4 },
   { macrophage: 0.65, complement: 0.65 },
   {},
+  { macrophage: 0.7, protonpump: 0.7, complement: 1.3, nets: 1.3 },
+  { complement: 1.6, nets: 1.6, gbp: 1.5 },
 ];
 
 export const ADAPT = {
@@ -313,6 +320,16 @@ export const MODS = [
   { id: 'protonpump.rapid', weapon: 'protonpump', axis: 'speed', skin: 8 },
   { id: 'protonpump.sticky', weapon: 'protonpump', axis: 'effect', skin: 5 },
   { id: 'protonpump.burst', weapon: 'protonpump', axis: 'count', skin: 4 },
+  { id: 'tetherin.heavy', weapon: 'tetherin', axis: 'damage', skin: 6 },
+  { id: 'tetherin.wide', weapon: 'tetherin', axis: 'range', skin: 4 },
+  { id: 'tetherin.twin', weapon: 'tetherin', axis: 'count', skin: 3 },
+  { id: 'tetherin.rapid', weapon: 'tetherin', axis: 'speed', skin: 8 },
+  { id: 'tetherin.long', weapon: 'tetherin', axis: 'effect', skin: 5 },
+  { id: 'gbp.heavy', weapon: 'gbp', axis: 'damage', skin: 6 },
+  { id: 'gbp.volley', weapon: 'gbp', axis: 'count', skin: 3 },
+  { id: 'gbp.swift', weapon: 'gbp', axis: 'speed', skin: 8 },
+  { id: 'gbp.rupture', weapon: 'gbp', axis: 'effect', skin: 2 },
+  { id: 'gbp.pierce', weapon: 'gbp', axis: 'pierce', skin: 7 },
 ] as const;
 export type ModId = (typeof MODS)[number]['id'];
 export type ModDef = (typeof MODS)[number];
@@ -490,6 +507,21 @@ export const PUMP_SLOW = 0.6;
 export const MACROPHAGE_SHOVE = { knock: 2.2, slow: 1 } as const;
 /** The counter-rotating ring of the proteasome sits this much further out and turns this much slower. */
 export const PROTEASOME_OUTER = { radius: 1.6, spin: 0.75 } as const;
+
+/**
+ * A leash set on the nearest enemies: each one holds what stands in it where it is, keeps a budding virus from spitting and
+ * chips at it. `count` is how many are set per throw.
+ */
+export interface TetherinStats { cd: number; dmg: number; radius: number; life: number; count: number }
+export const tetherin = (lv: number): TetherinStats => ({ cd: 3.0 - 0.18 * (lv - 1), dmg: 1.6 + 0.5 * (lv - 1), radius: 2.0 + 0.15 * (lv - 1), life: 2.6 + 0.3 * (lv - 1), count: 1 + Math.floor(lv / 3) });
+/** A leash holds for `pin` seconds after the last beat that found the enemy inside; the choice of target counts a budding virus as `shooterFirst` times as near. */
+export const TETHER = { pin: 0.3, shooterFirst: 0.5, reach: 10 } as const;
+/** A heavy hit that homes on the toughest enemy within `reach`. */
+export interface GbpStats { cd: number; dmg: number; speed: number; count: number }
+export const gbp = (lv: number): GbpStats => ({ cd: 1.9 - 0.1 * (lv - 1), dmg: 13 + 3.5 * (lv - 1), speed: 9, count: 1 + Math.floor(lv / 3) });
+export const GBP_REACH = 11;
+/** A coat carries on through this many enemies in its way before it stops on the target. */
+export const GBP_PIERCE = 1;
 
 export const antibody = (lv: number): AntibodyStats => ({ cd: 1.0 - 0.07 * (lv - 1), dmg: 6 + 1.5 * (lv - 1), count: 1 + Math.floor(lv / 2), speed: 10, pierce: lv >= 5 ? 1 : 0, mark: 3 });
 

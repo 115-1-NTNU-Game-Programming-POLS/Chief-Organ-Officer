@@ -1,13 +1,13 @@
 import {
   DESPAWN_DIST, ENEMY_DAMP, ENEMY_SOFT_CAP, HELPER_BOOST, HELPER_MAX, HELPER_RADIUS, HELPER_RANGE_MAX, HELPER_RANGE_MIN, LISTERIA_EVERY,
-  LISTERIA_LUNGE, LISTERIA_WIND, MAX_ENEMIES, PLAYER_RADIUS, SNEEZER_EVERY, SNEEZER_RANGE_MAX,
-  SNEEZER_RANGE_MIN, SPAWN_RING_MAX, SPAWN_RING_MIN, CELL_RADIUS, REFORM_SPAWN_HP_FACTOR,
+  LISTERIA_LUNGE, LISTERIA_WIND, MAX_ENEMIES, PLAYER_RADIUS, SALMONELLA_COPY_HP, SALMONELLA_EVERY, SALMONELLA_MAX, SNEEZER_EVERY,
+  SNEEZER_RANGE_MAX, SNEEZER_RANGE_MIN, SPAWN_RING_MAX, SPAWN_RING_MIN, CELL_RADIUS, REFORM_SPAWN_HP_FACTOR,
 } from './config.ts';
 import { ENEMY_DEFS, EnemyType, type EnemyTypeId } from './data.ts';
 import { burstSize, contactScale, hpScale, spawnRate, speedScale } from './difficulty.ts';
 import { hurtPlayer } from './combat.ts';
 import { discScale } from './geometry.ts';
-import { infectionRate, pickFromWeights, spawnWeights } from './spawnmix.ts';
+import { infectionHp, infectionRate, pickFromWeights, spawnWeights } from './spawnmix.ts';
 import { spawnShot } from './shots.ts';
 import { queryGrid } from './spatial.ts';
 import type { World } from './world.ts';
@@ -27,13 +27,13 @@ export function spawnEnemy(w: World, type: number, x: number, z: number, hpFacto
   const def = ENEMY_DEFS[type]!;
   place(e, i, x, z, true);
   e.vx[i] = 0; e.vz[i] = 0;
-  e.hp[i] = def.hp * hpScale(w.time) * hpFactor;
+  e.hp[i] = def.hp * hpScale(w.time) * hpFactor * infectionHp(w.infection, def.group);
   e.type[i] = type;
   e.uid[i] = w.nextUid++;
   e.alive[i] = 1;
-  e.mark[i] = 0; e.slow[i] = 0; e.flash[i] = 0;
+  e.mark[i] = 0; e.slow[i] = 0; e.flash[i] = 0; e.pin[i] = 0;
   e.reformed[i] = reformed ? 1 : 0;
-  e.cd[i] = type === EnemyType.Sneezer ? w.rng.range(1, SNEEZER_EVERY) : type === EnemyType.Listeria ? w.rng.range(1, LISTERIA_EVERY) : 0;
+  e.cd[i] = type === EnemyType.Sneezer ? w.rng.range(1, SNEEZER_EVERY) : type === EnemyType.Listeria ? w.rng.range(1, LISTERIA_EVERY) : type === EnemyType.Salmonella ? w.rng.range(1, SALMONELLA_EVERY) : 0;
   return true;
 }
 
@@ -119,7 +119,12 @@ export function moveEnemies(w: World, dt: number): void {
   const ironLock = w.timers.cloak > 0 ? 0 : 1;
   const despawn2 = DESPAWN_DIST * DESPAWN_DIST;
   HELPERS.length = 0;
-  for (let i = 0; i < e.n; i++) if (e.alive[i] && e.type[i] === EnemyType.Helper) HELPERS.push(i);
+  let salmonellas = 0;
+  for (let i = 0; i < e.n; i++) {
+    if (!e.alive[i]) continue;
+    if (e.type[i] === EnemyType.Helper) HELPERS.push(i);
+    else if (e.type[i] === EnemyType.Salmonella) salmonellas++;
+  }
   const aura2 = HELPER_RADIUS * HELPER_RADIUS;
   for (let i = 0; i < e.n; i++) {
     if (!e.alive[i]) continue;
@@ -127,6 +132,8 @@ export function moveEnemies(w: World, dt: number): void {
     if (e.flash[i]! > 0) e.flash[i] = e.flash[i]! - dt;
     if (e.mark[i]! > 0) e.mark[i] = e.mark[i]! - dt;
     if (e.slow[i]! > 0) e.slow[i] = e.slow[i]! - dt;
+    const pinned = e.pin[i]! > 0;
+    if (pinned) e.pin[i] = e.pin[i]! - dt;
     const def = ENEMY_DEFS[e.type[i]!]!;
     let dx = p.x - e.x[i]!, dz = p.z - e.z[i]!;
     const d2 = dx * dx + dz * dz;
@@ -165,7 +172,21 @@ export function moveEnemies(w: World, dt: number): void {
         }
       }
     }
-    if (e.type[i] === EnemyType.Sneezer) {
+    if (e.type[i] === EnemyType.Salmonella) {
+      // Splits in two when the timer runs out and the field has room; slowing it slows the replication too.
+      e.cd[i] = e.cd[i]! - dt * (e.slow[i]! > 0 ? 0.35 : 1);
+      if (e.cd[i]! <= 0) {
+        e.cd[i] = SALMONELLA_EVERY;
+        if (salmonellas < SALMONELLA_MAX) {
+          const a = w.rng.next() * Math.PI * 2;
+          if (spawnEnemy(w, EnemyType.Salmonella, e.x[i]! + Math.cos(a) * 0.7, e.z[i]! + Math.sin(a) * 0.7, SALMONELLA_COPY_HP)) {
+            salmonellas++;
+            w.events.push({ t: 'reform', x: e.x[i]!, z: e.z[i]! });
+          }
+        }
+      }
+    }
+    if (e.type[i] === EnemyType.Sneezer && !pinned) {
       // Keeps its distance: closes in when far, backs away when near, and spits while holding position.
       if (d < SNEEZER_RANGE_MIN) sp = -sp * 0.7;
       else if (d < SNEEZER_RANGE_MAX) sp = 0;
@@ -175,6 +196,7 @@ export function moveEnemies(w: World, dt: number): void {
         spawnShot(w, e.x[i]!, e.z[i]!);
       }
     }
+    if (pinned) { sp = 0; e.vx[i] = 0; e.vz[i] = 0; }
     place(e, i, e.x[i]! + (dx * sp + e.vx[i]!) * dt, e.z[i]! + (dz * sp + e.vz[i]!) * dt, false);
     e.vx[i] = e.vx[i]! * damp; e.vz[i] = e.vz[i]! * damp;
     const touch = def.radius + PLAYER_RADIUS;
@@ -214,6 +236,6 @@ export function compactEnemies(w: World): void {
     e.x[i] = e.x[last]!; e.z[i] = e.z[last]!; e.px[i] = e.px[last]!; e.pz[i] = e.pz[last]!;
     e.vx[i] = e.vx[last]!; e.vz[i] = e.vz[last]!; e.hp[i] = e.hp[last]!; e.type[i] = e.type[last]!;
     e.uid[i] = e.uid[last]!; e.alive[i] = e.alive[last]!; e.mark[i] = e.mark[last]!; e.slow[i] = e.slow[last]!;
-    e.flash[i] = e.flash[last]!; e.reformed[i] = e.reformed[last]!; e.cd[i] = e.cd[last]!;
+    e.flash[i] = e.flash[last]!; e.reformed[i] = e.reformed[last]!; e.cd[i] = e.cd[last]!; e.pin[i] = e.pin[last]!;
   }
 }

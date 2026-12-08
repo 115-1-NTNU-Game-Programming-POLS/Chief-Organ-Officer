@@ -68,6 +68,8 @@ export const ICONS: Record<string, string> = {
   peroxisome: svg('<circle cx="16" cy="16" r="4.5"/><path d="M13.5 14.5 h5 M13.5 17.5 h5"/><circle cx="16" cy="16" r="11.5" stroke-dasharray="4 4"/><circle cx="16" cy="4.5" r="2.6"/><circle cx="26" cy="22" r="2.6"/><circle cx="6" cy="22" r="2.6"/>'),
   clathrin: svg('<circle cx="16" cy="16" r="2.2"/><path d="M16 13.8 V8.5 Q16 5.5 20.5 4"/><path d="M16 13.8 V8.5 Q16 5.5 20.5 4" transform="rotate(120 16 16)"/><path d="M16 13.8 V8.5 Q16 5.5 20.5 4" transform="rotate(240 16 16)"/>'),
   protonpump: svg('<circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="7.5" stroke-dasharray="2 3"/><path d="M16 21.5 V10.5 M11.5 15 L16 10.5 L20.5 15"/>'),
+  tetherin: svg('<path d="M3 26 H29"/><circle cx="16" cy="10" r="5.5"/><path d="M16 15.5 V26"/><path d="M12.5 26 q3.5 -4 7 0"/><path d="M10.5 12 L5 8 M21.5 12 L27 8" stroke-dasharray="2 2"/>'),
+  gbp: svg('<rect x="8.5" y="12" width="15" height="8" rx="4"/><circle cx="16" cy="16" r="12" stroke-dasharray="3 3"/><path d="M16 4 V8 M16 24 V28 M4 16 H8 M24 16 H28"/>'),
   doctor: svg('<circle cx="22" cy="10" r="4.5"/><circle cx="14" cy="17" r="3.4"/><circle cx="8" cy="23" r="2.4"/><path d="M19 13 L16.5 15 M11.8 19.5 L9.5 21.5"/>'),
   bed: svg('<path d="M25 11 a9.5 9.5 0 1 0 2 8"/><path d="M27 5 V11 H21"/>'),
   drop: svg('<path d="M16 5 L25 10 V21 L16 26 L7 21 V10 z"/><path d="M16 5 V14 L7 21 M16 14 L25 21"/>'),
@@ -83,6 +85,8 @@ export const WEAPONS: Record<WeaponId, { title: string; body: string; fact: stri
   protonpump: { title: '質子幫浦', body: `在腳下形成持續的酸性區，範圍內的敵人每 ${protonpump(1).cd} 秒受傷一次，入侵細菌受傷更重。你走到哪裡，酸性區就跟到哪裡。`, fact: '液泡型 ATP 酶（V-ATPase）會把質子打進溶酶體等胞器，使內部變酸。' },
   peroxisome: { title: '過氧化物酶體', body: '數個過氧化物酶體組成的護盾環繞著你旋轉：擋下出芽病毒射來的出芽顆粒，碰到的敵人受到輕微傷害並被推開。等級越高，護盾越多。', fact: '過氧化物酶體含有過氧化氫酶，能把過氧化氫分解成水和氧。' },
   clathrin: { title: '網格蛋白籠', body: '數個三腳架狀的網格蛋白在較遠的軌道上緩慢環繞，傷害很低，但碰到的敵人會被遠遠推開，讓敵人難以靠近。等級越高，數量越多。', fact: '網格蛋白是三腳架狀的分子，許多個可以組裝成籠狀的外被，包在正在形成的囊泡外面。' },
+  tetherin: { title: 'Tetherin', body: '朝附近的敵人擲出拴鏈：拴鏈範圍內的敵人無法移動，出芽病毒也射不出顆粒，並持續受到輕微傷害，出芽病毒受傷更重。巨型病毒不會被拴住。', fact: 'Tetherin（BST-2）是細胞表面的蛋白質，會把剛出芽的有套膜病毒拴在細胞膜上，使它無法離開。' },
+  gbp: { title: 'GBP', body: '發射會自動追蹤的 GBP 外被，優先打向附近生命最多的敵人，單發傷害高，沙門氏菌受傷更重。', fact: 'GBP（guanylate-binding protein）是細胞受干擾素刺激後製造的蛋白質，會聚集在進入細胞質的細菌表面形成外被，並啟動細胞死亡訊號。' },
   cytokine: { title: '發炎體', body: '每輪先對大範圍內的敵人持續造成傷害，之後進入發炎體過度活化：你變慢並持續損失 ATP。等級越高，爆發與反噬都越強。', fact: '發炎體是會引發發炎訊號的蛋白質複合體。' },
   cortisol: { title: '整合壓力反應', fact: '整合壓力反應會讓細胞大幅降低蛋白質合成。', body: '定時對大範圍內的敵人爆發壓力反應。你短暫加速並增傷，但蛋白質合成受抑從爆發當下就開始、持續得更久：標記失效，其他武器變慢。等級越高，兩邊都越強。' },
 };
@@ -235,7 +239,7 @@ export function buildSummary(w: World): BuildItem[] {
 
 export const WEAPON_NAMES: Record<WeaponId, string> = {
   macrophage: WEAPONS.macrophage.title, complement: WEAPONS.complement.title, inflammation: WEAPONS.inflammation.title,
-  nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title, proteasome: WEAPONS.proteasome.title, protonpump: WEAPONS.protonpump.title, peroxisome: WEAPONS.peroxisome.title, clathrin: WEAPONS.clathrin.title, cytokine: WEAPONS.cytokine.title, cortisol: WEAPONS.cortisol.title,
+  nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title, proteasome: WEAPONS.proteasome.title, protonpump: WEAPONS.protonpump.title, peroxisome: WEAPONS.peroxisome.title, clathrin: WEAPONS.clathrin.title, tetherin: WEAPONS.tetherin.title, gbp: WEAPONS.gbp.title, cytokine: WEAPONS.cytokine.title, cortisol: WEAPONS.cortisol.title,
 };
 
 export const MOD_AXIS: Record<ModDef['axis'], string> = {
@@ -291,6 +295,16 @@ export const MOD_TEXT: Record<ModId, { title: string; body: string }> = {
   'protonpump.rapid': { title: '加快泵送', body: '作用間隔縮短 25%。' },
   'protonpump.sticky': { title: '黏稠酸液', body: `區內的敵人在每次作用後減速 ${PUMP_SLOW} 秒。` },
   'protonpump.burst': { title: '酸性爆發', body: `每第 ${PUMP_BURST.every} 次作用改成一次爆發：範圍 ×${PUMP_BURST.radius}，傷害 ×${PUMP_BURST.damage}。` },
+  'tetherin.heavy': { title: '強力拴鏈', body: '每次傷害 +60%。' },
+  'tetherin.wide': { title: '擴大拴鏈範圍', body: '半徑 +40%。' },
+  'tetherin.twin': { title: '多重拴鏈', body: '每次多拴住 2 處。' },
+  'tetherin.rapid': { title: '快速循環', body: '冷卻時間縮短 25%。' },
+  'tetherin.long': { title: '穩固拴鏈', body: '持續時間 +70%。' },
+  'gbp.heavy': { title: '密集外被', body: '傷害 +50%。' },
+  'gbp.volley': { title: '多點結合', body: '每次多發射 2 顆，各自找不同的目標。' },
+  'gbp.swift': { title: '快速組裝', body: '冷卻時間縮短 25%。' },
+  'gbp.rupture': { title: '破膜', body: '命中時對周圍的敵人造成 50% 傷害。' },
+  'gbp.pierce': { title: '穿透外被', body: '每顆可多穿透 2 隻敵人。' },
 };
 
 export const ADVANCE_TEXT: Record<AdvanceId, { title: string; first: string; second: string; fact: string }> = {
@@ -418,7 +432,7 @@ export const DUTY_MOD_TEXT: Record<DutyModId, { title: string; body: string }> =
 
 export const modTitle = (id: ModId): string => MOD_TEXT[id].title;
 
-export const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '蛋白質聚集體', '巨型病毒', '出芽病毒', '病毒工廠', '李斯特菌', '輔助病毒', '出芽顆粒', '巨型病毒的囊泡炸彈', '氧化壓力區'];
+export const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '蛋白質聚集體', '巨型病毒', '出芽病毒', '病毒工廠', '李斯特菌', '輔助病毒', '結核分枝桿菌', '沙門氏菌', '出芽顆粒', '巨型病毒的囊泡炸彈', '氧化壓力區'];
 
 const PKR_FACT = '病毒的雙股 RNA 會啟動 PKR，使 eIF2α 磷酸化而暫停細胞製造蛋白質。';
 
@@ -443,13 +457,24 @@ export const COUNTER_FACT: ReadonlyArray<Partial<Record<WeaponId, string>>> = [
     proteasome: '蛋白酶體只能分解攤開的單條蛋白質，處理不了大型聚集體。',
   },
   {},
-  { cortisol: PKR_FACT },
+  { cortisol: PKR_FACT, tetherin: 'Tetherin 會把剛出芽的有套膜病毒拴在細胞膜上，使它無法離開。' },
   { cortisol: PKR_FACT },
   {
     macrophage: '李斯特菌會穿破吞噬體逃進細胞質，所以溶酶體不容易處理它。',
     complement: '野生型李斯特菌靠 ActA 蛋白躲開泛素標記；缺少 ActA 的菌株會被標記。',
   },
   {},
+  {
+    macrophage: '結核分枝桿菌會阻止吞噬體與溶酶體融合，躲開溶酶體的分解。',
+    protonpump: '結核分枝桿菌的吞噬體很難變酸，因為它把質子幫浦（V-ATPase）擋在吞噬體外。',
+    complement: '結核分枝桿菌弄破吞噬體後會被泛素標記，自噬受體再把它送進自噬體。',
+    nets: '自噬體能包住被標記的結核分枝桿菌並分解它，但只有一部分菌被處理到。',
+  },
+  {
+    complement: '進入細胞質的沙門氏菌會被泛素標記，自噬受體 NDP52 再把它送去分解。',
+    nets: '自噬體能把細胞質裡被標記的沙門氏菌包起來，限制它在細胞質增殖。',
+    gbp: 'GBP1 會包覆進入細胞質的沙門氏菌，啟動細胞死亡訊號並抑制它增殖。',
+  },
 ];
 
 /** Fixed advice for causes where the counter table says nothing useful; the rest is built from `COUNTER`. */
@@ -460,6 +485,8 @@ const CAUSE_TIPS: Record<number, string> = {
   6: '出芽病毒會保持距離射出顆粒，優先清掉它。',
   8: '李斯特菌會先停下來蓄力、閃白光，接著朝你當下的位置衝刺；看到它閃光就橫向移動，擊退武器與屏障也能擋住它。',
   9: '輔助病毒本身不太危險，但它周圍的敵人會變快；它會躲在後面，優先清掉它。',
+  10: '結核分枝桿菌又慢又耐打，而且會躲開溶酶體與酸；邊退邊用泛素標記、自噬體收拾它，別把輸出押在溶酶體與質子幫浦上。',
+  11: '沙門氏菌會一直分裂，放著不管會越積越多；範圍武器、泛素標記、自噬體與 GBP 都能對付它。',
   [CAUSE.Droplet]: '出芽顆粒瞄準發射當下的位置，橫向移動就能躲開；直線後退通常躲不掉。',
   [CAUSE.Bomb]: `預警圈亮起 ${BLAST_WARNING} 秒後爆炸，只有圈內會受傷，看到圈就走出去。`,
   [CAUSE.Bile]: `氧化壓力區會在出現 ${BILE_WARNING} 秒後生效，預警期間就要走出去；敵人踩進去也會受傷（免疫細胞也會利用活性氧殺死入侵的微生物），可以把敵人引進去。`,

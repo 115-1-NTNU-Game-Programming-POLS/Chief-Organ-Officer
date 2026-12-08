@@ -83,6 +83,8 @@ export interface Enemies {
   flash: Float32Array;
   reformed: Uint8Array;
   cd: Float32Array;
+  /** Seconds a leash still holds the enemy where it is. */
+  pin: Float32Array;
 }
 
 export interface Gems {
@@ -95,7 +97,7 @@ export interface Gems {
 
 export interface Projectiles {
   n: number;
-  /** 0 antibody, 1 white-cell ally, 2 antibody that splashes on impact. */
+  /** 0 antibody, 1 white-cell ally, 2 antibody that splashes on impact, 3 GBP coat, 4 GBP coat that splashes on impact. */
   kind: Uint8Array;
   x: Float32Array;
   z: Float32Array;
@@ -308,7 +310,7 @@ function createEnemies(): Enemies {
     n: 0, x: new Float32Array(n), z: new Float32Array(n), px: new Float32Array(n), pz: new Float32Array(n),
     vx: new Float32Array(n), vz: new Float32Array(n), hp: new Float32Array(n), type: new Uint8Array(n),
     uid: new Uint32Array(n), alive: new Uint8Array(n), mark: new Float32Array(n), slow: new Float32Array(n),
-    flash: new Float32Array(n), reformed: new Uint8Array(n), cd: new Float32Array(n),
+    flash: new Float32Array(n), reformed: new Uint8Array(n), cd: new Float32Array(n), pin: new Float32Array(n),
   };
 }
 

@@ -107,6 +107,16 @@ export const HELPER_RADIUS = 6.5;
 export const HELPER_BOOST = 1.35;
 export const HELPER_RANGE_MIN = 6;
 export const HELPER_RANGE_MAX = 9;
+/** Tuberculosis bacilli join the mix at this time; slow and thick-walled, with many hit points. */
+export const MTB_FIRST_AT = 360;
+/**
+ * Salmonella join the mix at this time. Each one splits every SALMONELLA_EVERY seconds while fewer than SALMONELLA_MAX are
+ * alive, and the copy starts with SALMONELLA_COPY_HP of the hit points, so a field left alone grows but stays bounded.
+ */
+export const SALMONELLA_FIRST_AT = 300;
+export const SALMONELLA_EVERY = 7;
+export const SALMONELLA_MAX = 14;
+export const SALMONELLA_COPY_HP = 0.5;
 
 /** Landmarks: glowing organelle sites that pay out once when the walker touches them; at most LANDMARK_MAX at a time. */
 export const LANDMARK_FIRST_AT = 40;
