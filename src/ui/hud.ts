@@ -1,5 +1,5 @@
 import { BACKLASH_WARNING, backlashCount, hpMax, LOAN_EXTEND, LOAN_REFUND, LOAN_SIZES, MAX_DUTIES, MAX_WEAPONS, OVERTIME_AT, REGION, regionAt, REST_RADIUS, REST_STAND, weaponSlotsUsed, xpNeeded, type World } from '../sim/index.ts';
-import { ADVANCE_TEXT, BOSS_LINES, buildSummary, cardMarkup, decisionTitle, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, LANDMARKS, REGION_TEXT, WEAPON_NAMES, type Line } from './text.ts';
+import { ADVANCE_TEXT, BOSS_LINES, buildSummary, cardMarkup, decisionTitle, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, LANDMARK_ICONS, LANDMARKS, REGION_TEXT, WEAPON_NAMES, type Line } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
 const BOSS_PHASES = ['囊泡轟炸', '潛伏病毒護衛', '病毒大軍'];
@@ -39,6 +39,7 @@ export class Hud {
   private readonly restText = el('restText');
   private readonly lmHint = el('lmHint');
   private readonly lmArrow = el('lmArrow');
+  private readonly lmIcon = el('lmIcon');
   private readonly lmText = el('lmText');
   private readonly regionBox = el('region');
   private regionShown = -1;
@@ -126,6 +127,11 @@ export class Hud {
     if (best < 0) return;
     const m = w.landmarks[best]!;
     const info = LANDMARKS[m.kind]!;
+    const kind = String(m.kind);
+    if (this.lmHint.dataset.kind !== kind) {
+      this.lmHint.dataset.kind = kind;
+      this.lmIcon.innerHTML = LANDMARK_ICONS[m.kind] ?? '';
+    }
     this.lmArrow.style.transform = `rotate(${Math.atan2(m.z - w.player.z, m.x - w.player.x)}rad)`;
     this.lmText.textContent = `${info.name} ${Math.round(bestD)} 公尺　${info.gain}　剩 ${Math.ceil(m.life)} 秒`;
     if (!this.landmarkSeen && this.say(w, FIRST_LANDMARK_LINE, 7, true)) this.landmarkSeen = true;
@@ -187,6 +193,7 @@ export class Hud {
     if (!b.active) { this.phaseShown = -1; return; }
     if (b.phase !== this.phaseShown) {
       this.phaseShown = b.phase;
+      this.bossBox.dataset.phase = String(b.phase);
       if (b.phase === 0 && b.variant === 0) this.say(w, BOSS_LINES.intro);
       else if (b.phase === 1 && b.variant === 0) this.say(w, BOSS_LINES.guards);
     }

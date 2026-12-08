@@ -3,16 +3,18 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import {
-  ADVANCE_DEF, BLAST_WARNING, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, DT, EnemyType, HELPER_RADIUS, hasMod, LANDMARK_LIFE, LANES, peroxisome, protonpump, proteasome, REST_STAND, type CharacterId, type SimEvent, type World,
+  ADVANCE_DEF, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, DT, EnemyType, HELPER_RADIUS, hasMod, LANDMARK_LIFE, LANDMARK_MAX, LANDMARK_RADIUS, LANES, protonpump, REST_STAND, type CharacterId, type SimEvent, type World,
 } from '../sim/index.ts';
 import { barrelAngle, isOrbit, orbitBaseHit, orbitHit, orbitRings, orbitSpin } from '../sim/orbit.ts';
-import { createMitochondrion, type Mitochondrion } from './organelle.ts';
+import { createMitochondrion, STATION_MODELS } from './organelle.ts';
 import { createAvatar, type Avatar } from './avatar.ts';
+import { createContactShadow, createMembrane } from './cellscape.ts';
 import { DualBloomPass } from './dualbloom.ts';
 import { Fx, LANDMARK_COLORS, skinColor } from './fx.ts';
+import { createHazardLayer } from './hazard.ts';
 import { createInstancedLayer, type InstancedLayer } from './instanced.ts';
 import {
-  createCellMaterial, createEnemyMaterial, createGroundFxMaterial, createSpriteMaterial, createVeinMaterial,
+  createCellMaterial, createEnemyMaterial, createGroundFxMaterial, createSpriteMaterial,
 } from './shaders.ts';
 
 const VIEW_HEIGHT = 19;
@@ -21,7 +23,9 @@ const CAM_DIST = 60;
 const SIN_PITCH = Math.sin(PITCH);
 const SPRITE_CAP = 3600;
 const GROUNDFX_CAP = 96;
-const SPORES = 70;
+const BLOOM_STRENGTH = 0.34;
+const CYTOPLASM_PARTICLES = 70;
+const CYTOPLASM_DYES = [[0.09, 0.27, 0.29], [0.27, 0.13, 0.21]] as const;
 const hash01 = (n: number): number => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
 const ORBIT_TINT = { proteasome: [1.0, 0.78, 0.4], peroxisome: [0.4, 0.95, 1.0], clathrin: [0.7, 1.0, 0.45] } as const;
 const ENEMY_SIZE = [2.0, 1.7, 1.9, 2.5, 3.0, 7.0, 2.1, 2.7, 2.4, 2.7] as const;
@@ -59,7 +63,8 @@ function noiseNormalMap(size: number): THREE.DataTexture {
       data[o] = Math.round((-dx * inv * 0.5 + 0.5) * 255);
       data[o + 1] = Math.round((-dy * inv * 0.5 + 0.5) * 255);
       data[o + 2] = Math.round((inv * 0.5 + 0.5) * 255);
-      data[o + 3] = 255;
+      // The cell shader samples the same height field for animated caustics.
+      data[o + 3] = Math.round(height[y * size + x]! * (255 / 1.875));
     }
   }
   const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
@@ -81,12 +86,18 @@ export class GameRenderer {
   private readonly enemyLayer: InstancedLayer;
   private readonly spriteLayer: InstancedLayer;
   private readonly groundFxLayer: InstancedLayer;
+  private readonly hazards = createHazardLayer();
   private readonly enemyMat = createEnemyMaterial();
   private readonly spriteMat = createSpriteMaterial();
   private readonly groundFxMat = createGroundFxMaterial();
-  private readonly veinMat = createVeinMaterial();
   private readonly cellMat = createCellMaterial(CELL_RADIUS, LANES);
-  private readonly restSite: Mitochondrion = createMitochondrion();
+  private readonly restSite = createMitochondrion();
+  private readonly restShadow = createContactShadow();
+  private readonly playerShadow = createContactShadow();
+  private readonly stationSlots = Array.from({ length: LANDMARK_MAX }, () => {
+    const models = STATION_MODELS.map((make) => make());
+    return { models, shadow: createContactShadow() };
+  });
   private boost = 0;
   private readonly player = new THREE.Group();
   private readonly playerLight: THREE.PointLight;
@@ -97,7 +108,9 @@ export class GameRenderer {
   private lastX = NaN;
   private lastZ = NaN;
   private readonly cam = new THREE.Vector3();
-  private bloomBase = 0.55;
+  private bossUid = -1;
+  private bossPhase = -1;
+  private bossPhaseTime = 2;
   private scale = 1;
   private facing = 0;
   private width = 1;
@@ -116,31 +129,26 @@ export class GameRenderer {
 
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new DualBloomPass(2, 2, 4, 1.0, this.bloomBase);
+    this.bloom = new DualBloomPass(2, 2, 4, 1.05, BLOOM_STRENGTH);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
-    this.scene.add(new THREE.HemisphereLight(0x2c6a7c, 0x080e18, 0.6));
-    const sun = new THREE.DirectionalLight(0x6fe0d0, 0.9);
+    this.scene.add(new THREE.HemisphereLight(0x8eb5da, 0x241828, 1.05));
+    const sun = new THREE.DirectionalLight(0xc0e7ee, 1.55);
     sun.position.set(-18, 30, 12);
     this.scene.add(sun);
 
     const normal = noiseNormalMap(256);
     normal.repeat.set(43, 43);
+    this.cellMat.uniforms.uNoise!.value = normal;
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(330, 330),
       new THREE.MeshStandardMaterial({
-        color: 0x0f2f3a, roughness: 0.45, metalness: 0.05, normalMap: normal, normalScale: new THREE.Vector2(0.9, 0.9),
+        color: 0x162d3a, roughness: 0.56, normalMap: normal, normalScale: new THREE.Vector2(0.6, 0.6),
       }),
     );
     ground.rotation.x = -Math.PI / 2;
     this.scene.add(ground);
-
-    const veins = new THREE.Mesh(new THREE.PlaneGeometry(330, 330), this.veinMat);
-    veins.rotation.x = -Math.PI / 2;
-    veins.position.y = 0.02;
-    veins.renderOrder = 2;
-    this.scene.add(veins);
 
     const cell = new THREE.Mesh(new THREE.PlaneGeometry(330, 330), this.cellMat);
     cell.rotation.x = -Math.PI / 2;
@@ -148,8 +156,15 @@ export class GameRenderer {
     cell.renderOrder = 2.5;
     this.scene.add(cell);
 
+    this.scene.add(createMembrane(CELL_RADIUS));
     this.restSite.group.visible = false;
-    this.scene.add(this.restSite.group);
+    this.scene.add(this.restSite.group, this.restShadow, this.playerShadow);
+    this.playerShadow.scale.set(1.25, 0.84, 1);
+    this.restShadow.scale.set(2.2, 1.55, 1);
+    for (const { models, shadow } of this.stationSlots) {
+      shadow.scale.set(2.2, 1.7, 1);
+      this.scene.add(shadow, ...models.map((model) => model.group));
+    }
 
     this.groundFxLayer = createInstancedLayer(GROUNDFX_CAP, { iPos: 4, iA: 4, iColor: 4 }, this.groundFxMat);
     this.groundFxLayer.mesh.renderOrder = 3;
@@ -161,7 +176,7 @@ export class GameRenderer {
 
     this.spriteLayer = createInstancedLayer(SPRITE_CAP, { iPos: 4, iColor: 4 }, this.spriteMat);
     this.spriteLayer.mesh.renderOrder = 6;
-    this.scene.add(this.spriteLayer.mesh);
+    this.scene.add(this.spriteLayer.mesh, this.hazards.mesh);
 
     for (const id of CHARACTER_IDS) {
       const a = createAvatar(id);
@@ -190,8 +205,8 @@ export class GameRenderer {
 
   setReduceFlash(v: boolean): void {
     this.fx.reduceFlash = v;
-    this.bloomBase = v ? 0.35 : 0.55;
-    this.bloom.setStrength(this.bloomBase);
+    this.bloom.setStrength(v ? 0.15 : BLOOM_STRENGTH);
+    this.enemyMat.uniforms.uFlash!.value = v ? 0.24 : 0.72;
   }
 
   resize(): void {
@@ -224,7 +239,8 @@ export class GameRenderer {
     if (this.cam.lengthSq() === 0) this.cam.set(ix, 0, iz);
     this.cam.x += (ix - this.cam.x) * follow;
     this.cam.z += (iz - this.cam.z) * follow;
-    const sx = (Math.random() - 0.5) * this.fx.shake, sz = (Math.random() - 0.5) * this.fx.shake;
+    const shake = this.fx.reduceFlash ? 0 : this.fx.shake;
+    const sx = (Math.random() - 0.5) * shake, sz = (Math.random() - 0.5) * shake;
     this.camera.position.set(this.cam.x + sx, Math.sin(PITCH) * CAM_DIST, this.cam.z + Math.cos(PITCH) * CAM_DIST + sz);
     this.camera.lookAt(this.cam.x + sx, 0, this.cam.z + sz);
 
@@ -250,15 +266,13 @@ export class GameRenderer {
     const tint = skinColor(w.branch === '' ? 0 : ADVANCE_DEF[w.branch].skin, [1, 1, 1]);
     avatar.setRank(w.rank, tint[0], tint[1], tint[2]);
     this.player.position.set(ix, 0, iz);
+    this.playerShadow.position.set(ix, 0.044, iz);
     this.player.rotation.y = this.facing;
     this.playerLight.position.set(ix, 2.4, iz);
-    const flick = p.invuln > 0 && !this.fx.reduceFlash ? 0.65 + 0.35 * Math.sin(time * 15) : 1;
-    for (const g of avatar.glow) g.mat.emissiveIntensity = g.base * flick * (1 + 0.5 * this.boost);
-    this.playerLight.intensity = 16 + 10 * this.boost;
-
-    const rest = w.rest;
-    this.restSite.group.position.set(rest.x, 0, rest.z);
-    this.restSite.update(rest.active ? Math.min(1, rest.life / 2) : 0, Math.min(1, rest.progress / REST_STAND), time);
+    const hitAccent = p.invuln > 0 && !this.fx.reduceFlash ? 1 + Math.min(0.28, p.invuln * 0.56) : 1;
+    for (const g of avatar.glow) g.mat.emissiveIntensity = 0.64 * g.base * hitAccent * (1 + 0.25 * this.boost);
+    this.playerLight.intensity = 8 + 6 * this.boost;
+    this.updateOrganelles(w, time);
 
     this.boost += ((p.track ? 1 : 0) - this.boost) * Math.min(1, dt * 12);
     this.cellMat.uniforms.uTime!.value = time;
@@ -267,30 +281,77 @@ export class GameRenderer {
     const track = CHARACTER_DEFS[w.character].track;
     this.cellMat.uniforms.uSense!.value = track === 0 ? 1 : track;
     this.cellMat.uniforms.uLanes!.value = track === 0 ? 0 : 1;
-    this.veinMat.uniforms.uTime!.value = time;
-    (this.veinMat.uniforms.uCenter!.value as THREE.Vector2).set(ix, iz);
+    const reflection = this.cellMat.uniforms.uReflection!.value as THREE.Vector4;
+    const light = this.fx.transients.find((t) => t.reflect);
+    if (light) {
+      const progress = light.t / light.dur;
+      reflection.set(light.x, light.z, light.radius * progress, (1 - progress) * (this.fx.reduceFlash ? 0.38 : 1));
+      (this.cellMat.uniforms.uReflectionColor!.value as THREE.Color).setRGB(...light.color);
+    } else reflection.w = 0;
     this.enemyMat.uniforms.uTime!.value = time;
     this.groundFxMat.uniforms.uTime!.value = time;
+    this.updateBoss(w, dt);
 
     this.fillEnemies(w, alpha);
     this.fillSprites(w, ix, iz, time, alpha);
     this.fillGroundFx(w, ix, iz);
+    this.hazards.update(w);
 
     this.composer.render();
+  }
+
+  private updateOrganelles(w: World, time: number): void {
+    const rest = w.rest;
+    this.restSite.group.position.set(rest.x, 0, rest.z);
+    this.restSite.update(rest.active ? Math.min(1, rest.life / 2) : 0, Math.min(1, rest.progress / REST_STAND), time);
+    this.restShadow.position.set(rest.x, 0.044, rest.z);
+    this.restShadow.visible = rest.active;
+    for (const [i, { models, shadow }] of this.stationSlots.entries()) {
+      const station = w.landmarks[i];
+      shadow.visible = station !== undefined;
+      for (const [kind, model] of models.entries()) model.group.visible = station?.kind === kind;
+      if (!station) continue;
+      const model = models[station.kind]!;
+      const fade = Math.min(1, (LANDMARK_LIFE - station.life) / 1.5, station.life / 3);
+      model.group.position.set(station.x, 0, station.z);
+      model.group.rotation.y = hash01(station.x * 0.5 + station.z) * Math.PI * 2;
+      model.group.scale.setScalar(Math.max(0.015, fade));
+      model.pose(time);
+      shadow.position.set(station.x, 0.044, station.z);
+      shadow.scale.set(fade * 2.2, fade * 1.7, 1);
+    }
+  }
+
+  private updateBoss(w: World, dt: number): void {
+    const boss = w.boss;
+    if (!boss.active) { this.bossPhase = -1; return; }
+    if (boss.uid !== this.bossUid || boss.phase !== this.bossPhase) {
+      this.bossUid = boss.uid;
+      this.bossPhase = boss.phase;
+      this.bossPhaseTime = 0;
+    }
+    this.bossPhaseTime += dt;
+    const motion = this.fx.reduceFlash ? 1 : Math.min(1, this.bossPhaseTime / 1.25);
+    const charge = 1 - THREE.MathUtils.clamp(boss.blastClock / 1.15, 0, 1);
+    (this.enemyMat.uniforms.uBoss!.value as THREE.Vector3).set(boss.phase, motion, charge);
   }
 
   private fillEnemies(w: World, alpha: number): void {
     const e = w.enemies;
     const L = this.enemyLayer;
     const pos = L.arrays.iPos!, st = L.arrays.iState!;
-    let n = 0;
-    for (let i = 0; i < e.n; i++) {
-      if (!e.alive[i]) continue;
+    let n = 0, boss = -1;
+    // The boss capsid covers the ordinary crowd, while the hazard layer still paints over both.
+    for (let index = 0; index <= e.n; index++) {
+      const i = index === e.n ? boss : index;
+      if (i < 0 || !e.alive[i]) continue;
+      if (index < e.n && e.type[i] === EnemyType.Boss) { boss = i; continue; }
       const o = n * 4;
       pos[o] = e.px[i]! + (e.x[i]! - e.px[i]!) * alpha;
       pos[o + 1] = e.pz[i]! + (e.z[i]! - e.pz[i]!) * alpha;
       pos[o + 2] = ENEMY_SIZE[e.type[i]!] ?? 1.5;
       pos[o + 3] = e.type[i]!;
+      if (e.type[i] === EnemyType.Boss) this.fx.bossPosition.set(pos[o]!, pos[o + 1]!);
       st[o] = e.flash[i]!;
       st[o + 1] = e.mark[i]!;
       st[o + 2] = e.slow[i]!;
@@ -312,7 +373,6 @@ export class GameRenderer {
       col[o] = r; col[o + 1] = g; col[o + 2] = b; col[o + 3] = kind;
       n++;
     };
-    put(px, 0.04, pz, 6.5, 0.05, 0.28, 0.3, 0);
     const trail = w.trail;
     if (trail.n > 0) {
       const dna = w.character === 'dnap';
@@ -322,15 +382,15 @@ export class GameRenderer {
         else put(trail.x[k]!, 0.12, trail.z[k]!, size, 0.7 * f, 0.32 * f, 0.15 * f, 2);
       }
     }
-    for (let i = 0; i < SPORES; i++) {
+    const span = Math.max(46, VIEW_HEIGHT * this.width / this.height + 10);
+    for (let i = 0; i < CYTOPLASM_PARTICLES; i++) {
       const sx = hash01(i * 3.1), sz = hash01(i * 7.7 + 1.3), sy = hash01(i * 5.3 + 2.1);
-      const span = 44;
-      const dx = (((sx * span + time * (0.35 + sy * 0.3) * (i % 2 ? 1 : -1)) % span) + span) % span - span / 2;
-      const dz = (((sz * span + time * 0.25 * (sy - 0.5)) % span) + span) % span - span / 2;
-      const flick = 0.5 + 0.5 * Math.sin(time * (0.8 + sy * 1.6) + i);
-      const warm = i % 5 === 0;
-      put(this.cam.x + dx, 0.5 + sy * 3.2, this.cam.z + dz, 0.22 + sy * 0.28,
-        (warm ? 0.9 : 0.15) * flick, (warm ? 0.3 : 0.85) * flick, (warm ? 0.55 : 0.8) * flick, 0);
+      const x = this.cam.x + THREE.MathUtils.euclideanModulo(sx * span + time * (0.14 + sy * 0.28) - this.cam.x, span) - span / 2;
+      const z = this.cam.z + THREE.MathUtils.euclideanModulo(sz * span + time * 0.21 * (sy - 0.5) - this.cam.z, span) - span / 2;
+      if (x * x + z * z >= CELL_RADIUS * CELL_RADIUS) continue;
+      const depth = 0.35 + sy * 0.65;
+      const tint = CYTOPLASM_DYES[i % 6 === 0 ? 1 : 0];
+      put(x, 0.24 + sy * 3.4, z, 0.13 + sy * sy * 0.42, tint[0]! * depth, tint[1]! * depth, tint[2]! * depth, 0);
     }
     const g = w.gems;
     for (let i = 0; i < g.n; i++) {
@@ -395,14 +455,16 @@ export class GameRenderer {
       col[o] = c[0]!; col[o + 1] = c[1]!; col[o + 2] = c[2]!; col[o + 3] = 0;
       n++;
     };
-    for (const t of this.fx.transients) put(t.kind, t.x, t.z, t.radius, t.dir, t.half, t.t / t.dur, 1.0, t.color);
+    for (const t of this.fx.transients) {
+      put(t.kind, t.x, t.z, t.radius, t.dir, t.half, t.t / t.dur, this.fx.reduceFlash && t.kind >= 12 ? 0.58 : 1, t.color);
+    }
     const z = w.zones;
     const netColor = skinColor(w.weapons.find((x) => x.id === 'nets')?.skin ?? 0, [0.35, 0.8, 1.0]);
     for (let i = 0; i < z.n; i++) {
       const life = z.life[i]!;
       const prog = life > 0.8 ? 0.2 : 0.2 + 0.8 * (1 - life / 0.8);
-      if (z.kind[i] === 2) put(7, z.x[i]!, z.z[i]!, z.r[i]!, 0, z.delay[i]! > 0 ? 0 : 1, life < 0.8 ? 1 - life / 0.8 : 0, 1.0, [0.75, 0.9, 0.2]);
-      else if (z.kind[i] === 1) put(6, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, life < 0.6 ? 1 - life / 0.6 : 0, 1.0, [1.0, 0.28, 0.4]);
+      if (z.kind[i] === 2) continue;
+      if (z.kind[i] === 1) put(6, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, life < 0.6 ? 1 - life / 0.6 : 0, 1.0, [1.0, 0.28, 0.4]);
       else put(3, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, prog, z.delay[i]! > 0 ? 0.5 : 1.0, netColor);
     }
     for (const wp of w.weapons) {
@@ -417,11 +479,9 @@ export class GameRenderer {
     for (let i = 0; i < en.n; i++) {
       if (en.alive[i] && en.type[i] === EnemyType.Helper) put(10, en.x[i]!, en.z[i]!, HELPER_RADIUS, 0, 0, 0, 1.0, [0.8, 0.55, 1.0]);
     }
-    const bl = w.blasts;
-    for (let i = 0; i < bl.n; i++) put(5, bl.x[i]!, bl.z[i]!, bl.r[i]! * 1.08, 0, 0, 1 - bl.time[i]! / BLAST_WARNING, 1.0, [1.0, 0.25, 0.15]);
     for (const m of w.landmarks) {
       const fade = Math.min(1, (LANDMARK_LIFE - m.life) / 1.5, m.life / 3);
-      put(8, m.x, m.z, 3.4, m.kind, 0, 0, fade, LANDMARK_COLORS[m.kind] ?? LANDMARK_COLORS[0]!);
+      put(8, m.x, m.z, LANDMARK_RADIUS, 0, 0, 0, fade, LANDMARK_COLORS[m.kind] ?? LANDMARK_COLORS[0]!);
     }
     const rest = w.rest;
     if (rest.active) {

@@ -35,7 +35,7 @@ export const ENEMY_COLORS: readonly Rgb[] = [
 ];
 
 interface Transient {
-  kind: number; // matches the ground shader: 0 ring, 1 swing, 2 beam
+  kind: number; // matches the effect IDs in createGroundFxMaterial
   x: number;
   z: number;
   radius: number;
@@ -45,6 +45,7 @@ interface Transient {
   dur: number;
   follow: boolean;
   color: Rgb;
+  reflect?: boolean;
 }
 
 export class Fx {
@@ -74,6 +75,7 @@ export class Fx {
   reduceFlash = false;
   playerX = 0;
   playerZ = 0;
+  readonly bossPosition = new THREE.Vector2(NaN, NaN);
 
   constructor(scene: THREE.Scene) {
     for (let i = 0; i < LIGHT_SLOTS; i++) {
@@ -94,12 +96,13 @@ export class Fx {
     const l = this.lights[slot]!;
     l.position.set(x, 1.1, z);
     l.color.setRGB(color[0], color[1], color[2]);
-    this.lightPeak[slot] = peak * k;
+    this.lightPeak[slot] = peak * k * 0.72;
     this.lightLife[slot] = dur;
     this.lightMax[slot] = dur;
   }
 
   emit(x: number, y: number, z: number, count: number, speed: number, life: number, size: number, c: Rgb, up = 0.6, grav = 0): void {
+    const brightness = this.reduceFlash ? 0.50 : 0.78;
     for (let k = 0; k < count && this.n < MAX_PARTICLES; k++) {
       const i = this.n++;
       const a = Math.random() * Math.PI * 2;
@@ -110,7 +113,7 @@ export class Fx {
       const l = life * (0.6 + Math.random() * 0.4);
       this.life[i] = l; this.maxLife[i] = l;
       this.size[i] = size * (0.6 + Math.random() * 0.7);
-      this.cr[i] = c[0]; this.cg[i] = c[1]; this.cb[i] = c[2];
+      this.cr[i] = c[0] * brightness; this.cg[i] = c[1] * brightness; this.cb[i] = c[2] * brightness;
       this.drag[i] = 2.2; this.grav[i] = grav;
     }
   }
@@ -151,22 +154,25 @@ export class Fx {
           this.addTransient({ kind: 2, x: e.x, z: e.z, radius: e.range, dir: e.dir, half: e.half, t: 0, dur: 0.25, follow: true, color: skinColor(e.skin, [1.0, 0.95, 0.7]) });
           this.flashLight(e.x + Math.cos(e.dir) * 3, e.z + Math.sin(e.dir) * 3, skinColor(e.skin, [1.0, 0.95, 0.7]), 5, 0.2);
           break;
-        case 'ring':
-          this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: 0.55, follow: true, color: skinColor(e.skin, [0.45, 0.8, 1.0]) });
-          this.flashLight(e.x, e.z, skinColor(e.skin, [0.45, 0.8, 1.0]), 8, 0.3);
-          this.shake = Math.max(this.shake, 0.12 * rf);
+        case 'ring': {
+          const calcium = e.source === 'inflammation';
+          const color = skinColor(e.skin, calcium ? [0.35, 0.82, 1.0] : [1.0, 0.55, 0.25]);
+          this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: 0.55, follow: true, color, reflect: calcium });
+          this.flashLight(e.x, e.z, color, 3, 0.2);
           break;
+        }
         case 'pulse': {
           const c: Rgb = skinColor(e.skin ?? 0, PULSE_COLORS[e.tone] ?? PULSE_COLORS[2]!);
-          this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: e.tone === 0 ? 0.6 : 0.9, follow: true, color: c });
-          this.flashLight(e.x, e.z, c, 14, 0.35);
+          const kind = e.tone === 0 ? 15 : e.tone === 1 ? 16 : 0;
+          this.addTransient({ kind, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: e.tone === 0 ? 0.54 : 0.9, follow: true, color: c });
+          this.flashLight(e.x, e.z, c, kind === 0 ? 8 : 14, 0.35);
           this.shake = Math.max(this.shake, (e.tone === 0 ? 0.1 : e.tone === 1 ? 0.4 : 0) * rf);
           break;
         }
         case 'landmark': {
           const c = LANDMARK_COLORS[e.kind] ?? LANDMARK_COLORS[0]!;
           this.emit(e.x, 1.0, e.z, 50, 9, 1.0, 0.4, c, 1.2, -1);
-          this.addTransient({ kind: 0, x: e.x, z: e.z, radius: 9, dir: 0, half: 0, t: 0, dur: 0.9, follow: true, color: c });
+          this.addTransient({ kind: 14, x: e.x, z: e.z, radius: 3.7, dir: e.kind, half: 0, t: 0, dur: 0.85, follow: false, color: c });
           this.flashLight(e.x, e.z, c, 16, 0.5);
           break;
         }
@@ -189,16 +195,21 @@ export class Fx {
           this.flashLight(e.x, e.z, [0.9, 0.95, 1.0], 10, 0.3);
           break;
         case 'boss':
+          this.bossPosition.set(NaN, NaN);
           this.shake = Math.max(this.shake, 0.7 * rf);
-          this.flashLight(this.playerX, this.playerZ, [1.0, 0.5, 0.15], 24, 0.8);
           break;
-        case 'bossDown':
-          this.emit(e.x, 0.8, e.z, 90, 11, 1.4, 0.45, [1.0, 0.8, 0.3], 1.2, 2);
-          this.flashLight(e.x, e.z, [1.0, 0.85, 0.4], 26, 0.9);
+        case 'bossDown': {
+          const x = Number.isFinite(this.bossPosition.x) ? this.bossPosition.x : e.x;
+          const z = Number.isFinite(this.bossPosition.y) ? this.bossPosition.y : e.z;
+          const color = [1.0, 0.76, 0.39] as const;
+          if (!this.reduceFlash) this.addTransient({ kind: 13, x, z, radius: 7.6, dir: 0, half: 0, t: 0, dur: 1.15, follow: false, color });
+          this.emit(x, 0.8, z, this.reduceFlash ? 38 : 90, 9, 1.4, 0.38, color, 1.2, 2);
+          this.flashLight(x, z, color, 25, 0.75);
           this.shake = Math.max(this.shake, 0.6 * rf);
           break;
+        }
         case 'blast':
-          this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius * 1.2, dir: 0, half: 0, t: 0, dur: 0.4, follow: false, color: [1.0, 0.3, 0.15] });
+          this.addTransient({ kind: 12, x: e.x, z: e.z, radius: e.radius * 1.2, dir: 0, half: 0, t: 0, dur: 0.4, follow: false, color: [1.0, 0.3, 0.15] });
           this.emit(e.x, 0.5, e.z, 10, 6, 0.5, 0.3, [1.0, 0.45, 0.2], 1.0, 2);
           this.flashLight(e.x, e.z, [1.0, 0.35, 0.15], 12, 0.3);
           this.shake = Math.max(this.shake, 0.25 * rf);
