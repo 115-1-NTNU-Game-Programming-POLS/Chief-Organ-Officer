@@ -1,5 +1,5 @@
 import { BACKLASH_EVERY, BACKLASH_WARNING, backlashCount, MAX_DEBT, OVERTIME_AT, REGION, regionAt, REST_RADIUS, REST_STAND, xpNeeded, type World } from '../sim/index.ts';
-import { ADVANCE_TEXT, BOSS_LINES, buildSummary, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, LANDMARKS, REGION_TEXT, WEAPON_NAMES } from './text.ts';
+import { ADVANCE_TEXT, BOSS_LINES, buildSummary, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, LANDMARKS, REGION_TEXT, WEAPON_NAMES, type Line } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
 const BOSS_PHASES = ['囊泡轟炸', '潛伏病毒護衛', '病毒大軍'];
@@ -85,6 +85,7 @@ export class Hud {
       const name = document.createElement('b');
       name.textContent = it.name;
       const body = document.createElement('span');
+      body.className = 'rule';
       body.textContent = it.body;
       text.append(name, body);
       const lv = document.createElement('em');
@@ -134,9 +135,19 @@ export class Hud {
   }
 
   /** Shows a line of dialogue for a while; the clock is game time, so pausing holds it. */
-  say(w: World, text: string, seconds = 6, soft = false): boolean {
+  say(w: World, line: string | Line, seconds = 6, soft = false): boolean {
     if (soft && !this.line.hidden && w.time < this.lineUntil) return false;
-    this.line.textContent = text;
+    const parts = typeof line === 'string' ? { rule: line } : line;
+    const blocks: HTMLElement[] = [];
+    for (const kind of ['rule', 'fact'] as const) {
+      const text = parts[kind];
+      if (!text) continue;
+      const p = document.createElement('p');
+      p.className = kind;
+      p.textContent = text;
+      blocks.push(p);
+    }
+    this.line.replaceChildren(...blocks);
     this.line.hidden = false;
     this.lineUntil = w.time + seconds;
     return true;
@@ -261,7 +272,7 @@ export class Hud {
       const v = describeCard(c, w);
       const b = document.createElement('button');
       b.className = `card ${v.tone}`;
-      b.innerHTML = `<kbd>${i + 1}</kbd><div class="icon">${v.icon}</div><div class="tag">${v.tag}</div><h3>${v.title}</h3><p>${v.body}</p><div class="lv">${v.level}</div>${v.fact ? `<div class="fact">${v.fact}</div>` : ''}`;
+      b.innerHTML = `<kbd>${i + 1}</kbd><div class="icon">${v.icon}</div><div class="tag">${v.tag}</div><h3>${v.title}</h3><p class="rule">${v.body}</p><div class="lv">${v.level}</div>${v.fact ? `<div class="fact">${v.fact}</div>` : ''}`;
       b.addEventListener('click', () => pick(i));
       this.cardRow.append(b);
     });

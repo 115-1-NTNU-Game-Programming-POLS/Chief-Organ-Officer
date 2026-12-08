@@ -7,6 +7,12 @@
   --gold: #ffd05a;
   --panel: rgba(4, 22, 28, 0.72);
   --edge: rgba(51, 255, 224, 0.35);
+  --rule-bg: rgba(51, 255, 224, 0.11);
+  --rule-bar: rgba(51, 255, 224, 0.6);
+  --rule-ink: #cdf6ef;
+  --fact-bg: rgba(255, 190, 70, 0.13);
+  --fact-bar: rgba(255, 190, 70, 0.75);
+  --fact-ink: #f3dfb6;
   font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
 }
 
@@ -59,7 +65,13 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #boss .bar { height: 9px; margin-top: 4px; border: 1px solid rgba(255, 150, 70, 0.55); background: rgba(0, 0, 0, 0.5); border-radius: 6px; overflow: hidden; }
 #boss .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff6a1f, #ffc466); box-shadow: 0 0 12px #ff8a3a; transition: width 0.12s; }
 
-#line { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); max-width: min(640px, 88vw); padding: 8px 18px; text-align: center; font-size: 15px; line-height: 1.6; color: #ffd9b0; background: rgba(40, 18, 6, 0.78); border: 1px solid rgba(255, 150, 70, 0.55); border-radius: 12px; }
+#line { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: max-content; max-width: min(640px, 88vw); display: flex; flex-direction: column; gap: 4px; font-size: 15px; line-height: 1.6; text-align: left; }
+#line p { margin: 0; padding: 7px 16px; border-radius: 10px; border-left: 4px solid var(--bar); background-color: rgba(2, 14, 18, 0.88); }
+
+/* Two kinds of text share every card and message: what a thing does in the game (teal) and the cell biology behind it (amber, with a label). */
+.rule { --bar: var(--rule-bar); color: var(--rule-ink); background-image: linear-gradient(var(--rule-bg), var(--rule-bg)); }
+.fact { --bar: var(--fact-bar); color: var(--fact-ink); background-image: linear-gradient(var(--fact-bg), var(--fact-bg)); }
+.fact::before { content: "細胞知識"; display: inline-block; margin-right: 8px; padding: 0 6px; font-size: 11px; line-height: 1.5; letter-spacing: 0.15em; color: #2a1a02; background: var(--bar); border-radius: 4px; vertical-align: 1px; }
 #restHint { position: absolute; top: 108px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 4px 12px; font-size: 13px; color: var(--teal); background: var(--panel); border: 1px solid var(--edge); border-radius: 999px; }
 #restHint i { display: inline-block; font-style: normal; font-size: 16px; }
 #lmHint { position: absolute; top: 142px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 4px 12px; font-size: 13px; color: var(--gold); background: var(--panel); border: 1px solid var(--edge); border-radius: 999px; white-space: nowrap; }
@@ -89,11 +101,11 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 .card .icon { color: var(--teal); }
 .card.perk .icon, .card.risk .icon { color: var(--pink); }
 .card.risk .lv { color: var(--pink); }
-.card .fact { margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(51, 255, 224, 0.2); font-size: 12px; line-height: 1.5; color: var(--dim); }
+.card .fact { margin-top: 10px; padding: 6px 10px; border-left: 3px solid var(--bar); border-radius: 6px; font-size: 12px; line-height: 1.55; }
 .card.util .icon { color: var(--gold); }
 .card .tag { font-size: 11px; letter-spacing: 0.25em; color: var(--dim); margin-top: 8px; }
 .card h3 { margin: 4px 0 8px; font-size: 21px; font-weight: 600; }
-.card p { margin: 0; font-size: 14px; line-height: 1.6; color: #b9e5de; min-height: 68px; }
+.card p.rule { margin: 0; padding: 8px 10px; border-left: 3px solid var(--bar); border-radius: 6px; font-size: 14px; line-height: 1.6; min-height: 68px; }
 .card .lv { margin-top: 10px; font-size: 13px; color: var(--gold); min-height: 18px; }
 .card kbd { position: absolute; top: 12px; right: 14px; font: 12px ui-monospace, Consolas, monospace; color: var(--dim); border: 1px solid var(--edge); border-radius: 5px; padding: 1px 6px; }
 
@@ -122,6 +134,7 @@ button.ghost:hover, button.ghost:focus-visible { background: rgba(51, 255, 224, 
 #build .item.perk svg { color: var(--pink); }
 #build .item b { display: block; font-size: 15px; font-weight: 600; }
 #build .item span { display: block; font-size: 12px; line-height: 1.5; color: var(--dim); }
+#build .item span.rule { margin-top: 3px; padding: 3px 8px; border-left: 3px solid var(--bar); border-radius: 5px; color: var(--rule-ink); }
 #build .item em { font-style: normal; font-size: 13px; color: var(--gold); }
 button.primary:hover, button.primary:focus-visible { filter: brightness(1.12); outline: 2px solid #fff; outline-offset: 3px; }
 .keys { color: var(--dim); font-size: 13px; margin: 0 0 8px; }

@@ -7,7 +7,13 @@ export interface CardView {
   level: string;
   icon: string;
   tone: 'weapon' | 'perk' | 'util' | 'risk';
-  /** One sentence of cell biology, shown on cell decisions. */
+  /** The cell biology behind the card, shown on its own background so it is not mistaken for a rule. */
+  fact?: string;
+}
+
+/** A line of dialogue: what it means for play, and the cell biology behind it. Each part gets its own background. */
+export interface Line {
+  rule?: string;
   fact?: string;
 }
 
@@ -60,14 +66,14 @@ export const ICONS: Record<string, string> = {
   drop: svg('<path d="M16 5 L25 10 V21 L16 26 L7 21 V10 z"/><path d="M16 5 V14 L7 21 M16 14 L25 21"/>'),
 };
 
-const WEAPONS: Record<WeaponId, { title: string; body: string }> = {
-  macrophage: { title: '溶酶體', body: '溶酶體是裝滿水解酶的胞器，能分解被送來的物質。把它甩向最近的敵人，在扇形範圍內分解並推開它們。' },
-  complement: { title: '泛素標記', body: '泛素是細胞接在蛋白質上的小標籤。朝最近的敵人噴出錐形的泛素，附著並標記它們。被標記的敵人受到的傷害增加。' },
-  inflammation: { title: '鈣離子波', body: '鈣離子訊號在細胞裡常以波的形式擴散。定時向四周擴散鈣離子波，傷害周圍所有敵人並將其推開。' },
-  nets: { title: '自噬體', body: '自噬體是雙層膜的囊泡，能把細胞質裡的東西包起來，也能包住入侵的細菌。拋出自噬體，範圍內的敵人持續受傷並大幅減速。' },
-  antibody: { title: '泛素連接酶', body: '泛素連接酶負責讓泛素接上特定的目標。發射連接酶，會飛向附近的敵人，命中時留下泛素標記。' },
-  cytokine: { title: '發炎體', body: '發炎體是會引發發炎訊號的蛋白質複合體。每輪先對大範圍內的敵人持續造成傷害，之後進入發炎體過度活化：你變慢並持續損失 ATP。等級越高，爆發與反噬都越強。' },
-  cortisol: { title: '整合壓力反應', body: '整合壓力反應會讓細胞大幅降低蛋白質合成。定時對大範圍內的敵人爆發壓力反應。你短暫加速並增傷，但蛋白質合成受抑從爆發當下就開始、持續得更久：標記失效，其他武器變慢。等級越高，兩邊都越強。' },
+const WEAPONS: Record<WeaponId, { title: string; body: string; fact: string }> = {
+  macrophage: { title: '溶酶體', body: '把它甩向最近的敵人，在扇形範圍內分解並推開它們。', fact: '溶酶體是裝滿水解酶的胞器，能分解被送來的物質。' },
+  complement: { title: '泛素標記', body: '朝最近的敵人噴出錐形的泛素，附著並標記它們。被標記的敵人受到的傷害增加。', fact: '泛素是細胞接在蛋白質上的小標籤。' },
+  inflammation: { title: '鈣離子波', body: '定時向四周擴散鈣離子波，傷害周圍所有敵人並將其推開。', fact: '鈣離子訊號在細胞裡常以波的形式擴散。' },
+  nets: { title: '自噬體', body: '拋出自噬體，範圍內的敵人持續受傷並大幅減速。', fact: '自噬體是雙層膜的囊泡，能把細胞質裡的東西包起來，也能包住入侵的細菌。' },
+  antibody: { title: '泛素連接酶', body: '發射連接酶，會飛向附近的敵人，命中時留下泛素標記。', fact: '泛素連接酶負責讓泛素接上特定的目標。' },
+  cytokine: { title: '發炎體', body: '每輪先對大範圍內的敵人持續造成傷害，之後進入發炎體過度活化：你變慢並持續損失 ATP。等級越高，爆發與反噬都越強。', fact: '發炎體是會引發發炎訊號的蛋白質複合體。' },
+  cortisol: { title: '整合壓力反應', fact: '整合壓力反應會讓細胞大幅降低蛋白質合成。', body: '定時對大範圍內的敵人爆發壓力反應。你短暫加速並增傷，但蛋白質合成受抑從爆發當下就開始、持續得更久：標記失效，其他武器變慢。等級越高，兩邊都越強。' },
 };
 
 interface DecisionText { title: string; body: string; fact: string; icon: string; /** Replaces the cost line when the debt number alone would mislead. */ cost?: string }
@@ -90,22 +96,22 @@ const DECISION_TEXT: Record<DecisionId, DecisionText> = {
 
 const TIER_NAMES = ['一般', '重大', '極端'] as const;
 
-const DUTIES: Record<DutyId, { title: string; body: string }> = {
-  summon: { title: '囊泡增援', body: '驅動蛋白與動力蛋白會沿微管把囊泡與胞器運往不同方向。定時召來囊泡協防約 10 秒，自動追擊附近的敵人。' },
-  plug: { title: '肌動蛋白網', body: '細胞膜內側有一層肌動蛋白纖維織成的薄網，幫助細胞維持形狀。定時在前進方向織出一道短暫的屏障，敵人無法穿過。' },
-  present: { title: '抗原呈現', body: 'MHC 第一類分子會把細胞內蛋白質的片段展示在細胞表面，讓 T 細胞辨認受感染的細胞。定時標記附近所有敵人。' },
-  fever: { title: '干擾素', body: '受病毒感染的細胞會分泌干擾素，讓自己與鄰近的細胞啟動抗病毒基因，抑制病毒複製。定時讓附近所有敵人減速數秒。' },
-  cough: { title: '胞吐', body: '囊泡與細胞膜融合後，就能把內容物釋放到細胞外。定時向外噴出內容物，推開並擊傷附近的敵人。' },
-  adrenaline: { title: '粒線體衝刺', body: `鈣離子進入粒線體，會活化幾種代謝酵素，幫助生產 ATP。${ADRENALINE_TRIGGER.radius} 公尺內有 ${ADRENALINE_TRIGGER.count} 隻以上敵人時自動施放：加速數秒，其中一小段時間無敵，施放後要等冷卻。` },
+const DUTIES: Record<DutyId, { title: string; body: string; fact: string }> = {
+  summon: { title: '囊泡增援', body: '定時召來囊泡協防約 10 秒，自動追擊附近的敵人。', fact: '驅動蛋白與動力蛋白會沿微管把囊泡與胞器運往不同方向。' },
+  plug: { title: '肌動蛋白網', body: '定時在前進方向織出一道短暫的屏障，敵人無法穿過。', fact: '細胞膜內側有一層肌動蛋白纖維織成的薄網，幫助細胞維持形狀。' },
+  present: { title: '抗原呈現', body: '定時標記附近所有敵人。', fact: 'MHC 第一類分子會把細胞內蛋白質的片段展示在細胞表面，讓 T 細胞辨認受感染的細胞。' },
+  fever: { title: '干擾素', body: '定時讓附近所有敵人減速數秒。', fact: '受病毒感染的細胞會分泌干擾素，讓自己與鄰近的細胞啟動抗病毒基因，抑制病毒複製。' },
+  cough: { title: '胞吐', body: '定時向外噴出內容物，推開並擊傷附近的敵人。', fact: '囊泡與細胞膜融合後，就能把內容物釋放到細胞外。' },
+  adrenaline: { title: '粒線體衝刺', body: `${ADRENALINE_TRIGGER.radius} 公尺內有 ${ADRENALINE_TRIGGER.count} 隻以上敵人時自動施放：加速數秒，其中一小段時間無敵，施放後要等冷卻。`, fact: '鈣離子進入粒線體，會活化幾種代謝酵素，幫助生產 ATP。' },
 };
 
 /** Banner text for each gut event, in the order of `TERRAIN_KINDS`. */
-export const TERRAIN_LINES = [
-  `養分湧入：葡萄糖經細胞膜上的轉運蛋白進入細胞，經驗值加倍 ${MEAL_DURATION} 秒，周圍多了一圈經驗結晶。`,
-  `細胞質流動：大型細胞裡馬達蛋白會推著細胞質一起流動，移動速度 +${Math.round((FLOW_SPEED - 1) * 100)}%，持續 ${FLOW_DURATION} 秒。`,
-  `氧化壓力區：局部的活性氧濃度升高，${BILE_WARNING} 秒後生效，過多的活性氧會損傷蛋白質、脂質與 DNA，你與敵人踩進去都會受傷。`,
-  `病毒附著：多個病毒顆粒附著在細胞膜表面，${GAS_WARNING} 秒後一波敵人湧入，準備好走位。`,
-] as const;
+export const TERRAIN_LINES: readonly Line[] = [
+  { rule: `養分湧入：經驗值加倍 ${MEAL_DURATION} 秒，周圍多了一圈經驗結晶。`, fact: '葡萄糖經細胞膜上的轉運蛋白進入細胞。' },
+  { rule: `細胞質流動：移動速度 +${Math.round((FLOW_SPEED - 1) * 100)}%，持續 ${FLOW_DURATION} 秒。`, fact: '大型細胞裡馬達蛋白會推著細胞質一起流動。' },
+  { rule: `氧化壓力區：${BILE_WARNING} 秒後生效，你與敵人踩進去都會受傷。`, fact: '局部的活性氧濃度升高；過多的活性氧會損傷蛋白質、脂質與 DNA。' },
+  { rule: `病毒附著：多個病毒顆粒附著在細胞膜表面，${GAS_WARNING} 秒後一波敵人湧入，準備好走位。` },
+];
 
 /** Lines for the giant virus. The tip in `guards` is a game rule, not a medical claim. */
 export const BOSS_LINES = {
@@ -114,22 +120,21 @@ export const BOSS_LINES = {
   down: '巨型病毒被清除了。',
 } as const;
 
-/** Landmark kinds in the order of `LANDMARK_KINDS`: name, what it gives, and the line shown when the walker takes it. */
-export const LANDMARKS = [
-  { name: '高爾基體包裝站', gain: '一圈經驗結晶（至少半級）', line: '高爾基體包裝站：高爾基體接收內質網送來的蛋白質，修飾與分類後再以囊泡送往目的地。你得到一圈經驗結晶。' },
-  { name: '溶酶體回收站', gain: `回復 ${Math.round(LANDMARK_HEAL * 100)}% ATP`, line: `溶酶體回收站：溶酶體含有水解酶，把大分子分解成可以再利用的小分子。你回復了 ${Math.round(LANDMARK_HEAL * 100)}% ATP。` },
-  { name: '內質網伴護站', gain: '透支 -1', line: '內質網伴護站：內質網腔內的伴護蛋白（例如 BiP）協助新合成的蛋白質摺疊。你的透支減少 1（沒有透支時改為回復 15% ATP）。' },
-] as const;
+export const LANDMARKS: readonly { name: string; gain: string; line: Line }[] = [
+  { name: '高爾基體包裝站', gain: '一圈經驗結晶（至少半級）', line: { rule: '高爾基體包裝站：你得到一圈經驗結晶。', fact: '高爾基體接收內質網送來的蛋白質，修飾與分類後再以囊泡送往目的地。' } },
+  { name: '溶酶體回收站', gain: `回復 ${Math.round(LANDMARK_HEAL * 100)}% ATP`, line: { rule: `溶酶體回收站：你回復了 ${Math.round(LANDMARK_HEAL * 100)}% ATP。`, fact: '溶酶體含有水解酶，把大分子分解成可以再利用的小分子。' } },
+  { name: '內質網伴護站', gain: '透支 -1', line: { rule: '內質網伴護站：你的透支減少 1（沒有透支時改為回復 15% ATP）。', fact: '內質網腔內的伴護蛋白（例如 BiP）協助新合成的蛋白質摺疊。' } },
+];
 
 /** Region labels and the line shown the first time the walker enters one; the effects are game rules, the sentences about structures are checked in factcheck.md. */
 export const REGION_TEXT = {
   [REGION.perinuclear]: {
     label: `核周區　經驗 +${Math.round(ER_XP_BONUS * 100)}%`,
-    line: `進入核周區：粗糙內質網表面附著核糖體，合成要分泌、嵌入細胞膜或送往溶酶體等胞器的蛋白質。這裡拾取的經驗值 +${Math.round(ER_XP_BONUS * 100)}%。`,
+    line: { rule: `進入核周區：這裡拾取的經驗值 +${Math.round(ER_XP_BONUS * 100)}%。`, fact: '粗糙內質網表面附著核糖體，合成要分泌、嵌入細胞膜或送往溶酶體等胞器的蛋白質。' } satisfies Line,
   },
   [REGION.cortex]: {
     label: `皮層區　受到的傷害 -${Math.round(CORTEX_GUARD * 100)}%`,
-    line: `進入皮層區：肌動蛋白皮層位於細胞膜內側，提供機械強度，並產生張力來決定與改變細胞形狀。這裡受到的傷害 -${Math.round(CORTEX_GUARD * 100)}%。`,
+    line: { rule: `進入皮層區：這裡受到的傷害 -${Math.round(CORTEX_GUARD * 100)}%。`, fact: '肌動蛋白皮層位於細胞膜內側，提供機械強度，並產生張力來決定與改變細胞形狀。' } satisfies Line,
   },
 } as const;
 
@@ -335,6 +340,7 @@ export function describeCard(card: Card, w: World): CardView {
         level: card.isNew ? 'Lv 1' : `Lv ${owned?.level ?? 1} → ${(owned?.level ?? 1) + 1}`,
         icon: ICONS[card.id]!,
         tone: 'weapon',
+        fact: t.fact,
       };
     }
     case 'mod': {
@@ -389,6 +395,7 @@ export function describeCard(card: Card, w: World): CardView {
         level: card.isNew ? 'Lv 1' : `Lv ${owned?.level ?? 1} → ${(owned?.level ?? 1) + 1}`,
         icon: ICONS[card.id]!,
         tone: 'weapon',
+        fact: t.fact,
       };
     }
     case 'decision': {
