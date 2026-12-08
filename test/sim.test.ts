@@ -17,7 +17,7 @@ import { CAUSE, CAUSE_COUNT, CHARACTER_DEFS, CLEAR_RADIUS, CHARACTER_IDS, cytoki
 import { spawnEnemy, updateSpawner } from '../src/sim/enemies.ts';
 import { addXp, applyCard, drawCards, drawDecisions, updateAdaptation, xpNeeded } from '../src/sim/progression.ts';
 import { createGrid, queryGrid, rebuildGrid } from '../src/sim/spatial.ts';
-import { ADAPT } from '../src/sim/data.ts';
+import { ADAPT, COUNTER } from '../src/sim/data.ts';
 import {
   chooseCard, createGame, createWorld, crystalsFor, discScale, emptyMeta, META_DEFS, metaCost, onTrack, LANES, laneAt, laneHeading, lanePoint, rerollChoices, sanitizeMeta, stepWorld,
 } from '../src/sim/index.ts';
@@ -139,11 +139,11 @@ describe('counters and adaptation', () => {
     spawnEnemy(w, EnemyType.Salesman, 5, 0);
     spawnEnemy(w, EnemyType.Salesman, -5, 0);
     const hp0 = w.enemies.hp[0]!;
-    damageEnemy(w, 0, 1, { src: 'macrophage' });
+    damageEnemy(w, 0, 1, { src: 'peroxisome' });
     damageEnemy(w, 1, 1, { src: 'nets' });
     const matched = hp0 - w.enemies.hp[0]!;
     const plain = hp0 - w.enemies.hp[1]!;
-    expect(matched / plain).toBeCloseTo(1.3, 5);
+    expect(matched / plain).toBeCloseTo(COUNTER[EnemyType.Salesman]!.peroxisome!, 5);
   });
 
   it('leaves a balanced weapon mix with no resistance', () => {
@@ -1004,7 +1004,7 @@ describe('fall report', () => {
     expect(r.main).toContain('入侵細菌');
     expect(r.main).toContain('60%');
     expect(r.last).toContain('出芽顆粒');
-    expect(r.tip).toContain('鈣離子波');
+    expect(r.tip).toContain('質子幫浦');
     w.hurtBy.fill(0);
     expect(investigate(w).main).toContain('沒有');
   });

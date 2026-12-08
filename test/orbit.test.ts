@@ -43,7 +43,7 @@ describe('proteasome', () => {
   it('hits a standing enemy once for every barrel that passes it, not on every tick it overlaps', () => {
     const w = armed('proteasome');
     const [lost] = hold(w, [[2.9, 0]], 240);
-    const hits = lost! / perHit(3);
+    const hits = lost! / (perHit(3) * COUNTER[EnemyType.Collector]!.proteasome!);
     expect(Number.isInteger(Math.round(hits * 1000) / 1000)).toBe(true);
     // Three barrels turning at 2 rad/s for four seconds pass a point on the ring about 3.8 times.
     expect(hits).toBeGreaterThanOrEqual(3);

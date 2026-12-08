@@ -91,6 +91,17 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #lmIcon { display: grid; place-items: center; flex: none; }
 #lmIcon svg { width: 18px; height: 18px; }
 #region { color: #b8c6db; }
+#infection { width: fit-content; padding: 3px 10px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; border: 1px solid var(--edge); border-radius: 8px; background: rgba(8, 16, 27, 0.92); }
+#infection[data-kind="bacterial"] { color: #c3a5f4; border-color: rgba(195, 165, 244, 0.5); }
+#infection[data-kind="viral"] { color: #8fd0f5; border-color: rgba(143, 208, 245, 0.5); }
+#infection[data-kind="mixed"] { color: #b8c6db; }
+#forecast { max-width: min(560px, 90vw); margin: 0 auto 14px; padding: 10px 14px; text-align: left; font-size: 13px; line-height: 1.6; color: #cdd9ea; background: rgba(8, 16, 27, 0.9); border: 1px solid var(--edge); border-radius: 10px; }
+#forecast b { display: block; margin-bottom: 4px; font-size: 14px; }
+#forecast p { margin: 2px 0 0; }
+#forecast[data-kind="bacterial"] { border-color: rgba(195, 165, 244, 0.55); }
+#forecast[data-kind="bacterial"] b { color: #c3a5f4; }
+#forecast[data-kind="viral"] { border-color: rgba(143, 208, 245, 0.55); }
+#forecast[data-kind="viral"] b { color: #8fd0f5; }
 
 #status { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 #status span { width: fit-content; padding: 2px 9px; color: var(--teal); background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; }
@@ -360,7 +371,9 @@ button.ghost:hover, button.ghost:focus-visible { background: rgba(51, 255, 224, 
 .enemy-tactics p + h4 { margin-top: 12px; }
 .enemy-tactic { border-left: 2px solid #8dcebd; padding-left: 9px; }
 .enemy-matchups { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
-.enemy-matchups li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 5px; background: #172e3b; font-size: 13px; }
+.enemy-matchups li { display: grid; gap: 3px; padding: 6px 8px; border-radius: 5px; background: #172e3b; font-size: 13px; }
+.enemy-matchups .matchup-head { display: flex; justify-content: space-between; gap: 8px; }
+.enemy-matchups .matchup-fact { color: #9fb3c8; font-size: 12px; line-height: 1.5; }
 .enemy-matchups .effective { color: #9fe4bd; }
 .enemy-matchups .resisted { color: #f4afaa; }
 .enemy-phases { display: grid; gap: 7px; margin: 0 0 9px; padding: 0; list-style: none; }

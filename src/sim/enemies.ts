@@ -1,12 +1,13 @@
 import {
-  COLONY_FIRST_AT, DESPAWN_DIST, ENEMY_DAMP, ENEMY_SOFT_CAP, HELPER_BOOST, HELPER_FIRST_AT, HELPER_MAX, HELPER_RADIUS, HELPER_RANGE_MAX, HELPER_RANGE_MIN, LISTERIA_EVERY,
-  LISTERIA_FIRST_AT, LISTERIA_LUNGE, LISTERIA_WIND, MAX_ENEMIES, PLAYER_RADIUS, SNEEZER_EVERY, SNEEZER_FIRST_AT, SNEEZER_RANGE_MAX,
-  SNEEZER_RANGE_MIN, SPAWN_RING_MAX, SPAWN_RING_MIN, CELL_RADIUS, INVADER_FIRST_AT, LATENT_FIRST_AT, REFORM_SPAWN_HP_FACTOR, VIRION_FIRST_AT,
+  DESPAWN_DIST, ENEMY_DAMP, ENEMY_SOFT_CAP, HELPER_BOOST, HELPER_MAX, HELPER_RADIUS, HELPER_RANGE_MAX, HELPER_RANGE_MIN, LISTERIA_EVERY,
+  LISTERIA_LUNGE, LISTERIA_WIND, MAX_ENEMIES, PLAYER_RADIUS, SNEEZER_EVERY, SNEEZER_RANGE_MAX,
+  SNEEZER_RANGE_MIN, SPAWN_RING_MAX, SPAWN_RING_MIN, CELL_RADIUS, REFORM_SPAWN_HP_FACTOR,
 } from './config.ts';
 import { ENEMY_DEFS, EnemyType, type EnemyTypeId } from './data.ts';
 import { burstSize, contactScale, hpScale, spawnRate, speedScale } from './difficulty.ts';
 import { hurtPlayer } from './combat.ts';
 import { discScale } from './geometry.ts';
+import { infectionRate, pickFromWeights, spawnWeights } from './spawnmix.ts';
 import { spawnShot } from './shots.ts';
 import { queryGrid } from './spatial.ts';
 import type { World } from './world.ts';
@@ -37,24 +38,8 @@ export function spawnEnemy(w: World, type: number, x: number, z: number, hpFacto
 }
 
 function pickType(w: World): EnemyTypeId {
-  const t = w.time;
-  const flyer = t > VIRION_FIRST_AT ? 0.45 : 0;
-  const opp = t > INVADER_FIRST_AT ? 0.4 + Math.min(0.4, (t - INVADER_FIRST_AT) / 600) : 0;
-  const virus = t > LATENT_FIRST_AT ? 0.1 + Math.min(0.15, (t - LATENT_FIRST_AT) / 1200) : 0;
-  const sneezer = t > SNEEZER_FIRST_AT ? 0.08 + Math.min(0.12, (t - SNEEZER_FIRST_AT) / 1500) : 0;
-  const colony = t > COLONY_FIRST_AT ? 0.07 + Math.min(0.1, (t - COLONY_FIRST_AT) / 2000) : 0;
-  const listeria = t > LISTERIA_FIRST_AT ? 0.07 + Math.min(0.1, (t - LISTERIA_FIRST_AT) / 1800) : 0;
-  const helper = t > HELPER_FIRST_AT && helpersAlive(w) < HELPER_MAX ? 0.04 + Math.min(0.06, (t - HELPER_FIRST_AT) / 3000) : 0;
-  const total = 1 + flyer + opp + virus + sneezer + colony + listeria + helper;
-  let r = w.rng.next() * total;
-  if ((r -= 1) < 0) return EnemyType.Salesman;
-  if ((r -= flyer) < 0) return EnemyType.Flyer;
-  if ((r -= opp) < 0) return EnemyType.Opportunist;
-  if ((r -= virus) < 0) return EnemyType.Virus;
-  if ((r -= sneezer) < 0) return EnemyType.Sneezer;
-  if ((r -= colony) < 0) return EnemyType.Colony;
-  if ((r -= listeria) < 0) return EnemyType.Listeria;
-  return EnemyType.Helper;
+  const weights = spawnWeights(w.time, w.infection, helpersAlive(w) < HELPER_MAX);
+  return pickFromWeights(weights, w.rng.next()) as EnemyTypeId;
 }
 
 function helpersAlive(w: World): number {
@@ -88,7 +73,7 @@ function recycleFarthest(w: World, x: number, z: number): void {
 
 export function updateSpawner(w: World, dt: number): void {
   const e = w.enemies;
-  w.spawnAcc += spawnRate(w.time) * dt;
+  w.spawnAcc += spawnRate(w.time) * infectionRate(w.time, w.infection) * dt;
   while (w.spawnAcc >= 1) {
     w.spawnAcc -= 1;
     const [x, z] = ringPoint(w, w.rng.next() * Math.PI * 2);

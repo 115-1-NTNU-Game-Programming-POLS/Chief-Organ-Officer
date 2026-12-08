@@ -1,7 +1,7 @@
 import './ui/style.css';
 import { GameRenderer } from './render/renderer.ts';
 import { CharacterPreview } from './render/character-preview.ts';
-import { CHARACTER_DEFS, CHARACTER_IDS, chooseCard, createGame, crystalsFor, DT, isCharacter, rerollChoices, stepWorld, FAMILY_IDS, type CharacterId, type FamilyId, type World } from './sim/index.ts';
+import { CHARACTER_DEFS, CHARACTER_IDS, chooseCard, createGame, crystalsFor, DT, infectionFor, isCharacter, isInfection, rerollChoices, stepWorld, FAMILY_IDS, type CharacterId, type FamilyId, type World } from './sim/index.ts';
 import { spawnEnemy } from './sim/enemies.ts';
 import { Sound, type AudioLike } from './audio/sound.ts';
 import { Hud } from './ui/hud.ts';
@@ -106,9 +106,16 @@ function newSeed(): number {
 }
 
 const meta = new MetaStore();
+
+/** A run's infection comes from its seed; `?infection=` forces one for testing. */
+function newGame(who: CharacterId): World {
+  const seed = newSeed();
+  const forced = params.get('infection');
+  return createGame(seed, meta.levels, who, isInfection(forced) ? forced : infectionFor(seed));
+}
 const storedCharacter = store.get('coo.character');
 let character: CharacterId = isCharacter(storedCharacter) ? storedCharacter : 'kinesin';
-let world: World = createGame(newSeed(), meta.levels, character);
+let world: World = newGame(character);
 let phase: Phase = 'title';
 let deadAt = 0;
 let acc = 0;
@@ -142,7 +149,7 @@ function chooseCharacter(id: CharacterId): void {
     el.setAttribute('aria-checked', String(el.dataset.id === id));
   }
   for (const b of Array.from(famBox.children)) b.setAttribute('aria-checked', String((b as HTMLElement).dataset.id === fam));
-  if (phase === 'title') world = createGame(newSeed(), meta.levels, id);
+  if (phase === 'title') world = newGame(id);
 }
 function chooseFamily(f: FamilyId): void {
   chooseCharacter(lastIn[f] ?? membersOf(f)[0]!);
@@ -172,7 +179,7 @@ for (const id of CHARACTER_IDS) {
 chooseCharacter(character);
 
 function begin(): void {
-  world = createGame(newSeed(), meta.levels, character);
+  world = newGame(character);
   acc = 0;
   alpha = 1;
   phase = 'playing';

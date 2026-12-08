@@ -2,12 +2,13 @@
  * Early-game strength of each weapon as the only starting weapon, using the steering bot.
  * A starter that clears far fewer enemies than the others is a trap pick.
  *
- *   node tools/sim/starters.ts [seeds=16]
+ *   node tools/sim/starters.ts [seeds=16] [infection=mixed]
  */
-import { BASE_WEAPON_IDS, chooseCard, createGame, stepWorld, type World } from '../../src/sim/index.ts';
+import { BASE_WEAPON_IDS, chooseCard, createGame, isInfection, stepWorld, type World } from '../../src/sim/index.ts';
 import { botInput } from './bot.ts';
 
 const seeds = Number(process.argv[2] ?? 16);
+const infection = isInfection(process.argv[3]) ? process.argv[3] : 'mixed';
 
 function upgradeOwn(w: World): number {
   const id = w.weapons[0]?.id;
@@ -20,7 +21,7 @@ function upgradeOwn(w: World): number {
 for (const id of BASE_WEAPON_IDS) {
   let k60 = 0, k120 = 0, lv = 0, alive = 0;
   for (let s = 1; s <= seeds; s++) {
-    const w = createGame(s);
+    const w = createGame(s, undefined, undefined, infection);
     w.choices = [{ kind: 'weapon', id, isNew: true }];
     chooseCard(w, 0);
     let at60 = -1;

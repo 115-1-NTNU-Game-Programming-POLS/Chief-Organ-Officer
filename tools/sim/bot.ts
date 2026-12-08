@@ -1,4 +1,4 @@
-import { chooseCard, createGame, createRng, hpMax, REST_RADIUS, stepWorld, type CharacterId, type Input, type Rng, type World } from '../../src/sim/index.ts';
+import { chooseCard, createGame, createRng, hpMax, REST_RADIUS, stepWorld, type CharacterId, type InfectionId, type Input, type Rng, type World } from '../../src/sim/index.ts';
 
 /** Steering bot: keep weapons in range of the horde while stepping away from close contact, and collect gems. */
 export function botInput(w: World, seekRest = false): Input {
@@ -69,6 +69,7 @@ export interface BotOptions {
   heal?: boolean;
   seekRest?: boolean;
   character?: CharacterId;
+  infection?: InfectionId;
   tailSeconds?: number;
   /** Runs once, right after the opening weapon is chosen; used to hand out builds. */
   onStart?: (w: World) => void;
@@ -77,7 +78,7 @@ export interface BotOptions {
 }
 
 export function runBot(seed: number, maxSeconds: number, pick?: (w: World, rng: Rng) => number, opts: BotOptions = {}): RunResult {
-  const w = createGame(seed, undefined, opts.character);
+  const w = createGame(seed, undefined, opts.character, opts.infection);
   const rng = createRng(seed ^ 0x9e3779b9);
   let maxEnemies = 0;
   let tailSum = 0, tailTicks = 0, damageTaken = 0, loanedTicks = 0;

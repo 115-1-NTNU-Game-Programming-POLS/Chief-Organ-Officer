@@ -2,7 +2,7 @@ import {
   BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_SHOTS, MAX_ZONES, REFORM_CAPACITY, TRAIL_CAP, TERRAIN_FIRST_AT, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
   REST_FIRST_AT, LANDMARK_FIRST_AT,
 } from './config.ts';
-import { CAUSE_COUNT, NO_ADVANCE, PERK_IDS, WEAPON_IDS, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type PerkId, type ResolvedAdvance, type Stats, type WeaponId } from './data.ts';
+import { CAUSE_COUNT, NO_ADVANCE, PERK_IDS, WEAPON_IDS, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type InfectionId, type PerkId, type ResolvedAdvance, type Stats, type WeaponId } from './data.ts';
 import { emptyMeta, type MetaLevels } from './meta.ts';
 import { createRng, type Rng } from './rng.ts';
 import { createGrid, type Grid } from './spatial.ts';
@@ -262,6 +262,8 @@ export interface World {
   hurtBy: Float32Array;
   lastCause: number;
   character: CharacterId;
+  /** The run's infection, announced at the start; it only tilts which enemies spawn. */
+  infection: InfectionId;
   /** Completed advancement tiers (0 to 2), the branch taken at the first, and what the branch is worth now. */
   rank: number;
   branch: AdvanceId | '';
@@ -362,6 +364,7 @@ export function createWorld(seed: number): World {
     hurtBy: new Float32Array(CAUSE_COUNT),
     lastCause: -1,
     character: 'kinesin',
+    infection: 'mixed',
     rank: 0,
     branch: '',
     adv: { ...NO_ADVANCE },

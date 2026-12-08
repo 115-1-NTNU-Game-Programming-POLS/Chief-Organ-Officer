@@ -1,5 +1,5 @@
 import { BACKLASH_WARNING, backlashCount, hpMax, LOAN_EXTEND, LOAN_REFUND, LOAN_SIZES, MAX_DUTIES, MAX_WEAPONS, OVERTIME_AT, REGION, regionAt, REST_RADIUS, REST_STAND, weaponSlotsUsed, xpNeeded, type World } from '../sim/index.ts';
-import { ADVANCE_TEXT, BOSS_LINES, BOSS_PHASES, buildSummary, cardMarkup, decisionTitle, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, LANDMARK_ICONS, LANDMARKS, REGION_TEXT, WEAPON_NAMES, type Line } from './text.ts';
+import { ADVANCE_TEXT, BOSS_LINES, BOSS_PHASES, buildSummary, cardMarkup, decisionTitle, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, infectionView, LANDMARK_ICONS, LANDMARKS, REGION_TEXT, WEAPON_NAMES, type Line } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
 function el<T extends HTMLElement>(id: string): T {
@@ -25,6 +25,9 @@ export class Hud {
   private readonly adapt = el('adapt');
   private readonly cardsTitle = el('cardsTitle');
   private readonly cardsHint = el('cardsHint');
+  private readonly forecast = el('forecast');
+  private readonly infectionBox = el('infection');
+  private infectionShown = '';
   private readonly rerollBtn = el<HTMLButtonElement>('reroll');
   private readonly debtBox = el('debt');
   private readonly debtN = el('debtN');
@@ -100,6 +103,15 @@ export class Hud {
     this.regionShown = -1;
     this.regionSeen.clear();
     this.landmarkSeen = false;
+    this.infectionShown = '';
+  }
+
+  private updateInfection(w: World): void {
+    if (w.infection === this.infectionShown) return;
+    this.infectionShown = w.infection;
+    this.infectionBox.hidden = false;
+    this.infectionBox.textContent = infectionView(w.infection).label;
+    this.infectionBox.dataset.kind = w.infection;
   }
 
   private updateRegion(w: World): void {
@@ -231,6 +243,7 @@ ${Math.ceil(l.left)} 秒後到期：歸還 ${Math.round(LOAN_REFUND * 100)}%，$
     }
 
     this.updateRegion(w);
+    this.updateInfection(w);
     this.updateLandmarkHint(w);
 
     const t = w.timers;
@@ -262,6 +275,21 @@ ${Math.ceil(l.left)} 秒後到期：歸還 ${Math.round(LOAN_REFUND * 100)}%，$
     this.rerollBtn.hidden = !canReroll;
     this.rerollBtn.textContent = `重抽（剩 ${w.rerolls} 次，按 R）`;
     this.rerollBtn.onclick = canReroll && reroll ? reroll : null;
+    const view = w.choiceKind === 'opening' ? infectionView(w.infection) : null;
+    this.forecast.hidden = view === null;
+    if (view) {
+      this.forecast.dataset.kind = w.infection;
+      this.forecast.replaceChildren();
+      const head = document.createElement('b');
+      head.textContent = `本局感染預告：${view.label}`;
+      this.forecast.append(head);
+      for (const line of [view.fact, view.rule]) {
+        if (!line) continue;
+        const p = document.createElement('p');
+        p.textContent = line;
+        this.forecast.append(p);
+      }
+    }
     if (w.choiceKind === 'opening') {
       this.cardsTitle.textContent = '選擇起始武器';
       this.cardsHint.textContent = '這是你搬運的第一件武器，之後還會遇到更多。按 1、2、3 也可以。';

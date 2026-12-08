@@ -1,4 +1,4 @@
-import { CHAPERONE_REFOLD, CLATHRIN_COAT_SLOW, ORBIT_SHOVE, isStrong, MAX_WEAPONS, weaponSlotsUsed, ADRENALINE_TRIGGER, MACROPHAGE_SHOVE, PEROXISOME_HEAL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, CLEAR_RADIUS, IRON_LOCK_DAMAGE, LOAN_EFFECT, LOAN_EXTEND, OVERDRIVE_DAMAGE, SURGE_XP, LOAN_REFUND, LOAN_SIZES, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type Card, type CharacterId, type FamilyId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
+import { ENEMY_DEFS, EnemyType, type InfectionId, CHAPERONE_REFOLD, CLATHRIN_COAT_SLOW, ORBIT_SHOVE, isStrong, MAX_WEAPONS, weaponSlotsUsed, ADRENALINE_TRIGGER, MACROPHAGE_SHOVE, PEROXISOME_HEAL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, CLEAR_RADIUS, IRON_LOCK_DAMAGE, LOAN_EFFECT, LOAN_EXTEND, OVERDRIVE_DAMAGE, SURGE_XP, LOAN_REFUND, LOAN_SIZES, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type Card, type CharacterId, type FamilyId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -155,6 +155,12 @@ export const LANDMARK_ICONS = [
   svg('<path d="M3 9c7-8 18 8 26 0M3 16c7-8 18 8 26 0M3 23c7-8 18 8 26 0"/><circle cx="9" cy="5" r="1"/><circle cx="20" cy="9" r="1"/>'),
 ] as const;
 
+export const INFECTION_TEXT: Record<InfectionId, { label: string; fact: string }> = {
+  bacterial: { label: '細菌感染', fact: '有些細菌會住進宿主細胞內繁殖，例如李斯特菌與沙門氏菌。' },
+  viral: { label: '病毒感染', fact: '病毒不是細胞，只能在宿主細胞內複製。' },
+  mixed: { label: '共同感染', fact: '病毒與細菌可同時或先後感染，例如流感後繼發細菌性肺炎。' },
+};
+
 /** Region labels and the line shown the first time the walker enters one; the effects are game rules, the sentences about structures are checked in factcheck.md. */
 export const REGION_TEXT = {
   [REGION.perinuclear]: {
@@ -166,6 +172,24 @@ export const REGION_TEXT = {
     line: { rule: `進入皮層區：這裡受到的傷害 -${Math.round(CORTEX_GUARD * 100)}%。`, fact: '肌動蛋白皮層位於細胞膜內側，提供機械強度，並產生張力來決定與改變細胞形狀。' } satisfies Line,
   },
 } as const;
+
+/** The enemies that spawn at random, by group; the boss and the loan backlash come on their own clocks and are not part of an infection. */
+function spawning(group: 'bacterial' | 'viral'): string[] {
+  const names: string[] = [];
+  ENEMY_DEFS.forEach((d, i) => {
+    if (d.group === group && i !== EnemyType.Boss) names.push(CAUSE_NAMES[i]!);
+  });
+  return names;
+}
+
+/** The infection of a run: a fact about the kind of invader first, then the rule that follows from it. */
+export function infectionView(id: InfectionId): { label: string; fact: string; rule: string } {
+  const t = INFECTION_TEXT[id];
+  if (id === 'mixed') return { label: t.label, fact: t.fact, rule: '這一局細菌與病毒都有，比例如常。' };
+  const own = id === 'bacterial' ? '細菌類' : '病毒類', other = id === 'bacterial' ? '病毒類' : '細菌類';
+  const names = spawning(id).join('、');
+  return { label: t.label, fact: t.fact, rule: `${names}會比平常多、也來得早；${other}的入侵者會少一些。${own}敵人的剋星最值得準備。` };
+}
 
 export const FIRST_LANDMARK_LINE = '地圖上出現了發亮的胞器站，走過去就能領取獎勵，箭頭指向最近的一座。';
 
@@ -395,6 +419,38 @@ export const DUTY_MOD_TEXT: Record<DutyModId, { title: string; body: string }> =
 export const modTitle = (id: ModId): string => MOD_TEXT[id].title;
 
 export const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '蛋白質聚集體', '巨型病毒', '出芽病毒', '病毒工廠', '李斯特菌', '輔助病毒', '出芽顆粒', '巨型病毒的囊泡炸彈', '氧化壓力區'];
+
+const PKR_FACT = '病毒的雙股 RNA 會啟動 PKR，使 eIF2α 磷酸化而暫停細胞製造蛋白質。';
+
+/** Why each pairing in `COUNTER` holds, in the same shape as the table; the sources and their limits are in docs/factcheck.md. */
+export const COUNTER_FACT: ReadonlyArray<Partial<Record<WeaponId, string>>> = [
+  { peroxisome: '過氧化氫酶把過氧化氫分解成水和氧，是細胞自身的抗氧化防線。' },
+  {
+    antibody: '被抗體包覆的無套膜病毒進入細胞後，TRIM21（一種泛素連接酶）會引導它被蛋白酶體分解。',
+    proteasome: '進入細胞的抗體包覆病毒，最後由蛋白酶體分解。',
+    cortisol: PKR_FACT,
+  },
+  {
+    macrophage: '溶酶體內含水解酶且偏酸，可分解吞噬體送來的細菌。',
+    protonpump: '質子幫浦讓吞噬體變酸，有助於抑制或殺死細菌。',
+    nets: '自噬體能把入侵細胞質的細菌包起來，送去分解。',
+    complement: '進入細胞質的細菌被泛素標記後，會被自噬受體辨認並送去分解。',
+  },
+  {},
+  {
+    nets: 'p62、NBR1 等受體會認出泛素標記的聚集體，把它們連到自噬體上。',
+    complement: '聚集體通常帶著泛素標記，自噬受體靠它辨認。',
+    proteasome: '蛋白酶體只能分解攤開的單條蛋白質，處理不了大型聚集體。',
+  },
+  {},
+  { cortisol: PKR_FACT },
+  { cortisol: PKR_FACT },
+  {
+    macrophage: '李斯特菌會穿破吞噬體逃進細胞質，所以溶酶體不容易處理它。',
+    complement: '野生型李斯特菌靠 ActA 蛋白躲開泛素標記；缺少 ActA 的菌株會被標記。',
+  },
+  {},
+];
 
 /** Fixed advice for causes where the counter table says nothing useful; the rest is built from `COUNTER`. */
 const CAUSE_TIPS: Record<number, string> = {

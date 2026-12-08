@@ -1,8 +1,12 @@
 export const EnemyType = { Salesman: 0, Flyer: 1, Opportunist: 2, Virus: 3, Collector: 4, Boss: 5, Sneezer: 6, Colony: 7, Listeria: 8, Helper: 9 } as const;
 export type EnemyTypeId = (typeof EnemyType)[keyof typeof EnemyType];
 
+/** Which kind of infection an enemy belongs to: a run's infection makes its own group more common. Neutral enemies come with any. */
+export type EnemyGroup = 'bacterial' | 'viral' | 'neutral';
+
 export interface EnemyDef {
   key: string;
+  group: EnemyGroup;
   hp: number;
   speed: number;
   radius: number;
@@ -19,17 +23,31 @@ export interface EnemyDef {
  * what they are: listeria rides an actin tail and lunges, helper is a helper virus that speeds up the enemies around it.
  */
 export const ENEMY_DEFS: readonly EnemyDef[] = [
-  { key: 'salesman', hp: 5, speed: 2.2, radius: 0.45, contact: 4, xp: 1, immune: false, reforms: false },
-  { key: 'flyer', hp: 3, speed: 3.3, radius: 0.35, contact: 3, xp: 1, immune: false, reforms: false },
-  { key: 'opportunist', hp: 8, speed: 2.6, radius: 0.42, contact: 5, xp: 2, immune: false, reforms: true },
-  { key: 'virus', hp: 24, speed: 1.7, radius: 0.55, contact: 7, xp: 5, immune: true, reforms: false },
-  { key: 'collector', hp: 60, speed: 2.4, radius: 0.6, contact: 14, xp: 10, immune: false, reforms: false },
-  { key: 'boss', hp: 1500, speed: 1.5, radius: 1.5, contact: 18, xp: 60, immune: false, reforms: false },
-  { key: 'sneezer', hp: 14, speed: 2.4, radius: 0.4, contact: 3, xp: 3, immune: false, reforms: false },
-  { key: 'colony', hp: 40, speed: 1.6, radius: 0.62, contact: 6, xp: 4, immune: false, reforms: false },
-  { key: 'listeria', hp: 14, speed: 1.9, radius: 0.42, contact: 6, xp: 3, immune: false, reforms: false },
-  { key: 'helper', hp: 30, speed: 1.8, radius: 0.5, contact: 4, xp: 6, immune: false, reforms: false },
+  { key: 'salesman', group: 'neutral', hp: 5, speed: 2.2, radius: 0.45, contact: 4, xp: 1, immune: false, reforms: false },
+  { key: 'flyer', group: 'viral', hp: 3, speed: 3.3, radius: 0.35, contact: 3, xp: 1, immune: false, reforms: false },
+  { key: 'opportunist', group: 'bacterial', hp: 8, speed: 2.6, radius: 0.42, contact: 5, xp: 2, immune: false, reforms: true },
+  { key: 'virus', group: 'viral', hp: 24, speed: 1.7, radius: 0.55, contact: 7, xp: 5, immune: true, reforms: false },
+  { key: 'collector', group: 'neutral', hp: 60, speed: 2.4, radius: 0.6, contact: 14, xp: 10, immune: false, reforms: false },
+  { key: 'boss', group: 'viral', hp: 1500, speed: 1.5, radius: 1.5, contact: 18, xp: 60, immune: false, reforms: false },
+  { key: 'sneezer', group: 'viral', hp: 14, speed: 2.4, radius: 0.4, contact: 3, xp: 3, immune: false, reforms: false },
+  { key: 'colony', group: 'viral', hp: 40, speed: 1.6, radius: 0.62, contact: 6, xp: 4, immune: false, reforms: false },
+  { key: 'listeria', group: 'bacterial', hp: 14, speed: 1.9, radius: 0.42, contact: 6, xp: 3, immune: false, reforms: false },
+  { key: 'helper', group: 'viral', hp: 30, speed: 1.8, radius: 0.5, contact: 4, xp: 6, immune: false, reforms: false },
 ];
+
+/** What a run's infection is: bacteria, viruses or both. `mixed` leaves the spawn mix as it was before infections existed. */
+export const INFECTION_IDS = ['bacterial', 'viral', 'mixed'] as const;
+export type InfectionId = (typeof INFECTION_IDS)[number];
+export const isInfection = (x: unknown): x is InfectionId => (INFECTION_IDS as readonly string[]).includes(x as string);
+
+/**
+ * How an infection reshapes the spawn mix. The group it names is `own` times as common and its enemies arrive `shift` seconds
+ * earlier, the other group is `other` times as common; neutral enemies and the boss clock are untouched. The spawn rate is
+ * then scaled to hold the hit points arriving per second at the mixed infection's level, within `rateMin` and `rateMax`;
+ * a bacterial infection gets `bacterialExtra` on top, because most of the weapons have a counter for bacteria and the same
+ * hit points are cleared faster (measured with the bots, see docs/balance.md).
+ */
+export const INFECTION_MIX = { own: 2.6, other: 0.25, shift: 60, rateMin: 0.6, rateMax: 1.3, bacterialExtra: 1.12 } as const;
 
 /** What can hurt the captain: an enemy type touching them (0 to 6), a droplet, or a boss bomb. */
 export const CAUSE = { Droplet: ENEMY_DEFS.length, Bomb: ENEMY_DEFS.length + 1, Bile: ENEMY_DEFS.length + 2 } as const;
@@ -53,18 +71,22 @@ export type BaseWeaponId = (typeof BASE_WEAPON_IDS)[number];
 export const isStrong = (id: WeaponId): id is StrongWeaponId => (STRONG_WEAPON_IDS as readonly string[]).includes(id);
 export const MARK_WEAPONS: readonly WeaponId[] = ['complement', 'antibody'];
 
-/** Damage multiplier by enemy type, then weapon. Missing entries mean 1. */
+/**
+ * Damage multiplier by enemy type, then weapon. Missing entries mean 1. A pairing is listed only when real cell biology backs it
+ * (the component acts on that invader, or the invader is known to get around it) and every entry has its sentence in
+ * `COUNTER_FACT`; `docs/factcheck.md` records the sources and their limits.
+ */
 export const COUNTER: ReadonlyArray<Partial<Record<WeaponId, number>>> = [
-  { macrophage: 1.3 },
-  { antibody: 1.4 },
-  { inflammation: 1.4, nets: 1.4, protonpump: 1.4 },
-  { antibody: 1.5 },
-  { nets: 1.4, macrophage: 0.7 },
+  { peroxisome: 1.5 },
+  { antibody: 1.8, proteasome: 1.6, cortisol: 1.4 },
+  { macrophage: 1.7, protonpump: 1.8, nets: 1.8, complement: 1.6 },
   {},
-  { complement: 1.4, antibody: 1.2 },
-  { inflammation: 1.4, macrophage: 1.2 },
-  { clathrin: 1.4, nets: 1.2 },
-  { complement: 1.3, antibody: 1.3 },
+  { nets: 1.4, complement: 1.3, proteasome: 0.7 },
+  {},
+  { cortisol: 1.4 },
+  { cortisol: 1.4 },
+  { macrophage: 0.65, complement: 0.65 },
+  {},
 ];
 
 export const ADAPT = {

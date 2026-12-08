@@ -6,7 +6,7 @@ import {
   VIRION_FIRST_AT, WEAPON_IDS, type EnemyTypeId,
 } from '../sim/index.ts';
 import { hpScale } from '../sim/difficulty.ts';
-import { BOSS_PHASES, CAUSE_NAMES, formatTime, WEAPON_NAMES } from './text.ts';
+import { BOSS_PHASES, CAUSE_NAMES, COUNTER_FACT, formatTime, WEAPON_NAMES } from './text.ts';
 
 type EnemyInfo = {
   role: string;
@@ -32,7 +32,7 @@ const INFO: Record<EnemyTypeId, EnemyInfo> = {
   [EnemyType.Opportunist]: {
     role: '重組', color: '#c3a5f4', firstAt: INVADER_FIRST_AT,
     behavior: `第一次被單體攻擊擊退後，${BACTERIA_REFORM_DELAY} 秒會以 ${PERCENT(REFORM_SPAWN_HP_FACTOR)}% 生命重組。被範圍傷害擊退時不會重組。`,
-    advice: '用鈣離子波、自噬體或質子幫浦收尾，避免走回原路時又碰上一批。',
+    advice: '用溶酶體、質子幫浦、自噬體或泛素標記收尾，避免走回原路時又碰上一批。',
   },
   [EnemyType.Virus]: {
     role: '標記解盾', color: '#bdcbd9', firstAt: LATENT_FIRST_AT,
@@ -57,7 +57,7 @@ const INFO: Record<EnemyTypeId, EnemyInfo> = {
   [EnemyType.Colony]: {
     role: '擊退分裂', color: '#96c7f1', firstAt: COLONY_FIRST_AT,
     behavior: `緩慢逼近，被擊退後會釋出 ${COLONY_CELLS} 顆半血的病毒顆粒。`,
-    advice: '用鈣離子波或溶酶體逼退本體，留著下一次範圍攻擊處理散開的病毒。',
+    advice: '用溶酶體或鈣離子波逼退本體，留著下一次範圍攻擊處理散開的病毒。',
   },
   [EnemyType.Listeria]: {
     role: '蓄力衝刺', color: '#eda3d9', firstAt: LISTERIA_FIRST_AT,
@@ -80,7 +80,7 @@ export const ENEMY_CATALOG = Object.values(EnemyType).map((id) => {
     ...info, id, name: CAUSE_NAMES[id]!, encounter, stats: ENEMY_DEFS[id]!,
     matchups: WEAPON_IDS.flatMap((weapon) => {
       const multiplier = matchup[weapon] ?? 1;
-      return multiplier === 1 ? [] : [{ weapon, name: WEAPON_NAMES[weapon], multiplier }];
+      return multiplier === 1 ? [] : [{ weapon, name: WEAPON_NAMES[weapon], multiplier, fact: COUNTER_FACT[id]?.[weapon] ?? '' }];
     }),
   };
 }).sort((a, b) => (a.firstAt ?? Infinity) - (b.firstAt ?? Infinity));

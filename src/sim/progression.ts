@@ -1,7 +1,7 @@
 import { DECLINE_HEAL, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, UPGRADES_PER_DECISION } from './config.ts';
 import {
   ADAPT, ADVANCE_AT, ADVANCE_DEF, ADVANCE_DEFS, BASE_WEAPON_IDS, CHARACTER_DEFS, resolveAdvance, cortisol, DUTY_MOD_BIT, DUTY_MOD_MIN_LEVEL, DUTY_MODS, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MOD_BIT, MOD_MIN_LEVEL, modCount, MODS, DECISION_DEF, LOAN_EXTEND, DECISION_TIER_WEIGHT, DECISIONS, DUTY_IDS, EnemyType, isCharacter, isStrong, MARK_WEAPONS,
-  MAX_DUTIES, MAX_DUTY_LEVEL, PERK_IDS, WEAPON_IDS, type Card, type DecisionId, type PerkId, type Stats, type WeaponId,
+  INFECTION_IDS, MAX_DUTIES, MAX_DUTY_LEVEL, PERK_IDS, WEAPON_IDS, type Card, type DecisionId, type InfectionId, type PerkId, type Stats, type WeaponId,
 } from './data.ts';
 import { damageEnemy, pushEvent, xpMul } from './combat.ts';
 import { hpMax, openLoan, repayLoan } from './loan.ts';
@@ -141,9 +141,18 @@ export function drawOpening(w: World): Card[] {
   return picks.map((id) => ({ kind: 'weapon', id, isNew: true }));
 }
 
-export function createGame(seed: number, meta?: MetaLevels, character?: unknown): World {
+/** The infection a seed brings: a hash of the seed, so a given seed always brings the same one and the run's random stream is left alone. */
+export function infectionFor(seed: number): InfectionId {
+  let h = (seed ^ 0x9e3779b9) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
+  return INFECTION_IDS[((h ^ (h >>> 16)) >>> 0) % INFECTION_IDS.length]!;
+}
+
+export function createGame(seed: number, meta?: MetaLevels, character?: unknown, infection?: InfectionId): World {
   const w = createWorld(seed);
   if (isCharacter(character)) w.character = character;
+  if (infection) w.infection = infection;
   if (meta) {
     w.meta = sanitizeMeta(meta);
     w.rerolls = w.meta.reroll;

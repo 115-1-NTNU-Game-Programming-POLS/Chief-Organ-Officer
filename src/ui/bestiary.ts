@@ -65,7 +65,10 @@ function tactics(entry: Entry): HTMLElement {
     const list = element('ul', 'enemy-matchups');
     for (const counter of entry.matchups) {
       const row = element('li');
-      row.append(element('span', '', counter.name), element('b', counter.multiplier < 1 ? 'resisted' : 'effective', '×' + NUMBER.format(counter.multiplier)));
+      const head = element('div', 'matchup-head');
+      head.append(element('span', '', counter.name), element('b', counter.multiplier < 1 ? 'resisted' : 'effective', '×' + NUMBER.format(counter.multiplier)));
+      row.append(head);
+      if (counter.fact) row.append(element('small', 'matchup-fact', counter.fact));
       list.append(row);
     }
     matchups.append(list);
@@ -73,6 +76,11 @@ function tactics(entry: Entry): HTMLElement {
   columns.append(behavior, matchups);
   return columns;
 }
+
+const GROUP_LABEL = { bacterial: '細菌類，細菌感染時更常見', viral: '病毒類，病毒感染時更常見', neutral: '不屬於細菌或病毒，與感染類型無關' } as const;
+
+/** The boss comes on its own clock, so an infection does not make it more common even though it is a virus. */
+const groupLabel = (id: number, group: keyof typeof GROUP_LABEL): string => (id === EnemyType.Boss ? '病毒類，出場時間不受感染類型影響' : GROUP_LABEL[group]);
 
 export class BestiaryView {
   private readonly list: HTMLElement;
@@ -136,7 +144,7 @@ export class BestiaryView {
     const hero = element('header', 'enemy-hero');
     const heading = element('div', 'enemy-heading');
     heading.append(element('p', 'enemy-role', entry.role), element('h3', '', entry.name));
-    heading.append(element('p', 'enemy-encounter', id === EnemyType.Collector ? '出現條件　' + entry.encounter : '登場　' + entry.encounter));
+    heading.append(element('p', 'enemy-encounter', (id === EnemyType.Collector ? '出現條件　' + entry.encounter : '登場　' + entry.encounter) + '　' + groupLabel(id, entry.stats.group)));
     hero.style.setProperty('--enemy-tint', entry.color);
     hero.append(heading, this.canvas);
 
