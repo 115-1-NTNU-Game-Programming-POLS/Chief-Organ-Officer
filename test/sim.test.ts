@@ -1420,7 +1420,7 @@ describe('fixes from the adversarial review', () => {
 });
 
 describe('characters', () => {
-  const stand = (id: 'kinesin' | 'dynein') => {
+  const stand = (id: (typeof CHARACTER_IDS)[number]) => {
     const w = createGame(7, emptyMeta(), id);
     chooseCard(w, 0);
     return w;

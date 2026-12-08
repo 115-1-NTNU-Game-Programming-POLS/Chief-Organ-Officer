@@ -1,4 +1,4 @@
-import { CELL_RADIUS, DT, FLOW_SPEED, MT_BOOST } from './config.ts';
+import { CELL_RADIUS, DT, FLOW_SPEED, MT_BOOST, RUN_FALL } from './config.ts';
 import { updateAdvance } from './advance.ts';
 import { CHARACTER_DEFS } from './data.ts';
 import { discScale } from './geometry.ts';
@@ -10,6 +10,7 @@ import { updateAdaptation, updateGems } from './progression.ts';
 import { updateShots } from './shots.ts';
 import { updateLandmarks } from './landmarks.ts';
 import { updateTerrain } from './terrain.ts';
+import { updateTrail } from './trail.ts';
 import { rebuildGrid } from './spatial.ts';
 import { updateDuties, updateProjectiles, updateWeapons, updateZones } from './weapons.ts';
 import type { World } from './world.ts';
@@ -32,13 +33,24 @@ export function stepWorld(w: World, input: Input): void {
   if (len > 0) {
     ix /= len; iz /= len;
     p.dirX = ix; p.dirZ = iz;
-    const sense = CHARACTER_DEFS[w.character].track;
-    p.track = onTrack(p.x, p.z, ix, iz, sense) || (w.adv.both && onTrack(p.x, p.z, ix, iz, sense === 1 ? -1 : 1));
-    const speed = w.stats.speed * (p.track ? MT_BOOST + w.adv.boost : 1) * (w.timers.stress > 0 ? 1.2 : 1) * (w.timers.rush > 0 ? 1.5 : 1) * (w.timers.flow > 0 ? FLOW_SPEED : 1) * (w.timers.sick > 0 ? w.timers.sickSlow : 1);
+    const def = CHARACTER_DEFS[w.character];
+    let gait: number;
+    if (def.run) {
+      p.run = Math.min(1, p.run + DT / def.run.ramp);
+      p.track = p.run >= 1;
+      gait = 1 + (def.run.boost + w.adv.boost) * p.run;
+    } else {
+      const sense = def.track === 1 ? 1 : -1;
+      p.track = onTrack(p.x, p.z, ix, iz, sense) || (w.adv.both && onTrack(p.x, p.z, ix, iz, sense === 1 ? -1 : 1));
+      gait = p.track ? MT_BOOST + w.adv.boost : 1;
+    }
+    const speed = w.stats.speed * gait * (w.timers.stress > 0 ? 1.2 : 1) * (w.timers.rush > 0 ? 1.5 : 1) * (w.timers.flow > 0 ? FLOW_SPEED : 1) * (w.timers.sick > 0 ? w.timers.sickSlow : 1);
     const nx = p.x + ix * speed * DT, nz = p.z + iz * speed * DT;
     const s = discScale(nx, nz, CELL_RADIUS);
     p.x = nx * s;
     p.z = nz * s;
+  } else if (p.run > 0) {
+    p.run = Math.max(0, p.run - DT * RUN_FALL);
   }
   if (p.invuln > 0) p.invuln -= DT;
   if (w.stats.regen > 0) p.hp = Math.min(hpMax(w), p.hp + w.stats.regen * DT);
@@ -53,6 +65,7 @@ export function stepWorld(w: World, input: Input): void {
   updateSpawner(w, DT);
   updateReforms(w, DT);
   rebuildGrid(w.grid, w.enemies.x, w.enemies.z, w.enemies.n);
+  updateTrail(w, DT);
   moveEnemies(w, DT);
   updateShots(w, DT);
   if (w.status !== 'running') return;

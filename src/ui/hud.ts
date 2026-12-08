@@ -263,7 +263,7 @@ ${Math.ceil(l.left)} 秒後到期：歸還 ${Math.round(LOAN_REFUND * 100)}%，$
     } else if (w.choiceKind === 'advance') {
       this.cardsTitle.textContent = '轉職進階';
       this.cardsHint.textContent = w.rank === 0
-        ? '你的馬達蛋白可以分化成同一家族中的不同成員，選一個方向，選定後不能更改。按 1、2、3 也可以。'
+        ? '你可以分化成同一家族中的不同成員，選一個方向，選定後不能更改。按 1、2、3 也可以。'
         : '你選的方向發展到了完全體。按 1 也可以。';
     } else if (w.choiceKind === 'decision') {
       this.cardsTitle.textContent = '細胞決策';

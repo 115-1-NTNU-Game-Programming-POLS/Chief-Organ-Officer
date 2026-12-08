@@ -110,7 +110,8 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 .card .lv { margin-top: 10px; font-size: 13px; color: var(--gold); min-height: 18px; }
 .card kbd { position: absolute; top: 12px; right: 14px; font: 12px ui-monospace, Consolas, monospace; color: var(--dim); border: 1px solid var(--edge); border-radius: 5px; padding: 1px 6px; }
 
-.titlebox { max-width: min(560px, 90vw); }
+#title { overflow-y: auto; place-content: safe center; }
+.titlebox { max-width: min(640px, 92vw); }
 .titlebox h1 { margin: 6px 0 14px; font-size: clamp(34px, 7vw, 58px); letter-spacing: 0.06em; font-weight: 700; text-shadow: 0 0 26px rgba(51, 255, 224, 0.6), 0 0 60px rgba(255, 77, 148, 0.35); }
 .kicker { margin: 0; font-size: 13px; letter-spacing: 0.4em; color: var(--pink); }
 .sub { margin: 0 0 22px; line-height: 1.9; color: #b9e5de; }
@@ -180,16 +181,31 @@ button.primary:hover, button.primary:focus-visible { filter: brightness(1.12); o
 .weaponsLine { color: var(--dim); font-size: 14px; margin: 0 0 8px; }
 .newbest { color: var(--gold); letter-spacing: 0.2em; margin: 0; }
 
+.fams { display: flex; gap: 12px; justify-content: center; margin: 0 0 12px; }
+.fam { flex: 1 1 0; max-width: 300px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; text-align: left; color: var(--ink); font: inherit; cursor: pointer; background: rgba(8, 28, 32, 0.6); border: 1px solid rgba(80, 200, 190, 0.3); border-radius: 12px; }
+.fam .ficon { flex: none; color: var(--teal); }
+.fam .ficon svg { width: 36px; height: 48px; }
+.fam[data-id="polymerase"] .ficon { color: #ff9a6a; }
+.fam b { display: block; font-size: 16px; }
+.fam em { display: block; font-style: normal; font-size: 10px; letter-spacing: 0.25em; color: var(--dim); }
+.fam small { display: block; font-size: 12px; line-height: 1.45; color: #b9e5de; margin-top: 2px; }
+.fam[aria-checked="true"] { border-color: var(--teal); box-shadow: 0 0 18px rgba(51, 255, 224, 0.35); }
+.fam[data-id="polymerase"][aria-checked="true"] { border-color: #ff9a6a; box-shadow: 0 0 18px rgba(255, 154, 106, 0.4); }
+.fam:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .chars { display: flex; gap: 14px; justify-content: center; margin: 0 0 18px; }
 .char { flex: 1 1 0; max-width: 240px; padding: 12px 12px 10px; text-align: center; color: var(--ink); font: inherit; cursor: pointer; background: linear-gradient(180deg, rgba(7, 38, 46, 0.7), rgba(3, 17, 22, 0.7)); border: 1px solid var(--edge); border-radius: 14px; transition: transform 0.15s, box-shadow 0.15s; }
 .char .cicon { display: block; color: var(--teal); height: 72px; }
 .char[data-id="dynein"] .cicon { color: var(--gold); }
+.char[data-id="rnap"] .cicon { color: #ff9a6a; }
+.char[data-id="dnap"] .cicon { color: #8cb4ff; }
 .char b { display: block; font-size: 19px; margin-top: 4px; }
 .char em { display: block; font-style: normal; font-size: 11px; letter-spacing: 0.3em; color: var(--dim); }
 .char p { margin: 6px 0 4px; font-size: 13px; line-height: 1.5; color: #b9e5de; }
 .char small { display: block; font-size: 12px; line-height: 1.6; color: var(--dim); }
 .char[aria-checked="true"] { border-color: var(--teal); box-shadow: 0 0 24px rgba(51, 255, 224, 0.4); transform: translateY(-3px); }
 .char[data-id="dynein"][aria-checked="true"] { border-color: var(--gold); box-shadow: 0 0 24px rgba(255, 208, 90, 0.4); }
+.char[data-id="rnap"][aria-checked="true"] { border-color: #ff9a6a; box-shadow: 0 0 24px rgba(255, 154, 106, 0.4); }
+.char[data-id="dnap"][aria-checked="true"] { border-color: #8cb4ff; box-shadow: 0 0 24px rgba(140, 180, 255, 0.4); }
 .char:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
 @media (max-width: 760px) {

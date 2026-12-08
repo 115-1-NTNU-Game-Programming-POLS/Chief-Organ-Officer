@@ -474,6 +474,7 @@ export function createCellMaterial(radius: number, lanes: readonly Lane[]): THRE
       uPlayer: { value: new THREE.Vector2() },
       uBoost: { value: 0 },
       uSense: { value: 1 },
+      uLanes: { value: 1 },
       uRadius: { value: radius },
       uLaneA: { value: lanes.map((l) => new THREE.Vector4(l.a0, l.r0, l.r1, l.half)) },
       uLaneB: { value: lanes.map((l) => new THREE.Vector4(l.sweep, l.amp, l.freq, l.phase)) },
@@ -489,7 +490,7 @@ export function createCellMaterial(radius: number, lanes: readonly Lane[]): THRE
     `,
     fragmentShader: /* glsl */ `
       #define LANES ${n}
-      uniform float uTime, uBoost, uSense, uRadius;
+      uniform float uTime, uBoost, uSense, uRadius, uLanes;
       uniform vec4 uLaneA[LANES], uLaneB[LANES], uLaneC[LANES];
       uniform vec2 uPlayer;
       varying vec2 vWorld;
@@ -525,7 +526,7 @@ export function createCellMaterial(radius: number, lanes: readonly Lane[]): THRE
         int n0 = int(floor(angP / (TAU / float(LANES))));
         float near = 1.0 - smoothstep(9.0, 26.0, length(w - uPlayer));
         float lit = 0.3 + 0.7 * near;
-        float under = uBoost * (1.0 - smoothstep(3.0, 9.0, length(w - uPlayer)));
+        float under = uBoost * uLanes * (1.0 - smoothstep(3.0, 9.0, length(w - uPlayer)));
         for (int k = -${LANE_WINDOW.before}; k <= ${LANE_WINDOW.after}; k++) {
           int j = (n0 + k + LANES) % LANES;
           vec4 LA = uLaneA[j], LB = uLaneB[j], LC = uLaneC[j];
@@ -539,7 +540,7 @@ export function createCellMaterial(radius: number, lanes: readonly Lane[]): THRE
           float core = exp(-pow(dist / 0.085, 2.0)) * (0.8 + 0.2 * sin(r * 0.23 + LC.y * 1.7));
           float band = 1.0 - smoothstep(LA.w - 0.5, LA.w, dist);
           float dash = 0.5 + 0.5 * sin(r * 1.1 - uTime * 3.2 * uSense + LC.y);
-          col += tc * live * (core * (0.22 + 0.5 * dash) * LC.x * lit + band * 0.025 * lit + band * under * 0.22);
+          col += tc * live * (core * (0.22 + 0.5 * dash) * LC.x * lit + band * 0.025 * lit) * mix(0.4, 1.0, uLanes) + tc * live * band * under * 0.22;
         }
 
         // rough endoplasmic reticulum around the nucleus: warped membrane sheets studded with ribosomes

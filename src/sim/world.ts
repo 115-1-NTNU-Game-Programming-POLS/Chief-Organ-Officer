@@ -1,5 +1,5 @@
 import {
-  BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_SHOTS, MAX_ZONES, REFORM_CAPACITY, TERRAIN_FIRST_AT, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
+  BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_SHOTS, MAX_ZONES, REFORM_CAPACITY, TRAIL_CAP, TERRAIN_FIRST_AT, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
   REST_FIRST_AT, LANDMARK_FIRST_AT,
 } from './config.ts';
 import { CAUSE_COUNT, NO_ADVANCE, PERK_IDS, WEAPON_IDS, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type PerkId, type ResolvedAdvance, type Stats, type WeaponId } from './data.ts';
@@ -48,8 +48,16 @@ export interface Player {
   dirZ: number;
   hp: number;
   invuln: number;
-  /** Walking along a microtubule in the character's own direction, which speeds it up. */
+  /** Walking along a microtubule in the character's own direction, or for a polymerase at full speed, which speeds it up. */
   track: boolean;
+  /** A polymerase's built-up speed, from 0 to 1; motor proteins leave it at 0. */
+  run: number;
+}
+
+export interface Trail {
+  n: number;
+  x: Float32Array; z: Float32Array; r: Float32Array; life: Float32Array;
+  lastX: number; lastZ: number;
 }
 
 export interface Shots {
@@ -234,6 +242,7 @@ export interface World {
   gems: Gems;
   projectiles: Projectiles;
   zones: Zones;
+  trail: Trail;
   reforms: Reforms;
   blasts: Blasts;
   boss: BossState;
@@ -324,7 +333,7 @@ export function createWorld(seed: number): World {
     tick: 0,
     time: 0,
     status: 'choosing',
-    player: { x: 0, z: 0, px: 0, pz: 0, dirX: 0, dirZ: 1, hp: PLAYER_MAX_HP, invuln: 0, track: false },
+    player: { x: 0, z: 0, px: 0, pz: 0, dirX: 0, dirZ: 1, hp: PLAYER_MAX_HP, invuln: 0, track: false, run: 0 },
     enemies: createEnemies(),
     shots: createShots(),
     gems: { n: 0, x: new Float32Array(g), z: new Float32Array(g), value: new Float32Array(g), pull: new Uint8Array(g) },
@@ -333,6 +342,7 @@ export function createWorld(seed: number): World {
       life: new Float32Array(p), dmg: new Float32Array(p), pierce: new Uint8Array(p), mark: new Float32Array(p),
       targetUid: new Uint32Array(p), lastUid: new Uint32Array(p),
     },
+    trail: { n: 0, x: new Float32Array(TRAIL_CAP), z: new Float32Array(TRAIL_CAP), r: new Float32Array(TRAIL_CAP), life: new Float32Array(TRAIL_CAP), lastX: 0, lastZ: 0 },
     zones: { n: 0, kind: new Uint8Array(z), x: new Float32Array(z), z: new Float32Array(z), r: new Float32Array(z), life: new Float32Array(z), delay: new Float32Array(z), tick: new Float32Array(z) },
     reforms: { n: 0, time: new Float32Array(r), x: new Float32Array(r), z: new Float32Array(r), type: new Uint8Array(r) },
     blasts: { n: 0, x: new Float32Array(MAX_BLASTS), z: new Float32Array(MAX_BLASTS), r: new Float32Array(MAX_BLASTS), time: new Float32Array(MAX_BLASTS), dmg: new Float32Array(MAX_BLASTS) },

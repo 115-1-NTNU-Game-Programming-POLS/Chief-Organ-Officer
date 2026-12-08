@@ -115,13 +115,37 @@ export const ADRENALINE_TRIGGER = { radius: 4.5, count: 3 } as const;
 export const PERK_IDS = ['speed', 'magnet', 'damage', 'cooldown', 'area', 'maxhp', 'xp', 'regen', 'mark'] as const;
 export type PerkId = (typeof PERK_IDS)[number];
 
-export const CHARACTER_IDS = ['kinesin', 'dynein'] as const;
+export const CHARACTER_IDS = ['kinesin', 'dynein', 'rnap', 'dnap'] as const;
 export type CharacterId = (typeof CHARACTER_IDS)[number];
 
-/** Multipliers on the base stats. `track` is the microtubule direction that speeds the walker up: +1 outward, -1 inward. */
-export const CHARACTER_DEFS: Record<CharacterId, { speed: number; hp: number; magnet: number; knock: number; track: 1 | -1 }> = {
-  kinesin: { speed: 1.08, hp: 0.9, magnet: 1, knock: 1.35, track: 1 },
-  dynein: { speed: 0.94, hp: 1.2, magnet: 1.4, knock: 1, track: -1 },
+/** A family groups the characters that share one way of getting about: motor proteins ride the microtubule lanes, polymerases build up speed by walking without a pause. */
+export const FAMILY_IDS = ['motor', 'polymerase'] as const;
+export type FamilyId = (typeof FAMILY_IDS)[number];
+
+/**
+ * Processivity of a polymerase: `ramp` seconds of unbroken walking bring the speed bonus from nothing to `boost`; a hit keeps the
+ * fraction `keep` of what was built (proofreading), the rest is lost.
+ */
+export interface RunSpec { ramp: number; boost: number; keep: number }
+
+/** Beads of newly made strand left behind while walking: every `spacing` units a bead of `radius` lasts `life` seconds and slows the enemies inside it. */
+export interface TrailSpec { life: number; radius: number; spacing: number }
+
+export interface CharacterDef {
+  family: FamilyId;
+  speed: number; hp: number; magnet: number; knock: number;
+  /** The microtubule direction that speeds the walker up: +1 outward, -1 inward, 0 for walkers that ignore the lanes. */
+  track: 1 | -1 | 0;
+  run: RunSpec | null;
+  trail: TrailSpec | null;
+}
+
+/** Multipliers on the base stats, plus how the family gets about. */
+export const CHARACTER_DEFS: Record<CharacterId, CharacterDef> = {
+  kinesin: { family: 'motor', speed: 1.08, hp: 0.9, magnet: 1, knock: 1.35, track: 1, run: null, trail: null },
+  dynein: { family: 'motor', speed: 0.94, hp: 1.2, magnet: 1.4, knock: 1, track: -1, run: null, trail: null },
+  rnap: { family: 'polymerase', speed: 1, hp: 0.9, magnet: 1.2, knock: 1, track: 0, run: { ramp: 1.2, boost: 0.3, keep: 0 }, trail: { life: 2.4, radius: 0.85, spacing: 2 } },
+  dnap: { family: 'polymerase', speed: 0.92, hp: 1.2, magnet: 1, knock: 1.15, track: 0, run: { ramp: 2.4, boost: 0.26, keep: 1 }, trail: { life: 3.6, radius: 1.25, spacing: 1.3 } },
 };
 
 export function isCharacter(id: unknown): id is CharacterId {
@@ -131,17 +155,17 @@ export function isCharacter(id: unknown): id is CharacterId {
 /** Player levels at which the walker may advance into a family member (first choice) and then mature (second). */
 export const ADVANCE_AT = [8, 20] as const;
 
-export const ADVANCE_IDS = ['k1', 'k3', 'k5', 'k14', 'd.bicd2', 'd.hook3', 'd.aggresome', 'd.cortex'] as const;
+export const ADVANCE_IDS = ['k1', 'k3', 'k5', 'k14', 'd.bicd2', 'd.hook3', 'd.aggresome', 'd.cortex', 'r.pol1', 'r.pol2', 'r.pol3', 'r.mito', 'p.alpha', 'p.delta', 'p.eps', 'p.beta'] as const;
 export type AdvanceId = (typeof ADVANCE_IDS)[number];
 
 /** An enemy-moving pulse: every `every` seconds, enemies within `radius` are moved `dist` units. */
 export interface PulseSpec { every: number; radius: number; dist: number }
 
-/** Fractions are added on top of 1; `boost` is added to the microtubule boost; pulses of the second tier replace the first. */
+/** Fractions are added on top of 1; `boost` is added to the microtubule boost or the polymerase's top speed bonus; `trail` stretches the bead trail and `keep` is added to the share of the run kept after a hit; pulses of the second tier replace the first. */
 export interface AdvanceEffect {
   speed?: number; hp?: number; magnet?: number; knock?: number; damage?: number; area?: number; xp?: number;
   regen?: number; boost?: number; both?: boolean; aggDamage?: number; backlash?: number;
-  slide?: PulseSpec; pull?: PulseSpec;
+  slide?: PulseSpec; pull?: PulseSpec; trail?: number; keep?: number;
 }
 
 export interface AdvanceDef { id: AdvanceId; character: CharacterId; skin: number; t1: AdvanceEffect; t2: AdvanceEffect }
@@ -155,17 +179,25 @@ export const ADVANCE_DEFS: readonly AdvanceDef[] = [
   { id: 'd.hook3', character: 'dynein', skin: 7, t1: { speed: 0.08, boost: 0.12, knock: 0.25 }, t2: { speed: 0.04, boost: 0.08 } },
   { id: 'd.aggresome', character: 'dynein', skin: 6, t1: { aggDamage: 0.4, backlash: 0.25 }, t2: { aggDamage: 0.3, backlash: 0.15 } },
   { id: 'd.cortex', character: 'dynein', skin: 8, t1: { pull: { every: 7, radius: 9, dist: 3 } }, t2: { pull: { every: 5, radius: 11, dist: 4.5 }, area: 0.1 } },
+  { id: 'r.pol1', character: 'rnap', skin: 1, t1: { xp: 0.12, magnet: 0.4 }, t2: { xp: 0.1, magnet: 0.4, hp: 0.08 } },
+  { id: 'r.pol2', character: 'rnap', skin: 2, t1: { speed: 0.08, boost: 0.1 }, t2: { speed: 0.04, boost: 0.08 } },
+  { id: 'r.pol3', character: 'rnap', skin: 3, t1: { trail: 0.4, keep: 0.5 }, t2: { trail: 0.4, keep: 0.5 } },
+  { id: 'r.mito', character: 'rnap', skin: 4, t1: { regen: 0.8, hp: 0.08 }, t2: { regen: 0.6, hp: 0.08 } },
+  { id: 'p.alpha', character: 'dnap', skin: 5, t1: { damage: 0.1, area: 0.08 }, t2: { damage: 0.06, area: 0.06 } },
+  { id: 'p.delta', character: 'dnap', skin: 6, t1: { hp: 0.18, regen: 0.4 }, t2: { hp: 0.12, regen: 0.4 } },
+  { id: 'p.eps', character: 'dnap', skin: 7, t1: { boost: 0.1, trail: 0.4 }, t2: { boost: 0.08, trail: 0.4 } },
+  { id: 'p.beta', character: 'dnap', skin: 8, t1: { aggDamage: 0.4, backlash: 0.25 }, t2: { aggDamage: 0.3, backlash: 0.15 } },
 ];
 export const ADVANCE_DEF = Object.fromEntries(ADVANCE_DEFS.map((d) => [d.id, d])) as Record<AdvanceId, AdvanceDef>;
 
 export interface ResolvedAdvance {
   speed: number; hp: number; magnet: number; knock: number; damage: number; area: number; xp: number;
   regen: number; boost: number; both: boolean; aggDamage: number; backlash: number;
-  slide: PulseSpec | null; pull: PulseSpec | null;
+  slide: PulseSpec | null; pull: PulseSpec | null; trail: number; keep: number;
 }
 
 export const NO_ADVANCE: ResolvedAdvance = {
-  speed: 0, hp: 0, magnet: 0, knock: 0, damage: 0, area: 0, xp: 0, regen: 0, boost: 0, both: false, aggDamage: 0, backlash: 0, slide: null, pull: null,
+  speed: 0, hp: 0, magnet: 0, knock: 0, damage: 0, area: 0, xp: 0, regen: 0, boost: 0, both: false, aggDamage: 0, backlash: 0, slide: null, pull: null, trail: 0, keep: 0,
 };
 
 /** The sum of a branch's effects up to the given rank (1 or 2); no branch gives no effects. */
@@ -177,6 +209,7 @@ export function resolveAdvance(branch: AdvanceId | '', rank: number): ResolvedAd
     out.speed += fx.speed ?? 0; out.hp += fx.hp ?? 0; out.magnet += fx.magnet ?? 0; out.knock += fx.knock ?? 0;
     out.damage += fx.damage ?? 0; out.area += fx.area ?? 0; out.xp += fx.xp ?? 0; out.regen += fx.regen ?? 0;
     out.boost += fx.boost ?? 0; out.aggDamage += fx.aggDamage ?? 0; out.backlash += fx.backlash ?? 0;
+    out.trail += fx.trail ?? 0; out.keep += fx.keep ?? 0;
     if (fx.both) out.both = true;
     if (fx.slide) out.slide = fx.slide;
     if (fx.pull) out.pull = fx.pull;

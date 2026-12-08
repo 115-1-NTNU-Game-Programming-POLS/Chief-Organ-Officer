@@ -18,6 +18,11 @@ export const MT_LANES = 24;
 export const MT_SEED = 4417;
 export const MT_INNER = 16;
 export const MT_BOOST = 1.18;
+/** How fast a polymerase's built-up speed drains while it stands still, in full ramps per second. */
+export const RUN_FALL = 2.5;
+/** Beads of the polymerase trail alive at once, and the slow they leave on an enemy for as long as it stands in one. */
+export const TRAIL_CAP = 64;
+export const TRAIL_SLOW = 0.2;
 export const GRID_CELL = 2;
 export const GRID_DIM = 64;
 export const GRID_ORIGIN = -(GRID_DIM * GRID_CELL) / 2;

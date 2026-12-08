@@ -5,7 +5,7 @@ import { backlashCount, openLoan, repayLoan } from '../src/sim/loan.ts';
 import { spawnEnemy } from '../src/sim/enemies.ts';
 import { addXp, applyCard, drawAdvance, xpNeeded } from '../src/sim/progression.ts';
 import {
-  ADVANCE_AT, ADVANCE_DEFS, ADVANCE_IDS, ADVANCE_DEF, EnemyType, resolveAdvance, type AdvanceId, type CharacterId,
+  ADVANCE_AT, ADVANCE_DEFS, ADVANCE_IDS, ADVANCE_DEF, CHARACTER_IDS, EnemyType, resolveAdvance, type AdvanceId, type CharacterId,
 } from '../src/sim/data.ts';
 import { LOAN_SIZES, MT_BOOST } from '../src/sim/config.ts';
 import { LANES, chooseCard, createGame, laneHeading, lanePoint, rerollChoices, stepWorld } from '../src/sim/index.ts';
@@ -40,7 +40,7 @@ function reach(w: World, level: number): void {
 
 describe('advancement flow', () => {
   it('opens a choice of three branches of the walker\'s own character right after the level-8 upgrade', () => {
-    for (const character of ['kinesin', 'dynein'] as const) {
+    for (const character of CHARACTER_IDS) {
       const w = walker(character);
       reach(w, ADVANCE_AT[0]);
       expect(w.status).toBe('choosing');
@@ -61,7 +61,7 @@ describe('advancement flow', () => {
   });
 
   it('offers every branch of a character over many runs, and never another character\'s', () => {
-    for (const character of ['kinesin', 'dynein'] as const) {
+    for (const character of CHARACTER_IDS) {
       const seen = new Set<string>();
       for (let seed = 1; seed <= 40; seed++) {
         const w = walker(character, seed);

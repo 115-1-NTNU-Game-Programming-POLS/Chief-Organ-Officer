@@ -1,12 +1,12 @@
 import './ui/style.css';
 import { GameRenderer } from './render/renderer.ts';
-import { CHARACTER_IDS, chooseCard, createGame, crystalsFor, DT, isCharacter, rerollChoices, stepWorld, type CharacterId, type World } from './sim/index.ts';
+import { CHARACTER_DEFS, CHARACTER_IDS, chooseCard, createGame, crystalsFor, DT, isCharacter, rerollChoices, stepWorld, FAMILY_IDS, type CharacterId, type FamilyId, type World } from './sim/index.ts';
 import { spawnEnemy } from './sim/enemies.ts';
 import { Sound, type AudioLike } from './audio/sound.ts';
 import { Hud } from './ui/hud.ts';
 import { TreeView } from './ui/tree.ts';
 import { MetaStore } from './ui/meta.ts';
-import { BOSS_LINES, characterView, DUTY_NAMES, formatTime, investigate, LANDMARKS, TERRAIN_LINES, trackLine, WEAPON_NAMES } from './ui/text.ts';
+import { BOSS_LINES, characterView, familyView, DUTY_NAMES, formatTime, investigate, LANDMARKS, TERRAIN_LINES, trackLine, WEAPON_NAMES } from './ui/text.ts';
 
 type Phase = 'title' | 'playing' | 'paused' | 'over';
 
@@ -103,11 +103,38 @@ function refreshBest(): void {
 refreshBest();
 
 const charBox = $('chars');
+const famBox = $('fams');
+const familyOf = (id: CharacterId): FamilyId => CHARACTER_DEFS[id].family;
+const membersOf = (f: FamilyId): CharacterId[] => CHARACTER_IDS.filter((id) => familyOf(id) === f);
+/** The variant last picked in each family, so switching families comes back to the same one. */
+const lastIn: Record<string, CharacterId> = {};
+
 function chooseCharacter(id: CharacterId): void {
   character = id;
+  lastIn[familyOf(id)] = id;
   store.set('coo.character', id);
-  for (const b of Array.from(charBox.children)) b.setAttribute('aria-checked', String((b as HTMLElement).dataset.id === id));
+  const fam = familyOf(id);
+  for (const b of Array.from(charBox.children)) {
+    const el = b as HTMLElement;
+    el.hidden = familyOf(el.dataset.id as CharacterId) !== fam;
+    el.setAttribute('aria-checked', String(el.dataset.id === id));
+  }
+  for (const b of Array.from(famBox.children)) b.setAttribute('aria-checked', String((b as HTMLElement).dataset.id === fam));
   if (phase === 'title') world = createGame(newSeed(), meta.levels, id);
+}
+function chooseFamily(f: FamilyId): void {
+  chooseCharacter(lastIn[f] ?? membersOf(f)[0]!);
+}
+for (const f of FAMILY_IDS) {
+  const v = familyView(f);
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'fam';
+  b.dataset.id = f;
+  b.setAttribute('role', 'radio');
+  b.innerHTML = `<span class="ficon">${v.icon}</span><span class="ftext"><b>${v.name}</b><em>${v.latin}</em><small>${v.blurb}</small></span>`;
+  b.addEventListener('click', () => chooseFamily(f));
+  famBox.append(b);
 }
 for (const id of CHARACTER_IDS) {
   const v = characterView(id);
@@ -116,7 +143,7 @@ for (const id of CHARACTER_IDS) {
   b.className = 'char';
   b.dataset.id = id;
   b.setAttribute('role', 'radio');
-  b.innerHTML = `<span class="cicon">${v.icon}</span><b>${v.name}</b><em>${v.latin}</em><p>${v.blurb}</p><small>${v.traits.join('<br />')}</small>`;
+  b.innerHTML = `<span class="cicon">${v.icon}</span><b>${v.name}</b><em>${v.latin}</em><p>${v.blurb}</p><small>${v.traits.filter((t) => t !== '').join('<br />')}</small>`;
   b.addEventListener('click', () => chooseCharacter(id));
   charBox.append(b);
 }
@@ -250,6 +277,9 @@ addEventListener('keydown', (ev) => {
   }
   if (k === 't' && !ev.repeat && (phase === 'playing' || phase === 'paused' || (phase === 'title' && $('meta').hidden))) {
     openTree();
+  } else if (phase === 'title' && $('meta').hidden && $('tree').hidden && (k === 'arrowleft' || k === 'arrowright')) {
+    const at = FAMILY_IDS.indexOf(familyOf(character));
+    chooseFamily(FAMILY_IDS[(at + (k === 'arrowright' ? 1 : FAMILY_IDS.length - 1)) % FAMILY_IDS.length]!);
   } else if (MOVE_KEYS.has(k)) {
     keys.add(k);
     if (phase === 'playing') ev.preventDefault();
@@ -265,8 +295,9 @@ addEventListener('keydown', (ev) => {
     rerollCards();
   } else if (phase === 'playing' && hud.cardsOpen && (k === '1' || k === '2' || k === '3' || k === '4')) {
     pickCard(Number(k) - 1);
-  } else if (phase === 'title' && $('meta').hidden && (k === '1' || k === '2')) {
-    chooseCharacter(CHARACTER_IDS[Number(k) - 1]!);
+  } else if (phase === 'title' && $('meta').hidden && $('tree').hidden && (k === '1' || k === '2')) {
+    const pick = membersOf(familyOf(character))[Number(k) - 1];
+    if (pick) chooseCharacter(pick);
   } else if ((k === 'enter' || k === ' ') && phase === 'title' && document.activeElement === document.body && $('meta').hidden) {
     begin();
   }

@@ -187,6 +187,80 @@ function dynein(): Avatar {
   };
 }
 
+interface PolymeraseLook {
+  body: number; glowColor: number; clamp: number; strand: number; light: number;
+  /** Radius of the sliding clamp that rings the enzyme, and whether the template is a double helix (DNA polymerase) or a single strand under a growing RNA. */
+  clampRadius: number; double: boolean; scale: number;
+}
+
+/**
+ * A polymerase glides along its template: a two-lobed enzyme body inside a turning sliding clamp, a template strand under it,
+ * and the new strand trailing from the back. It has no legs, so the walk shows as the clamp turning and the lobes breathing.
+ */
+function polymerase(look: PolymeraseLook): Avatar {
+  const group = new THREE.Group();
+  const body = standard(look.body, look.glowColor, 0.4);
+  const clampMat = standard(look.clamp, look.clamp, 0.75);
+  const strandMat = standard(look.strand, look.strand, 0.55);
+  const torso = new THREE.Group();
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 12), body);
+  palm.scale.set(1.15, 0.9, 1.0);
+  palm.position.y = 0.85;
+  const lobes = [-1, 1].map((side) => {
+    const lobe = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.32, 6, 10), body);
+    lobe.position.set(side * 0.34, 0.9, 0.34);
+    lobe.rotation.x = Math.PI / 2;
+    lobe.rotation.z = side * 0.4;
+    torso.add(lobe);
+    return lobe;
+  });
+  const clamp = new THREE.Mesh(new THREE.TorusGeometry(look.clampRadius, 0.07, 8, 28), clampMat);
+  clamp.position.y = 0.85;
+  clamp.rotation.y = Math.PI / 2;
+  const strands: THREE.Mesh[] = [];
+  for (const y of look.double ? [0.38, 0.55] : [0.45]) {
+    const rail = rod(0.045, strandMat);
+    rail.scale.set(1, 2.2, 1);
+    rail.rotation.x = Math.PI / 2;
+    rail.position.set(0, y, 0);
+    strands.push(rail);
+    group.add(rail);
+  }
+  const beads: THREE.Mesh[] = [];
+  for (let k = 0; k < 5; k++) {
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.1 - k * 0.012, 8, 6), strandMat);
+    beads.push(bead);
+    torso.add(bead);
+  }
+  torso.add(palm, clamp);
+  group.add(torso);
+  group.scale.setScalar(look.scale);
+  const setRank = halos(torso, 1.75, 0.5);
+  renderOrder(group);
+
+  return {
+    group,
+    setRank,
+    cadence: 2.2,
+    light: look.light,
+    glow: [{ mat: clampMat, base: 0.75 }, { mat: strandMat, base: 0.55 }, { mat: body, base: 0.4 }],
+    pose(phase, stride, time) {
+      const bob = Math.abs(Math.sin(phase)) * 0.05 * stride + Math.sin(time * 1.9) * 0.025;
+      torso.position.y = bob;
+      clamp.rotation.x = phase * 0.8;
+      lobes.forEach((lobe, i) => { lobe.rotation.z = (i === 0 ? -1 : 1) * (0.4 + Math.sin(phase * 1.5) * 0.18 * stride + Math.sin(time * 2.4) * 0.04); });
+      beads.forEach((bead, k) => {
+        bead.position.set(Math.sin(time * 3 + k * 1.2) * 0.08, 0.95 + Math.sin(time * 2 + k) * 0.03, -0.5 - k * 0.2);
+      });
+    },
+  };
+}
+
 export function createAvatar(id: CharacterId): Avatar {
-  return id === 'dynein' ? dynein() : kinesin();
+  switch (id) {
+    case 'dynein': return dynein();
+    case 'rnap': return polymerase({ body: 0x8a2f1c, glowColor: 0xff6a4a, clamp: 0xff9a5a, strand: 0xffd0a0, light: 0xff8a5a, clampRadius: 0.5, double: false, scale: 1.25 });
+    case 'dnap': return polymerase({ body: 0x1f3a8a, glowColor: 0x6a8cff, clamp: 0x7aa8ff, strand: 0xbfd4ff, light: 0x7a9cff, clampRadius: 0.62, double: true, scale: 1.35 });
+    default: return kinesin();
+  }
 }

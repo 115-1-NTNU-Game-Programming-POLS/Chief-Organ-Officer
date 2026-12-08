@@ -1,4 +1,4 @@
-import { CHAPERONE_REFOLD, CLATHRIN_COAT_SLOW, ORBIT_SHOVE, isStrong, MAX_WEAPONS, weaponSlotsUsed, ADRENALINE_TRIGGER, MACROPHAGE_SHOVE, PEROXISOME_HEAL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, CLEAR_RADIUS, IRON_LOCK_DAMAGE, LOAN_EFFECT, LOAN_EXTEND, OVERDRIVE_DAMAGE, SURGE_XP, LOAN_REFUND, LOAN_SIZES, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
+import { CHAPERONE_REFOLD, CLATHRIN_COAT_SLOW, ORBIT_SHOVE, isStrong, MAX_WEAPONS, weaponSlotsUsed, ADRENALINE_TRIGGER, MACROPHAGE_SHOVE, PEROXISOME_HEAL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, CLEAR_RADIUS, IRON_LOCK_DAMAGE, LOAN_EFFECT, LOAN_EXTEND, OVERDRIVE_DAMAGE, SURGE_XP, LOAN_REFUND, LOAN_SIZES, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type Card, type CharacterId, type FamilyId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -23,6 +23,8 @@ const svg = (inner: string): string => `<svg viewBox="0 0 32 32" width="34" heig
 const bigSvg = (inner: string): string => `<svg viewBox="0 0 48 64" width="54" height="72" ${stroke}>${inner}</svg>`;
 const CHARACTER_ICONS: Record<string, string> = {
   kinesin: bigSvg('<circle cx="24" cy="19" r="15"/><path d="M24 34 V46"/><path d="M24 46 L16 55 M24 46 L32 55"/><ellipse cx="14" cy="58" rx="6" ry="3.5"/><ellipse cx="34" cy="58" rx="6" ry="3.5"/>'),
+  rnap: bigSvg('<path d="M3 52 H45"/><ellipse cx="24" cy="38" rx="15" ry="11"/><path d="M24 27 q-5 -7 3 -12 q8 -5 4 -12"/><circle cx="24" cy="38" r="4"/>'),
+  dnap: bigSvg('<path d="M3 46 H45 M3 56 H45"/><ellipse cx="24" cy="36" rx="15" ry="11"/><circle cx="24" cy="51" r="13"/><circle cx="24" cy="51" r="6"/>'),
   dynein: bigSvg('<circle cx="24" cy="19" r="15"/><path d="M24 34 V46"/><path d="M24 46 L13 54 M24 46 L35 54"/><ellipse cx="11" cy="57" rx="7" ry="4"/><ellipse cx="37" cy="57" rx="7" ry="4"/><ellipse cx="11" cy="57" rx="2.5" ry="1.4"/><ellipse cx="37" cy="57" rx="2.5" ry="1.4"/>'),
 };
 
@@ -309,6 +311,54 @@ export const ADVANCE_TEXT: Record<AdvanceId, { title: string; first: string; sec
     second: '改為每 5 秒、11 單位內、拉近 4.5 單位；武器範圍 +10%。',
     fact: '固定在細胞皮層的動力蛋白會拉住伸到皮層的星狀微管，這個拉力幫助決定紡錘體的位置。',
   },
+  'r.pol1': {
+    title: 'RNA 聚合酶 I　核仁型',
+    first: '經驗獲得 +12%，經驗結晶的吸附範圍 +40%。',
+    second: '經驗再 +10%，吸附範圍再 +40%，最大 ATP +8%。',
+    fact: '真核細胞的 RNA 聚合酶 I 在核仁轉錄核糖體 RNA 的基因，核糖體 RNA 是核糖體的主要成分。',
+  },
+  'r.pol2': {
+    title: 'RNA 聚合酶 II　訊息型',
+    first: '移動 +8%，持續合成的加速上限再 +10 個百分點。',
+    second: '移動再 +4%，上限再 +8 個百分點。',
+    fact: 'RNA 聚合酶 II 轉錄蛋白質編碼基因，產物經過加工後成為訊息 RNA，再被轉譯成蛋白質。',
+  },
+  'r.pol3': {
+    title: 'RNA 聚合酶 III　小分子型',
+    first: '新生鏈的留存時間與範圍 +40%，受傷後多保留 50% 的累積速度。',
+    second: '新生鏈再 +40%，受傷後再多保留 50%。',
+    fact: 'RNA 聚合酶 III 轉錄轉運 RNA 與 5S 核糖體 RNA 等小型 RNA 的基因。',
+  },
+  'r.mito': {
+    title: 'RNA 聚合酶　粒線體型',
+    first: '最大 ATP +8%，每秒回復 0.8 點 ATP。',
+    second: '最大 ATP 再 +8%，每秒再回復 0.6 點。',
+    fact: '粒線體有自己的 DNA，由專屬的粒線體 RNA 聚合酶轉錄。',
+  },
+  'p.alpha': {
+    title: 'DNA 聚合酶 α　起始型',
+    first: '所有傷害 +10%，武器與勤務的範圍 +8%。',
+    second: '傷害再 +6%，範圍再 +6%。',
+    fact: 'DNA 聚合酶 α 與引子酶組成複合體，合成起始 DNA 複製用的短引子，之後由其他聚合酶接手。',
+  },
+  'p.delta': {
+    title: 'DNA 聚合酶 δ　滯後鏈型',
+    first: '最大 ATP +18%，每秒回復 0.4 點 ATP。',
+    second: '最大 ATP 再 +12%，每秒再回復 0.4 點。',
+    fact: 'DNA 聚合酶 δ 主要負責合成複製時的滯後鏈，也參與 DNA 的修復。',
+  },
+  'p.eps': {
+    title: 'DNA 聚合酶 ε　前導鏈型',
+    first: '持續合成的加速上限再 +10 個百分點，新生鏈的留存時間與範圍 +40%。',
+    second: '上限再 +8 個百分點，新生鏈再 +40%。',
+    fact: 'DNA 聚合酶 ε 主要負責合成複製時的前導鏈，也就是跟著複製叉移動方向連續合成的那一條。',
+  },
+  'p.beta': {
+    title: 'DNA 聚合酶 β　鹼基修復型',
+    first: '對蛋白質聚集體的傷害 +40%，借貸到期時來襲的聚集體減少 25%。',
+    second: '傷害再 +30%，到期的聚集體再減少 15%。',
+    fact: 'DNA 聚合酶 β 參與鹼基切除修復，在受損的鹼基被移除之後，補上缺少的核苷酸。',
+  },
 };
 
 export const DUTY_MOD_TEXT: Record<DutyModId, { title: string; body: string }> = {
@@ -476,9 +526,14 @@ export function describeCard(card: Card, w: World): CardView {
   }
 }
 
-/** The first hint of a run: what the lanes on the floor do for this character. */
+/** The first hint of a run: what the lanes on the floor, or the walker's own build-up, do for this character. */
 export function trackLine(id: CharacterId): string {
-  const way = CHARACTER_DEFS[id].track > 0 ? '往細胞外圍' : '往細胞中心';
+  const d = CHARACTER_DEFS[id];
+  if (d.run) {
+    const keeps = d.run.keep >= 1 ? '受傷不會中斷累積。' : '受傷會中斷累積。';
+    return `不停下來地移動會累積加速，${d.run.ramp} 秒後多出 +${Math.round(d.run.boost * 100)}%，停下就掉回去，${keeps}走過的地方會留下新生鏈，踩進去的敵人減速。`;
+  }
+  const way = d.track > 0 ? '往細胞外圍' : '往細胞中心';
   return `地上發亮的細線是微管軌道。沿著軌道${way}走，移動 +${Math.round((MT_BOOST - 1) * 100)}%。`;
 }
 
@@ -487,19 +542,40 @@ const delta = (m: number): string => {
   return p >= 0 ? `+${p}%` : `${p}%`;
 };
 
+/** The two families shown on the first step of the character screen. */
+export function familyView(id: FamilyId): { name: string; latin: string; blurb: string; icon: string } {
+  return id === 'motor'
+    ? { name: '馬達蛋白', latin: 'Motor proteins', blurb: '沿微管軌道行走，朝對的方向走就會加速。', icon: CHARACTER_ICONS.kinesin! }
+    : { name: '核酸聚合酶', latin: 'Polymerases', blurb: '沿模板連續合成，不停下來就越走越快，走過的路上留下新生鏈。', icon: CHARACTER_ICONS.dnap! };
+}
+
 /** The numbers come from `CHARACTER_DEFS`, so the card cannot drift from the simulation. */
-export function characterView(id: CharacterId): { name: string; latin: string; blurb: string; traits: string[]; icon: string } {
+export function characterView(id: CharacterId): { name: string; latin: string; blurb: string; traits: string[]; icon: string; family: FamilyId } {
   const d = CHARACTER_DEFS[id];
-  if (id === 'dynein') {
-    return {
-      name: '動力蛋白', latin: 'Dynein', blurb: '沿微管朝細胞中心走，把貨往內拉。',
-      traits: [`移動 ${delta(d.speed)}`, `ATP 上限 ${delta(d.hp)}`, `拾取範圍 ${delta(d.magnet)}`], icon: CHARACTER_ICONS.dynein!,
-    };
+  const run = d.run ? `連續移動 ${d.run.ramp} 秒達 +${Math.round(d.run.boost * 100)}%` : '';
+  const trail = d.trail ? `新生鏈 ${d.trail.life} 秒` : '';
+  switch (id) {
+    case 'dynein':
+      return {
+        name: '動力蛋白', latin: 'Dynein', blurb: '沿微管朝細胞中心走，把貨往內拉。', family: d.family,
+        traits: [`移動 ${delta(d.speed)}`, `ATP 上限 ${delta(d.hp)}`, `拾取範圍 ${delta(d.magnet)}`], icon: CHARACTER_ICONS.dynein!,
+      };
+    case 'rnap':
+      return {
+        name: 'RNA 聚合酶', latin: 'RNA polymerase', blurb: '以 DNA 為模板合成 RNA，起步快，但受傷就要重新累積。', family: d.family,
+        traits: [`移動 ${delta(d.speed)}`, `ATP 上限 ${delta(d.hp)}`, `拾取範圍 ${delta(d.magnet)}`, run, trail], icon: CHARACTER_ICONS.rnap!,
+      };
+    case 'dnap':
+      return {
+        name: 'DNA 聚合酶', latin: 'DNA polymerase', blurb: '以 DNA 為模板複製 DNA，累積得慢，但有校對，受傷也不會中斷。', family: d.family,
+        traits: [`移動 ${delta(d.speed)}`, `ATP 上限 ${delta(d.hp)}`, `武器擊退 ${delta(d.knock)}`, run, trail], icon: CHARACTER_ICONS.dnap!,
+      };
+    default:
+      return {
+        name: '驅動蛋白', latin: 'Kinesin', blurb: '沿微管朝細胞外圍走，把貨往外送。', family: d.family,
+        traits: [`移動 ${delta(d.speed)}`, `ATP 上限 ${delta(d.hp)}`, `武器擊退 ${delta(d.knock)}`], icon: CHARACTER_ICONS.kinesin!,
+      };
   }
-  return {
-    name: '驅動蛋白', latin: 'Kinesin', blurb: '沿微管朝細胞外圍走，把貨往外送。',
-    traits: [`移動 ${delta(d.speed)}`, `ATP 上限 ${delta(d.hp)}`, `武器擊退 ${delta(d.knock)}`], icon: CHARACTER_ICONS.kinesin!,
-  };
 }
 
 export function formatTime(seconds: number): string {

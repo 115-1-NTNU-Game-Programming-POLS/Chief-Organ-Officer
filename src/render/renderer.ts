@@ -264,7 +264,9 @@ export class GameRenderer {
     this.cellMat.uniforms.uTime!.value = time;
     (this.cellMat.uniforms.uPlayer!.value as THREE.Vector2).set(ix, iz);
     this.cellMat.uniforms.uBoost!.value = this.boost;
-    this.cellMat.uniforms.uSense!.value = CHARACTER_DEFS[w.character].track;
+    const track = CHARACTER_DEFS[w.character].track;
+    this.cellMat.uniforms.uSense!.value = track === 0 ? 1 : track;
+    this.cellMat.uniforms.uLanes!.value = track === 0 ? 0 : 1;
     this.veinMat.uniforms.uTime!.value = time;
     (this.veinMat.uniforms.uCenter!.value as THREE.Vector2).set(ix, iz);
     this.enemyMat.uniforms.uTime!.value = time;
@@ -311,6 +313,15 @@ export class GameRenderer {
       n++;
     };
     put(px, 0.04, pz, 6.5, 0.05, 0.28, 0.3, 0);
+    const trail = w.trail;
+    if (trail.n > 0) {
+      const dna = w.character === 'dnap';
+      for (let k = 0; k < trail.n; k++) {
+        const f = Math.min(1, trail.life[k]! / 0.8), size = trail.r[k]! * 2.2 * (0.5 + 0.5 * f);
+        if (dna) put(trail.x[k]!, 0.12, trail.z[k]!, size, 0.2 * f, 0.4 * f, 0.7 * f, 2);
+        else put(trail.x[k]!, 0.12, trail.z[k]!, size, 0.7 * f, 0.32 * f, 0.15 * f, 2);
+      }
+    }
     for (let i = 0; i < SPORES; i++) {
       const sx = hash01(i * 3.1), sz = hash01(i * 7.7 + 1.3), sy = hash01(i * 5.3 + 2.1);
       const span = 44;

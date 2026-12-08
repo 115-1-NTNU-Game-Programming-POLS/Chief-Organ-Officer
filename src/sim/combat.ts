@@ -1,5 +1,5 @@
 import { BOSS_KNOCK, COLONY_CELLS, CORTEX_GUARD, ENEMY_DAMP, ER_XP_BONUS, MAX_GEMS, MAX_REFORMS, PLAYER_HURT_INVULN, REFORM_CAPACITY } from './config.ts';
-import { CHAPERONE_REFOLD, COUNTER, ENEMY_DEFS, EnemyType, hasDutyMod, IRON_LOCK_DAMAGE, OVERDRIVE_DAMAGE, SURGE_XP, type WeaponId } from './data.ts';
+import { CHAPERONE_REFOLD, CHARACTER_DEFS, COUNTER, ENEMY_DEFS, EnemyType, hasDutyMod, IRON_LOCK_DAMAGE, OVERDRIVE_DAMAGE, SURGE_XP, type WeaponId } from './data.ts';
 import { REGION, regionAt } from './geometry.ts';
 import { hpMax, type SimEvent, type World } from './world.ts';
 
@@ -112,6 +112,8 @@ export function hurtPlayer(w: World, amount: number, cause: number): void {
   w.hurtBy[cause] = w.hurtBy[cause]! + lost;
   w.lastCause = cause;
   p.invuln = PLAYER_HURT_INVULN + w.stats.guard;
+  const run = CHARACTER_DEFS[w.character].run;
+  if (run) p.run *= Math.min(1, run.keep + w.adv.keep);
   pushEvent(w, { t: 'hurt', x: p.x, z: p.z });
   if (p.hp <= 0) w.status = 'dead';
 }
