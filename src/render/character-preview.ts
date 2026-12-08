@@ -27,11 +27,13 @@ export class CharacterPreview {
   private width = 0;
   private height = 0;
   private still = false;
+  private needsRedraw = false;
   private readonly canvas: HTMLCanvasElement;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    canvas.addEventListener('webglcontextrestored', () => { this.needsRedraw = true; });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.4));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.camera.position.set(5.7, 3.6, 4.6);
@@ -54,7 +56,7 @@ export class CharacterPreview {
     const selected = id !== this.shown;
     const resized = width !== this.width || height !== this.height;
     if (width === 0 || height === 0) return;
-    if (!selected && !resized && reduced === this.still && (reduced || seconds - this.lastFrame < 1 / 30)) return;
+    if (!this.needsRedraw && !selected && !resized && reduced === this.still && (reduced || seconds - this.lastFrame < 1 / 30)) return;
     const avatar = this.avatars.get(id)!;
     if (selected) {
       for (const [option, model] of this.avatars) model.group.visible = option === id;
@@ -85,6 +87,7 @@ export class CharacterPreview {
     if (sense === 0) this.drawChain(id, time);
     else this.drawTrack(sense, time);
     this.renderer.render(this.scene, this.camera);
+    this.needsRedraw = false;
   }
 
   private drawTrack(sense: number, time: number): void {

@@ -12,27 +12,31 @@
 
   <div id="hud" hidden>
     <div id="xpbar"><i></i></div>
-    <div id="hp"><div class="label"><span>ATP</span><b id="hpText">100</b></div><div class="bar"><i id="hpFill"></i><s id="hpHeld"></s></div></div>
-    <div id="side">
-      <div id="debt" hidden>
-        <div class="label"><span id="loanName">借貸</span><b id="debtN">0</b></div>
-        <div class="timebar"><i id="loanFill"></i></div>
-        <div class="note" id="backlash"></div>
+    <div id="hudTop">
+      <div id="side">
+        <div id="hp"><div class="label"><span>ATP</span><b id="hpText">100</b></div><div class="bar"><i id="hpFill"></i><s id="hpHeld"></s></div></div>
+        <div id="debt" hidden>
+          <div class="label"><span id="loanName">借貸</span><b id="debtN">0</b></div>
+          <div class="timebar"><i id="loanFill"></i></div>
+          <div class="note" id="backlash"></div>
+        </div>
+        <div id="status"></div>
       </div>
-      <div id="status"></div>
-    </div>
-    <div id="signalStack">
-      <div id="clock"><span class="cap">撐過時間</span><b id="time">00:00</b><em id="overtime" hidden>加班中</em></div>
-      <div id="boss" hidden>
-        <div class="name"><span id="bossName"></span><em id="bossPhase"></em></div>
-        <div class="bar"><i id="bossFill"></i></div>
+      <div id="signalStack">
+        <div id="clock"><span class="cap">撐過時間</span><b id="time">00:00</b><em id="overtime" hidden>加班中</em></div>
+        <div id="boss" hidden>
+          <div class="name"><span id="bossName"></span><em id="bossPhase"></em></div>
+          <div class="bar"><i id="bossFill"></i></div>
+        </div>
+        <div id="region" hidden></div>
       </div>
-      <div id="region" hidden></div>
-      <div id="restHint" hidden><i id="restArrow" aria-hidden="true">➤</i><span id="restText"></span></div>
-      <div id="lmHint" hidden><i id="lmArrow" aria-hidden="true">➤</i><span id="lmIcon" aria-hidden="true"></span><span id="lmText"></span></div>
+      <div id="hudRight">
+        <div id="stats"><span>Lv <b id="level">1</b></span><span>擊退 <b id="kills">0</b></span><span>技能樹 <b>T</b></span></div>
+        <div id="restHint" hidden><i id="restArrow" aria-hidden="true">➤</i><span id="restText"></span></div>
+        <div id="lmHint" hidden><i id="lmArrow" aria-hidden="true">➤</i><span id="lmIcon" aria-hidden="true"></span><span id="lmText"></span></div>
+      </div>
     </div>
     <div id="line" hidden></div>
-    <div id="stats"><span>Lv <b id="level">1</b></span><span>擊退 <b id="kills">0</b></span><span>技能樹 <b>T</b></span></div>
     <div id="weapons"></div>
     <div id="adapt" hidden></div>
     <div id="debug" hidden></div>
