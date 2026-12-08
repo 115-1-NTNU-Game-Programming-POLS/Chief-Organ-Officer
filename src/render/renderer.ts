@@ -410,6 +410,7 @@ export class GameRenderer {
       const radius = protonpump(wp.level).radius * w.stats.area * (hasMod(wp, 'protonpump.wide') ? 1.35 : 1);
       put(9, px, pz, radius, 0, 0, 0, 1.0, skinColor(wp.skin, [1.0, 0.55, 0.25]));
     }
+    if (CHARACTER_DEFS[w.character].run && w.player.run > 0.01) put(11, px, pz, 1.4, 0, 0, w.player.run, 1.0, w.character === 'dnap' ? [0.5, 0.75, 1.0] : [1.0, 0.62, 0.3]);
     if (w.ward > 0) put(10, w.player.x, w.player.z, 1.9, 0, 0, 0, 1.0, [0.45, 0.9, 1.0]);
     if (w.ward > 1) put(10, w.player.x, w.player.z, 2.3, 0, 0, 0, 1.0, [0.45, 0.9, 1.0]);
     const en = w.enemies;

@@ -321,6 +321,12 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           vec2 f = fract(pc) - 0.5 - (hash22(id) - 0.5) * 0.5;
           float dots = smoothstep(0.26, 0.06, length(f)) * step(0.4, hash21(id));
           v = (dots * 1.0 + 0.06) * inside * (1.0 - r * 0.55) * (1.0 - prog) * step(r, 1.0);
+        } else if (kind > 10.5) {               // polymerase run meter: a faint full ring at the walker's feet with an arc filling clockwise as the speed builds, shimmering once full
+          float a0 = mod(ang + PI * 0.5, 2.0 * PI);
+          float rimR = smoothstep(0.045, 0.0, abs(r - 0.95));
+          float fill = step(a0, prog * 2.0 * PI);
+          float full = step(0.999, prog) * (0.5 + 0.5 * sin(uTime * 8.0 - ang * 3.0));
+          v = rimR * (0.14 + fill * (0.5 + 0.3 * full));
         } else if (kind > 9.5) {                // helper virus aura: a thin violet rim with dashes turning along it over a faint fill
           float rimH = smoothstep(0.035, 0.0, abs(r - 0.97));
           float dashH = step(0.5, fract(ang * (8.0 / PI) - uTime * 0.5)) * rimH;
