@@ -8,7 +8,7 @@ import { pickTerrain, TERRAIN_KINDS, updateTerrain } from '../src/sim/terrain.ts
 import { buildSummary, investigate } from '../src/ui/text.ts';
 import { runBot } from '../tools/sim/bot.ts';
 import {
-  BACKLASH_EVERY, BILE_LIFE, BILE_TICK, CELL_RADIUS, MAX_DEBT, MT_BOOST, MT_COUNT, MT_INNER, MT_OFFSET, BILE_WARNING, BLAST_WARNING, DECLINE_HEAL, FLOW_SPEED, GAS_FIRST_AT, GAS_WARNING, TERRAIN_FIRST_AT, TERRAIN_GAP_MAX, TERRAIN_GAP_MIN, MAX_REFORMS, BOSS_EVERY, BOSS_FIRST_AT, COLONY_CELLS, COLONY_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
+  BACKLASH_EVERY, BILE_LIFE, BILE_TICK, CELL_RADIUS, MAX_DEBT, MT_BOOST, MT_INNER, BILE_WARNING, BLAST_WARNING, DECLINE_HEAL, FLOW_SPEED, GAS_FIRST_AT, GAS_WARNING, TERRAIN_FIRST_AT, TERRAIN_GAP_MAX, TERRAIN_GAP_MIN, MAX_REFORMS, BOSS_EVERY, BOSS_FIRST_AT, COLONY_CELLS, COLONY_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
 } from '../src/sim/config.ts';
 import { damageEnemy, hurtPlayer } from '../src/sim/combat.ts';
 import { backlashSize } from '../src/sim/debt.ts';
@@ -19,7 +19,7 @@ import { addXp, applyCard, drawCards, drawDecisions, updateAdaptation, xpNeeded 
 import { createGrid, queryGrid, rebuildGrid } from '../src/sim/spatial.ts';
 import { ADAPT } from '../src/sim/data.ts';
 import {
-  chooseCard, createGame, createWorld, crystalsFor, discScale, emptyMeta, META_DEFS, metaCost, onTrack, rerollChoices, sanitizeMeta, stepWorld,
+  chooseCard, createGame, createWorld, crystalsFor, discScale, emptyMeta, META_DEFS, metaCost, onTrack, LANES, laneAt, laneHeading, lanePoint, rerollChoices, sanitizeMeta, stepWorld,
 } from '../src/sim/index.ts';
 
 function started(seed: number) {
@@ -1374,9 +1374,18 @@ describe('the cell', () => {
     w.terrain.nextAt = 1e9;
     return w;
   };
-  const laneAngle = MT_OFFSET + (Math.PI * 2 * 3) / MT_COUNT;
-  const gapAngle = laneAngle + Math.PI / MT_COUNT;
-  const at = (w: ReturnType<typeof quiet>, angle: number, r: number) => { w.player.x = Math.cos(angle) * r; w.player.z = Math.sin(angle) * r; };
+  const lane = LANES.find((l) => l.r0 < 24 && l.r1 > 95)!;
+  const onLane = (r: number) => ({ p: lanePoint(lane, r), h: laneHeading(lane, r) });
+  const place = (w: ReturnType<typeof quiet>, p: { x: number; z: number }) => { w.player.x = p.x; w.player.z = p.z; };
+  /** A spot at radius r with no lane within a few units of it, and the way straight out from there. */
+  const gapAt = (r: number) => {
+    const start = Math.atan2(onLane(r).p.z, onLane(r).p.x);
+    for (let k = 1; k < 300; k++) {
+      const a = start + k * 0.01, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if ([[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([dx, dz]) => laneAt(x + dx!, z + dz!) < 0)) return { x, z, ox: Math.cos(a), oz: Math.sin(a) };
+    }
+    throw new Error('no gap between lanes found');
+  };
   const stepped = (w: ReturnType<typeof quiet>, dx: number, dz: number): number => {
     const x = w.player.x, z = w.player.z;
     stepWorld(w, { x: dx, z: dz });
@@ -1406,41 +1415,49 @@ describe('the cell', () => {
   });
 
   it('speeds kinesin up outward along a lane, and not inward, across a lane, or off it', () => {
-    const base = (() => { const w = quiet('kinesin'); at(w, gapAngle, 30); return stepped(w, Math.cos(gapAngle), Math.sin(gapAngle)); })();
-    const out = (() => { const w = quiet('kinesin'); at(w, laneAngle, 30); return stepped(w, Math.cos(laneAngle), Math.sin(laneAngle)); })();
-    const inward = (() => { const w = quiet('kinesin'); at(w, laneAngle, 30); return stepped(w, -Math.cos(laneAngle), -Math.sin(laneAngle)); })();
-    const across = (() => { const w = quiet('kinesin'); at(w, laneAngle, 30); return stepped(w, -Math.sin(laneAngle), Math.cos(laneAngle)); })();
+    const { p, h } = onLane(30), g = gapAt(30);
+    const run = (from: { x: number; z: number }, dx: number, dz: number) => { const w = quiet('kinesin'); place(w, from); return stepped(w, dx, dz); };
+    const base = run(g, g.ox, g.oz);
+    const out = run(p, h.x, h.z);
+    const inward = run(p, -h.x, -h.z);
+    const across = run(p, -h.z, h.x);
     expect(out / base).toBeCloseTo(MT_BOOST, 3);
     expect(inward / base).toBeCloseTo(1, 3);
     expect(across / base).toBeCloseTo(1, 3);
   });
 
   it('speeds dynein up inward along a lane and not outward', () => {
-    const base = (() => { const w = quiet('dynein'); at(w, gapAngle, 30); return stepped(w, -Math.cos(gapAngle), -Math.sin(gapAngle)); })();
-    const inward = (() => { const w = quiet('dynein'); at(w, laneAngle, 30); return stepped(w, -Math.cos(laneAngle), -Math.sin(laneAngle)); })();
-    const outward = (() => { const w = quiet('dynein'); at(w, laneAngle, 30); return stepped(w, Math.cos(laneAngle), Math.sin(laneAngle)); })();
+    const { p, h } = onLane(30), g = gapAt(30);
+    const run = (from: { x: number; z: number }, dx: number, dz: number) => { const w = quiet('dynein'); place(w, from); return stepped(w, dx, dz); };
+    const base = run(g, -g.ox, -g.oz);
+    const inward = run(p, -h.x, -h.z);
+    const outward = run(p, h.x, h.z);
     expect(inward / base).toBeCloseTo(MT_BOOST, 3);
     expect(outward / base).toBeCloseTo(1, 3);
   });
 
   it('gives no boost near the nucleus, where the lanes have not started, and reports it on the player', () => {
     const w = quiet('kinesin');
-    at(w, laneAngle, MT_INNER - 3);
-    stepWorld(w, { x: Math.cos(laneAngle), z: Math.sin(laneAngle) });
+    const near = onLane(MT_INNER - 3);
+    place(w, near.p);
+    stepWorld(w, { x: near.h.x, z: near.h.z });
     expect(w.player.track).toBe(false);
-    at(w, laneAngle, 30);
-    stepWorld(w, { x: Math.cos(laneAngle), z: Math.sin(laneAngle) });
+    const { p, h } = onLane(30);
+    place(w, p);
+    stepWorld(w, { x: h.x, z: h.z });
     expect(w.player.track).toBe(true);
     stepWorld(w, { x: 0, z: 0 });
     expect(w.player.track).toBe(false);
-    expect(onTrack(30 * Math.cos(laneAngle), 30 * Math.sin(laneAngle), 1, 0, 1)).toBe(Math.cos(laneAngle) >= 0.7);
+    expect(onTrack(p.x, p.z, h.x, h.z, 1)).toBe(true);
+    expect(onTrack(p.x, p.z, -h.x, -h.z, 1)).toBe(false);
   });
 
   it('stays deterministic with the boost in play', () => {
     const run = () => {
       const w = quiet('kinesin');
-      at(w, laneAngle, 20);
-      for (let i = 0; i < 300; i++) stepWorld(w, { x: Math.cos(laneAngle), z: Math.sin(laneAngle) });
+      const { p, h } = onLane(20);
+      place(w, p);
+      for (let i = 0; i < 300; i++) stepWorld(w, { x: h.x, z: h.z });
       return [w.player.x, w.player.z];
     };
     expect(run()).toEqual(run());

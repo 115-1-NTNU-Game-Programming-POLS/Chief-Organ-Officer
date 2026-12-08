@@ -13,11 +13,10 @@ export const MAX_EVENTS_PER_TICK = 256;
 
 /** The cell is a disc; nothing walks or spawns outside the membrane. */
 export const CELL_RADIUS = 120;
-/** Microtubules radiate from the centre; walking along one in your own direction is faster. */
-export const MT_COUNT = 20;
-export const MT_OFFSET = 0.2;
-export const MT_INNER = 14;
-export const MT_LANE = 1.6;
+/** Microtubules leave the centre region, each with its own start, length, width and bend; walking along one in your own direction is faster. */
+export const MT_LANES = 24;
+export const MT_SEED = 4417;
+export const MT_INNER = 16;
 export const MT_BOOST = 1.18;
 export const GRID_CELL = 2;
 export const GRID_DIM = 64;

@@ -9,4 +9,5 @@ export { backlashCount, backlashSize } from './debt.ts';
 export { bossBlastCount, bossHpFactor } from './boss.ts';
 export { OVERTIME_AT } from './difficulty.ts';
 export { REGION, regionAt } from './geometry.ts';
-export { discScale, onTrack } from './geometry.ts';
+export { discScale } from './geometry.ts';
+export { LANES, LANE_WINDOW, laneAt, laneHeading, lanePoint, onTrack, type Lane } from './lanes.ts';

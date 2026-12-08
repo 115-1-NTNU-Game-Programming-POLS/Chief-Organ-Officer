@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LANE_WINDOW, type Lane } from '../sim/index.ts';
 
 const COMMON = /* glsl */ `
 #define PI 3.14159265
@@ -273,14 +274,14 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           v = (body * 0.22 + rim * 1.1 + gran * body * 0.7) * pow(1.0 - prog, 0.8);
         } else if (kind < 2.5) {                // complement: protein particles streaming outward
           float inside = smoothstep(vA.y, vA.y * 0.25, da);
-          vec2 pc = vec2(r * 20.0 - prog * 12.0, (ang - vA.x) * 6.0 / max(vA.y, 0.05));
+          vec2 pc = vec2(r * 20.0 - prog * 12.0, (mod(ang - vA.x + PI, 2.0 * PI) - PI) * 6.0 / max(vA.y, 0.05));
           vec2 id = floor(pc);
           vec2 f = fract(pc) - 0.5 - (hash22(id) - 0.5) * 0.5;
           float dots = smoothstep(0.26, 0.06, length(f)) * step(0.4, hash21(id));
           v = (dots * 1.0 + 0.06) * inside * (1.0 - r * 0.55) * (1.0 - prog) * step(r, 1.0);
         } else if (kind > 7.5) {                // landmark: a beacon ring whose glyph tells the three organelle stations apart (vA.x is the kind)
           float ringL = smoothstep(0.06, 0.0, abs(r - 0.92));
-          float dashes = step(0.5, fract((ang + uTime * 0.5) * 1.9)) * ringL;
+          float dashes = step(0.5, fract(ang * (6.0 / PI) + uTime * 0.15)) * ringL;
           float sweep = smoothstep(0.05, 0.0, abs(r - (0.3 + 0.6 * fract(uTime * 0.6)))) * 0.45;
           float halo = smoothstep(0.9, 0.0, r) * (0.16 + 0.08 * sin(uTime * 3.0));
           float glyph = 0.0;
@@ -411,7 +412,8 @@ export function createVeinMaterial(): THREE.ShaderMaterial {
  * The cell itself: nucleus, the microtubule lanes with dashes that flow the way the walker is heading, scattered
  * mitochondria, and the membrane with darkness outside it. Output is premultiplied so one pass can add glow and darken.
  */
-export function createCellMaterial(radius: number, count: number, offset: number, inner: number, lane: number): THREE.ShaderMaterial {
+export function createCellMaterial(radius: number, lanes: readonly Lane[]): THREE.ShaderMaterial {
+  const n = lanes.length;
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
@@ -419,10 +421,9 @@ export function createCellMaterial(radius: number, count: number, offset: number
       uBoost: { value: 0 },
       uSense: { value: 1 },
       uRadius: { value: radius },
-      uCount: { value: count },
-      uOffset: { value: offset },
-      uInner: { value: inner },
-      uLane: { value: lane },
+      uLaneA: { value: lanes.map((l) => new THREE.Vector4(l.a0, l.r0, l.r1, l.half)) },
+      uLaneB: { value: lanes.map((l) => new THREE.Vector4(l.sweep, l.amp, l.freq, l.phase)) },
+      uLaneC: { value: lanes.map((l) => new THREE.Vector4(l.bright, l.dash, 0, 0)) },
     },
     vertexShader: /* glsl */ `
       varying vec2 vWorld;
@@ -433,7 +434,9 @@ export function createCellMaterial(radius: number, count: number, offset: number
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform float uTime, uBoost, uSense, uRadius, uCount, uOffset, uInner, uLane;
+      #define LANES ${n}
+      uniform float uTime, uBoost, uSense, uRadius;
+      uniform vec4 uLaneA[LANES], uLaneB[LANES], uLaneC[LANES];
       uniform vec2 uPlayer;
       varying vec2 vWorld;
       const float TAU = 6.2831853;
@@ -462,22 +465,32 @@ export function createCellMaterial(radius: number, count: number, offset: number
         col += vec3(0.42, 0.28, 0.9) * (nuc * (0.07 + 0.05 * chrom) + env * 0.5) + vec3(0.9, 0.55, 1.0) * nucleolus * nuc * 0.14;
 
         vec3 tc = mix(vec3(0.18, 0.95, 0.85), vec3(1.0, 0.78, 0.3), step(uSense, 0.0));
-        float ang = atan(w.y, w.x) - uOffset;
-        float seg = TAU / uCount;
-        float a = ang - floor(ang / seg + 0.5) * seg;
-        float dist = abs(sin(a)) * r;
-        float live = smoothstep(uInner - 1.0, uInner + 0.6, r) * (1.0 - smoothstep(uRadius - 1.5, uRadius - 0.2, r));
-        float core = exp(-pow(dist / 0.085, 2.0));
-        float band = 1.0 - smoothstep(uLane - 0.5, uLane, dist);
-        float dash = 0.5 + 0.5 * sin(r * 1.1 - uTime * 3.2 * uSense);
+        // Each lane is the curve sim/lanes.ts describes; only the lanes near this point's sector can reach it (LANE_WINDOW).
+        float angW = atan(w.y, w.x);
+        float angP = angW < 0.0 ? angW + TAU : angW;
+        int n0 = int(floor(angP / (TAU / float(LANES))));
         float near = 1.0 - smoothstep(9.0, 26.0, length(w - uPlayer));
         float lit = 0.3 + 0.7 * near;
         float under = uBoost * (1.0 - smoothstep(3.0, 9.0, length(w - uPlayer)));
-        col += tc * live * (core * (0.22 + 0.5 * dash) * lit + band * 0.025 * lit + band * under * 0.22);
+        for (int k = -${LANE_WINDOW.before}; k <= ${LANE_WINDOW.after}; k++) {
+          int j = (n0 + k + LANES) % LANES;
+          vec4 LA = uLaneA[j], LB = uLaneB[j], LC = uLaneC[j];
+          if (r < LA.y - 1.0 || r > LA.z + 1.0) continue;
+          float th = LA.x + LB.x * (r - LA.y) / (uRadius - LA.y) + LB.y / (r + 20.0) * sin(LB.z * r + LB.w);
+          float dd = th - angW;
+          dd -= TAU * floor(dd / TAU + 0.5);
+          if (abs(dd) > 0.9) continue;
+          float dist = abs(sin(dd)) * r;
+          float live = smoothstep(LA.y - 0.3, LA.y + 1.5, r) * (1.0 - smoothstep(LA.z - 2.5, LA.z + 0.3, r));
+          float core = exp(-pow(dist / 0.085, 2.0)) * (0.8 + 0.2 * sin(r * 0.23 + LC.y * 1.7));
+          float band = 1.0 - smoothstep(LA.w - 0.5, LA.w, dist);
+          float dash = 0.5 + 0.5 * sin(r * 1.1 - uTime * 3.2 * uSense + LC.y);
+          col += tc * live * (core * (0.22 + 0.5 * dash) * LC.x * lit + band * 0.025 * lit + band * under * 0.22);
+        }
 
         // rough endoplasmic reticulum around the nucleus: warped membrane sheets studded with ribosomes
         float er = smoothstep(8.8, 13.0, r) * (1.0 - smoothstep(34.0, 56.0, r));
-        float wob = vn(vec2(atan(w.y, w.x) * 2.5, r * 0.07)) * 4.0;
+        float wob = (vn(w * 0.075) * 0.65 + vn(w * 0.17 + 9.0) * 0.35) * 4.0;
         float sheet = pow(0.5 + 0.5 * sin(r * 1.35 + wob * 2.0), 10.0);
         vec2 rg = w * 2.6;
         vec2 rid = floor(rg);

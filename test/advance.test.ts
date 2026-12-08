@@ -7,8 +7,8 @@ import { addXp, applyCard, drawAdvance, xpNeeded } from '../src/sim/progression.
 import {
   ADVANCE_AT, ADVANCE_DEFS, ADVANCE_IDS, ADVANCE_DEF, EnemyType, resolveAdvance, type AdvanceId, type CharacterId,
 } from '../src/sim/data.ts';
-import { MT_COUNT, MT_OFFSET, MT_BOOST } from '../src/sim/config.ts';
-import { chooseCard, createGame, rerollChoices, stepWorld } from '../src/sim/index.ts';
+import { MT_BOOST } from '../src/sim/config.ts';
+import { LANES, chooseCard, createGame, laneHeading, lanePoint, rerollChoices, stepWorld } from '../src/sim/index.ts';
 import type { World } from '../src/sim/world.ts';
 
 const idle = { x: 0, z: 0 };
@@ -137,18 +137,25 @@ describe('advancement flow', () => {
 
 const baseOf = (character: CharacterId) => walker(character);
 
+/** A lane that starts near the nucleus and runs most of the way out, so a short walk stays on it. */
+const LONG_LANE = LANES.find((l) => l.r0 < 24 && l.r1 > 95)!;
+
 /** Lane centre at the given radius: a point on a microtubule and the unit vector pointing out along it. */
 function lane(r: number): { x: number; z: number; ox: number; oz: number } {
-  const a = MT_OFFSET + 2 * ((Math.PI * 2) / MT_COUNT);
-  return { x: Math.cos(a) * r, z: Math.sin(a) * r, ox: Math.cos(a), oz: Math.sin(a) };
+  const p = lanePoint(LONG_LANE, r), h = laneHeading(LONG_LANE, r);
+  return { x: p.x, z: p.z, ox: h.x, oz: h.z };
 }
 
 function walkLane(w: World, outward: boolean, ticks: number): number {
-  const L = lane(30);
+  const L = lane(40);
   w.player.x = L.x; w.player.z = L.z; w.player.px = L.x; w.player.pz = L.z;
   const s = outward ? 1 : -1;
   const x0 = Math.hypot(w.player.x, w.player.z);
-  for (let k = 0; k < ticks; k++) { w.player.invuln = 1; stepWorld(w, { x: L.ox * s, z: L.oz * s }); }
+  for (let k = 0; k < ticks; k++) {
+    const h = laneHeading(LONG_LANE, Math.hypot(w.player.x, w.player.z));
+    w.player.invuln = 1;
+    stepWorld(w, { x: h.x * s, z: h.z * s });
+  }
   return Math.abs(Math.hypot(w.player.x, w.player.z) - x0);
 }
 

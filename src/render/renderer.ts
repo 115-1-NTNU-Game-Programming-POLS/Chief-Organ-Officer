@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import {
-  ADVANCE_DEF, BLAST_WARNING, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, LANDMARK_LIFE, MT_COUNT, MT_INNER, MT_LANE, MT_OFFSET, REST_STAND, type CharacterId, type SimEvent, type World,
+  ADVANCE_DEF, BLAST_WARNING, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, LANDMARK_LIFE, LANES, REST_STAND, type CharacterId, type SimEvent, type World,
 } from '../sim/index.ts';
 import { createMitochondrion, type Mitochondrion } from './organelle.ts';
 import { createAvatar, type Avatar } from './avatar.ts';
@@ -83,7 +83,7 @@ export class GameRenderer {
   private readonly spriteMat = createSpriteMaterial();
   private readonly groundFxMat = createGroundFxMaterial();
   private readonly veinMat = createVeinMaterial();
-  private readonly cellMat = createCellMaterial(CELL_RADIUS, MT_COUNT, MT_OFFSET, MT_INNER, MT_LANE);
+  private readonly cellMat = createCellMaterial(CELL_RADIUS, LANES);
   private readonly restSite: Mitochondrion = createMitochondrion();
   private boost = 0;
   private readonly player = new THREE.Group();

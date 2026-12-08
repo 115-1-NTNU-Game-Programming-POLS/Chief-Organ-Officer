@@ -1,7 +1,8 @@
 import { CELL_RADIUS, DT, FLOW_SPEED, MT_BOOST } from './config.ts';
 import { updateAdvance } from './advance.ts';
 import { CHARACTER_DEFS } from './data.ts';
-import { discScale, onTrack } from './geometry.ts';
+import { discScale } from './geometry.ts';
+import { onTrack } from './lanes.ts';
 import { updateBlasts, updateBoss } from './boss.ts';
 import { updateBacklash, updateRest, updateTimers } from './debt.ts';
 import { compactEnemies, moveEnemies, updateReforms, updateSpawner } from './enemies.ts';
