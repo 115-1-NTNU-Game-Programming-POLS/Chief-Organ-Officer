@@ -92,7 +92,7 @@ function fire(w: World, wp: BaseWeapon): boolean {
       const waves = hasMod(wp, 'inflammation.echo') ? [[1, 1], [1.5, 0.6]] : [[1, 1]];
       for (const [scale, power] of waves) {
         const rr = radius * scale!;
-        pushEvent(w, { t: 'ring', x: p.x, z: p.z, radius: rr, skin });
+        pushEvent(w, { t: 'ring', x: p.x, z: p.z, radius: rr, skin, source: 'inflammation' });
         const cnt = queryGrid(w.grid, e.x, e.z, p.x, p.z, rr, w.scratch);
         for (let k = 0; k < cnt; k++) {
           const i = w.scratch[k]!;
@@ -153,7 +153,7 @@ function fire(w: World, wp: BaseWeapon): boolean {
       }
       // The beat is kept even when nothing is near, so the burst comes on the clock and not on the crowd.
       wp.aux += 1;
-      if (burst && hit > 0) pushEvent(w, { t: 'ring', x: p.x, z: p.z, radius: reach, skin });
+      if (burst && hit > 0) pushEvent(w, { t: 'ring', x: p.x, z: p.z, radius: reach, skin, source: 'protonpump' });
       return true;
     }
     case 'antibody': {

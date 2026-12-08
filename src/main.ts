@@ -1,5 +1,6 @@
 import './ui/style.css';
 import { GameRenderer } from './render/renderer.ts';
+import { CharacterPreview } from './render/character-preview.ts';
 import { CHARACTER_DEFS, CHARACTER_IDS, chooseCard, createGame, crystalsFor, DT, isCharacter, rerollChoices, stepWorld, FAMILY_IDS, type CharacterId, type FamilyId, type World } from './sim/index.ts';
 import { spawnEnemy } from './sim/enemies.ts';
 import { Sound, type AudioLike } from './audio/sound.ts';
@@ -43,6 +44,20 @@ if (!webgl2Available()) {
 }
 const renderer = new GameRenderer(canvas);
 const hud = new Hud();
+const title = $('title');
+const previewMotion: Record<CharacterId, string> = {
+  kinesin: '驅動蛋白沿微管向外步進',
+  dynein: '動力蛋白沿微管向內步進',
+  rnap: 'RNA 聚合酶留下細點狀的新生鏈',
+  dnap: 'DNA 聚合酶留下較粗的新生鏈',
+};
+let preview: CharacterPreview | undefined;
+try {
+  preview = new CharacterPreview($<HTMLCanvasElement>('characterPreview'));
+} catch {
+  // Character selection still works if the browser cannot allocate a second WebGL context.
+  $('specimen').hidden = true;
+}
 
 const store = {
   get(key: string): string | null {
@@ -58,10 +73,14 @@ let best = Number.isFinite(storedBest) && storedBest > 0 ? storedBest : 0;
 const reduceBox = $<HTMLInputElement>('reduce');
 const storedReduce = store.get('coo.reduce');
 reduceBox.checked = storedReduce !== null ? storedReduce === '1' : matchMedia('(prefers-reduced-motion: reduce)').matches;
-renderer.setReduceFlash(reduceBox.checked);
+function applyReducedEffects(): void {
+  renderer.setReduceFlash(reduceBox.checked);
+  document.documentElement.classList.toggle('reduce-effects', reduceBox.checked);
+}
+applyReducedEffects();
 reduceBox.addEventListener('change', () => {
   store.set('coo.reduce', reduceBox.checked ? '1' : '0');
-  renderer.setReduceFlash(reduceBox.checked);
+  applyReducedEffects();
 });
 
 const muteBox = $<HTMLInputElement>('mute');
@@ -111,6 +130,8 @@ const lastIn: Record<string, CharacterId> = {};
 
 function chooseCharacter(id: CharacterId): void {
   character = id;
+  $('specimenMotion').textContent = previewMotion[id];
+  $('specimen').dataset.character = id;
   lastIn[familyOf(id)] = id;
   store.set('coo.character', id);
   const fam = familyOf(id);
@@ -329,6 +350,7 @@ if (debug) exposeDebug();
 
 let last = performance.now();
 let fpsAvg = 16.7;
+let slowShare = 0;
 let slowFor = 0;
 let fastFor = 0;
 let hudClock = 0;
@@ -378,18 +400,24 @@ function frame(now: number): void {
   }
 
   renderer.render(world, alpha, phase === 'paused' || world.status === 'choosing' ? 0 : realDt, now / 1000);
+  if (phase === 'title' && !title.hidden && !treeOpen) preview?.draw(character, now / 1000, reduceBox.checked);
 
-  if (phase === 'playing') {
-    if (fpsAvg > 23) { slowFor += realDt; fastFor = 0; } else if (fpsAvg < 17.5) { fastFor += realDt; slowFor = 0; } else { slowFor = 0; fastFor = 0; }
+  if (phase === 'playing' && world.status === 'running') {
+    // Alternating on-time and missed frames can stutter even when their average is under 23 ms.
+    slowShare += ((realDt > 0.021 ? 1 : 0) - slowShare) * 0.05;
+    slowFor = fpsAvg > 23 || slowShare > 0.15 ? slowFor + realDt : 0;
+    fastFor = fpsAvg < 17.5 && slowShare < 0.05 ? fastFor + realDt : 0;
     if (slowFor > 2.5 && renderer.getScale() > 0.55) {
       renderer.setScale(Math.max(0.55, renderer.getScale() - 0.15));
-      slowFor = 0; fpsAvg = 16.7;
+      slowFor = 0; slowShare = 0; fpsAvg = 16.7;
       // Going back up right after a raise means the higher scale does not fit: wait longer before trying again.
       if (now - lastUpAt < 20000) upDelay = Math.min(120, upDelay * 2);
     } else if (fastFor > upDelay && renderer.getScale() < 1) {
       renderer.setScale(Math.min(1, renderer.getScale() + 0.15));
       fastFor = 0; lastUpAt = now;
     }
+  } else {
+    slowShare = slowFor = fastFor = 0;
   }
   if (debug) {
     const i = renderer.info;

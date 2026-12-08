@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 export interface InstancedLayer {
-  mesh: THREE.Mesh;
+  mesh: THREE.Mesh<THREE.InstancedBufferGeometry>;
   geometry: THREE.InstancedBufferGeometry;
   arrays: Record<string, Float32Array>;
   attrs: Record<string, THREE.InstancedBufferAttribute>;

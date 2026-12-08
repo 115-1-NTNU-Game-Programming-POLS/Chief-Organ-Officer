@@ -21,15 +21,17 @@
       </div>
       <div id="status"></div>
     </div>
-    <div id="boss" hidden>
-      <div class="name"><span id="bossName"></span><em id="bossPhase"></em></div>
-      <div class="bar"><i id="bossFill"></i></div>
+    <div id="signalStack">
+      <div id="clock"><span class="cap">撐過時間</span><b id="time">00:00</b><em id="overtime" hidden>加班中</em></div>
+      <div id="boss" hidden>
+        <div class="name"><span id="bossName"></span><em id="bossPhase"></em></div>
+        <div class="bar"><i id="bossFill"></i></div>
+      </div>
+      <div id="region" hidden></div>
+      <div id="restHint" hidden><i id="restArrow" aria-hidden="true">➤</i><span id="restText"></span></div>
+      <div id="lmHint" hidden><i id="lmArrow" aria-hidden="true">➤</i><span id="lmIcon" aria-hidden="true"></span><span id="lmText"></span></div>
     </div>
     <div id="line" hidden></div>
-    <div id="restHint" hidden><i id="restArrow">➤</i><span id="restText"></span></div>
-    <div id="lmHint" hidden><i id="lmArrow">➤</i><span id="lmText"></span></div>
-    <div id="region" hidden></div>
-    <div id="clock"><span class="cap">撐過時間</span><b id="time">00:00</b><em id="overtime" hidden>加班中</em></div>
     <div id="stats"><span>Lv <b id="level">1</b></span><span>擊退 <b id="kills">0</b></span><span>技能樹 <b>T</b></span></div>
     <div id="weapons"></div>
     <div id="adapt" hidden></div>
@@ -51,9 +53,17 @@
       <p class="kicker">人體股份有限公司 外傳</p>
       <h1>Chief Organ Officer</h1>
       <p class="sub">你是細胞裡的分子機器。你只負責移動，所有武器（你帶著的細胞成分）都會自動出擊。<br />撐得越久越好。</p>
-      <div id="fams" class="fams" role="radiogroup" aria-label="選擇家族"></div>
-      <div id="chars" class="chars" role="radiogroup" aria-label="選擇角色"></div>
-      <div class="actions"><button id="start" class="primary">開始運輸</button> <button id="metaOpen" class="ghost">能力養成</button> <button id="treeOpen" class="ghost">技能樹</button></div>
+      <div class="loadout">
+        <figure id="specimen">
+          <canvas id="characterPreview" aria-hidden="true"></canvas>
+          <figcaption id="specimenMotion"></figcaption>
+        </figure>
+        <div class="selection">
+          <div id="fams" class="fams" role="radiogroup" aria-label="選擇家族"></div>
+          <div id="chars" class="chars" role="radiogroup" aria-label="選擇角色"></div>
+          <div class="actions"><button id="start" class="primary">開始運輸</button> <button id="metaOpen" class="ghost">能力養成</button> <button id="treeOpen" class="ghost">技能樹</button></div>
+        </div>
+      </div>
       <p class="keys">選角：← → 換家族，1 2 選型號　移動：W A S D 或方向鍵　暫停：Esc　技能樹：T</p>
       <label class="opt"><input type="checkbox" id="reduce" /> 減少閃光與震動</label>
       <label class="opt"><input type="checkbox" id="mute" /> 靜音（遊戲中按 M 切換）</label>

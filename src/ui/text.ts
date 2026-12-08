@@ -148,6 +148,12 @@ export const LANDMARKS: readonly { name: string; gain: string; line: Line }[] = 
   { name: '內質網伴護站', gain: '還清借貸', line: { rule: '內質網伴護站：你的借貸立即還清（沒有借貸時改為回復 15% ATP）。', fact: '內質網腔內的伴護蛋白（例如 BiP）協助新合成的蛋白質摺疊。' } },
 ];
 
+export const LANDMARK_ICONS = [
+  svg('<path d="M4 10q12 15 24 0M6 16q10 13 20 0M9 22q7 8 14 0"/>'),
+  svg('<circle cx="12" cy="14" r="6"/><circle cx="23" cy="11" r="3.5"/><circle cx="22" cy="22" r="5"/><circle cx="9" cy="24" r="2.5"/>'),
+  svg('<path d="M3 9c7-8 18 8 26 0M3 16c7-8 18 8 26 0M3 23c7-8 18 8 26 0"/><circle cx="9" cy="5" r="1"/><circle cx="20" cy="9" r="1"/>'),
+] as const;
+
 /** Region labels and the line shown the first time the walker enters one; the effects are game rules, the sentences about structures are checked in factcheck.md. */
 export const REGION_TEXT = {
   [REGION.perinuclear]: {

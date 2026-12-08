@@ -18,7 +18,7 @@ export type ChoiceKind = 'opening' | 'level' | 'decision' | 'advance';
 export type SimEvent =
   | { t: 'swing'; x: number; z: number; dir: number; range: number; half: number; skin: number }
   | { t: 'beam'; x: number; z: number; dir: number; range: number; half: number; skin: number }
-  | { t: 'ring'; x: number; z: number; radius: number; skin: number }
+  | { t: 'ring'; x: number; z: number; radius: number; skin: number; source: 'inflammation' | 'protonpump' }
   | { t: 'netThrow'; x: number; z: number; tx: number; tz: number; radius: number; skin: number }
   | { t: 'shot'; x: number; z: number; skin: number }
   | { t: 'hit'; x: number; z: number; marked: boolean; immune: boolean }
