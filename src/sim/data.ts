@@ -37,8 +37,10 @@ export const CAUSE_COUNT = ENEMY_DEFS.length + 3;
  * inflammation = calcium wave, nets = autophagosome, antibody = ubiquitin ligase, cytokine = inflammasome,
  * cortisol = integrated stress response. Duties: summon = vesicle reinforcement, plug = actin meshwork, present = antigen
  * presentation, fever = interferon, cough = exocytosis, adrenaline = mitochondrial sprint.
+ * The two weapons added in the cell phase have no predecessor and are named for what they are: proteasome orbits the
+ * walker and protonpump is an acid field under its feet.
  */
-export const BASE_WEAPON_IDS = ['macrophage', 'complement', 'inflammation', 'nets', 'antibody'] as const;
+export const BASE_WEAPON_IDS = ['macrophage', 'complement', 'inflammation', 'nets', 'antibody', 'proteasome', 'protonpump'] as const;
 export const STRONG_WEAPON_IDS = ['cytokine', 'cortisol'] as const;
 export const WEAPON_IDS = [...BASE_WEAPON_IDS, ...STRONG_WEAPON_IDS] as const;
 export type WeaponId = (typeof WEAPON_IDS)[number];
@@ -51,7 +53,7 @@ export const MARK_WEAPONS: readonly WeaponId[] = ['complement', 'antibody'];
 export const COUNTER: ReadonlyArray<Partial<Record<WeaponId, number>>> = [
   { macrophage: 1.3 },
   { antibody: 1.4 },
-  { inflammation: 1.4, nets: 1.4 },
+  { inflammation: 1.4, nets: 1.4, protonpump: 1.4 },
   { antibody: 1.5 },
   { nets: 1.4, macrophage: 0.7 },
   {},
@@ -93,7 +95,7 @@ export const present = (lv: number): PresentStats => ({ cd: 16 - 1.5 * (lv - 1),
 /** A fever slows the growth of many germs, so everything near the captain crawls for a few seconds. */
 export const fever = (lv: number): FeverStats => ({ cd: 26 - 2 * (lv - 1), radius: 11 + (lv - 1), slow: 4 + 0.6 * (lv - 1) });
 /** The cough reflex clears the airway: a short burst that shoves everything nearby outward. */
-export const cough = (lv: number): CoughStats => ({ cd: 14 - 1.5 * (lv - 1), radius: 6 + 0.6 * (lv - 1), dmg: 3 + 1.2 * (lv - 1), knock: 55 });
+export const cough = (lv: number): CoughStats => ({ cd: 14 - 1.5 * (lv - 1), radius: 6 + 0.6 * (lv - 1), dmg: 3 + 1.2 * (lv - 1), knock: 6 });
 /** Adrenaline speeds the captain up and gives a moment of grace, but only fires when enemies crowd in. */
 export const adrenaline = (lv: number): AdrenalineStats => ({ cd: 30 - 3 * (lv - 1), dur: 3 + 0.5 * (lv - 1), guard: 0.8 + 0.2 * (lv - 1) });
 /** Enemies this close, and at least this many of them, trigger adrenaline. */
@@ -216,6 +218,17 @@ export const MODS = [
   { id: 'antibody.heavy', weapon: 'antibody', axis: 'damage', skin: 6 },
   { id: 'antibody.swift', weapon: 'antibody', axis: 'speed', skin: 4 },
   { id: 'antibody.burst', weapon: 'antibody', axis: 'effect', skin: 2 },
+  { id: 'macrophage.shove', weapon: 'macrophage', axis: 'effect', skin: 5 },
+  { id: 'proteasome.heavy', weapon: 'proteasome', axis: 'damage', skin: 6 },
+  { id: 'proteasome.wide', weapon: 'proteasome', axis: 'range', skin: 4 },
+  { id: 'proteasome.swarm', weapon: 'proteasome', axis: 'count', skin: 3 },
+  { id: 'proteasome.swift', weapon: 'proteasome', axis: 'speed', skin: 8 },
+  { id: 'proteasome.counter', weapon: 'proteasome', axis: 'shape', skin: 7 },
+  { id: 'protonpump.strong', weapon: 'protonpump', axis: 'damage', skin: 6 },
+  { id: 'protonpump.wide', weapon: 'protonpump', axis: 'range', skin: 1 },
+  { id: 'protonpump.rapid', weapon: 'protonpump', axis: 'speed', skin: 8 },
+  { id: 'protonpump.sticky', weapon: 'protonpump', axis: 'effect', skin: 5 },
+  { id: 'protonpump.burst', weapon: 'protonpump', axis: 'count', skin: 4 },
 ] as const;
 export type ModId = (typeof MODS)[number]['id'];
 export type ModDef = (typeof MODS)[number];
@@ -343,10 +356,27 @@ export interface AntibodyStats { cd: number; dmg: number; count: number; speed: 
 
 const deg = (d: number): number => (d * Math.PI) / 180;
 
-export const macrophage = (lv: number): MacrophageStats => ({ cd: 0.85 - 0.07 * (lv - 1), dmg: 8 + 2 * (lv - 1), range: 3.0 + 0.3 * (lv - 1), half: deg(80 + 6 * (lv - 1)), knock: 4 });
+export const macrophage = (lv: number): MacrophageStats => ({ cd: 0.85 - 0.07 * (lv - 1), dmg: 8 + 2 * (lv - 1), range: 3.0 + 0.3 * (lv - 1), half: deg(80 + 6 * (lv - 1)), knock: 2.4 });
 export const complement = (lv: number): ComplementStats => ({ cd: 1.1 - 0.08 * (lv - 1), dmg: 3 + 0.8 * (lv - 1), range: 8 + 0.5 * (lv - 1), half: deg(14 + 2 * (lv - 1)), mark: 4 + 0.6 * (lv - 1) });
-export const inflammation = (lv: number): InflammationStats => ({ cd: 2.8 - 0.2 * (lv - 1), dmg: 5 + 1.2 * (lv - 1), radius: 4.0 + 0.5 * (lv - 1), knock: 7 });
+export const inflammation = (lv: number): InflammationStats => ({ cd: 2.8 - 0.2 * (lv - 1), dmg: 5 + 1.2 * (lv - 1), radius: 4.0 + 0.5 * (lv - 1), knock: 1.6 });
 export const nets = (lv: number): NetsStats => ({ cd: 4.0 - 0.3 * (lv - 1), dmg: 1.5, radius: 2.0 + 0.2 * (lv - 1), life: 2.5 + 0.3 * (lv - 1) });
+/** Barrels circling the walker: how many, how far out, how fast, how hard they hit and how far they throw what they touch. */
+export interface ProteasomeStats { count: number; radius: number; spin: number; dmg: number; knock: number; hit: number }
+export const proteasome = (lv: number): ProteasomeStats => ({ count: 2 + Math.floor((lv - 1) / 2), radius: 2.6 + 0.15 * (lv - 1), spin: 2.0, dmg: 3 + 0.8 * (lv - 1), knock: 1.2, hit: 0.65 });
+/** Marked enemies are the proteasome's own target, so it hurts them more. */
+export const PROTEASOME_MARKED = 1.5;
+/** An acid field around the walker that hurts everything inside it on every beat. */
+export interface ProtonPumpStats { cd: number; dmg: number; radius: number }
+export const protonpump = (lv: number): ProtonPumpStats => ({ cd: 0.5, dmg: 1.5 + 0.5 * (lv - 1), radius: 3 + 0.3 * (lv - 1) });
+/** The burst mod: every this many beats the field throws a wider, harder wave. */
+export const PUMP_BURST = { every: 4, radius: 1.7, damage: 2.5 } as const;
+/** The sticky mod slows what stands in the field for this long after each beat. */
+export const PUMP_SLOW = 0.6;
+/** The shove mod of the lysosome throws enemies this many times as far and leaves them slowed for this many seconds. */
+export const MACROPHAGE_SHOVE = { knock: 2.2, slow: 1 } as const;
+/** The counter-rotating ring of the proteasome sits this much further out and turns this much slower. */
+export const PROTEASOME_OUTER = { radius: 1.6, spin: 0.75 } as const;
+
 export const antibody = (lv: number): AntibodyStats => ({ cd: 1.0 - 0.07 * (lv - 1), dmg: 6 + 1.5 * (lv - 1), count: 1 + Math.floor(lv / 2), speed: 10, pierce: lv >= 5 ? 1 : 0, mark: 3 });
 
 /** Storm of hits across the screen, then a stretch of inflammation that slows and drains the captain. */

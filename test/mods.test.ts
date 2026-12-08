@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyCard, drawCards } from '../src/sim/progression.ts';
 import { spawnEnemy } from '../src/sim/enemies.ts';
+import { ENEMY_DAMP } from '../src/sim/config.ts';
+import { proteasomeRings, proteasomeSpin } from '../src/sim/orbit.ts';
 import {
   BASE_WEAPON_IDS, EnemyType, hasMod, MAX_MODS_PER_WEAPON, MOD_BIT, MOD_MIN_LEVEL, modCount, MODS, type BaseWeaponId, type ModId,
 } from '../src/sim/data.ts';
@@ -36,6 +38,17 @@ function tick(w: World, n = 1): void {
 
 const count = (w: World, t: string) => w.events.filter((e) => e.t === t).length;
 
+/** Runs the fight with the given enemies pinned in place, so a ring or a field has something to hit that does not walk away. */
+function pinned(w: World, spots: ReadonlyArray<readonly [number, number]>, ticks: number, type: number = EnemyType.Collector): { hit: number[]; ids: number[] } {
+  const ids = spots.map(([x, z]) => { spawnEnemy(w, type, x, z); return w.enemies.n - 1; });
+  const hp0 = ids.map((i) => w.enemies.hp[i]!);
+  for (let k = 0; k < ticks; k++) {
+    tick(w);
+    ids.forEach((i, n) => { w.enemies.x[i] = spots[n]![0]; w.enemies.z[i] = spots[n]![1]; w.enemies.px[i] = spots[n]![0]; w.enemies.pz[i] = spots[n]![1]; });
+  }
+  return { hit: ids.map((i, k) => hp0[k]! - w.enemies.hp[i]!), ids };
+}
+
 type Probe = Record<string, number>;
 
 function probe(id: BaseWeaponId, mods: readonly ModId[]): Probe {
@@ -47,7 +60,7 @@ function probe(id: BaseWeaponId, mods: readonly ModId[]): Probe {
       const hp0 = ids.map((i) => w.enemies.hp[i]!);
       tick(w);
       const hit = ids.map((i, k) => hp0[k]! - w.enemies.hp[i]!);
-      return { near: hit[0]!, far: hit[1]!, behind: hit[2]!, swings: count(w, 'swing'), cd: w.weapons[0]!.cd };
+      return { near: hit[0]!, far: hit[1]!, behind: hit[2]!, swings: count(w, 'swing'), cd: w.weapons[0]!.cd, push: w.enemies.vx[ids[0]!]!, slow: w.enemies.slow[ids[0]!]! };
     }
     case 'complement': {
       const w = armed(id, mods, 3);
@@ -86,6 +99,23 @@ function probe(id: BaseWeaponId, mods: readonly ModId[]): Probe {
       tick(w, 45);
       return { ...out, splash: hp0 - w.enemies.hp[b]! };
     }
+    case 'proteasome': {
+      const w = armed(id, mods, 3);
+      const wp = w.weapons[0]!;
+      const rings = proteasomeRings(w, wp);
+      const { hit } = pinned(w, [polar(2.9, 0), polar(4.6, 100), polar(4.65, 200)], 240);
+      return { inner: hit[0]!, mid: hit[1]!, outer: hit[2]!, rings: rings.length, barrels: rings.reduce((n, r) => n + r.count, 0), spin: proteasomeSpin(w, wp) };
+    }
+    case 'protonpump': {
+      const w = armed(id, mods, 3);
+      const wp = w.weapons[0]!;
+      const first = pinned(w, [polar(2, 0)], 1);
+      const slow = w.enemies.slow[first.ids[0]!]!;
+      const cd = wp.cd;
+      const fight = armed(id, mods, 3);
+      const { hit } = pinned(fight, [polar(2, 0), polar(4.4, 90), polar(5.8, 180)], 150);
+      return { inner: hit[0]!, mid: hit[1]!, outer: hit[2]!, slow, cd };
+    }
   }
 }
 
@@ -118,6 +148,17 @@ const EXPECT: Record<ModId, (m: Probe, b: Probe) => boolean> = {
   'antibody.heavy': (m, b) => m.dmg > b.dmg * 1.4,
   'antibody.swift': (m, b) => m.speed > b.speed * 1.2 && m.cd < b.cd * 0.8,
   'antibody.burst': (m, b) => m.kind === 2 && m.splash > b.splash,
+  'macrophage.shove': (m, b) => m.push > b.push * 2 && m.slow > 0.5 && b.slow === 0,
+  'proteasome.heavy': (m, b) => m.inner > b.inner * 1.3,
+  'proteasome.wide': (m, b) => m.mid > 0 && b.mid === 0,
+  'proteasome.swarm': (m, b) => m.barrels === b.barrels + 2 && m.inner > b.inner,
+  'proteasome.swift': (m, b) => m.spin > b.spin * 1.3 && m.inner > b.inner,
+  'proteasome.counter': (m, b) => m.rings === 2 && b.rings === 1 && m.outer > 0 && b.outer === 0,
+  'protonpump.strong': (m, b) => m.inner > b.inner * 1.3,
+  'protonpump.wide': (m, b) => m.mid > 0 && b.mid === 0,
+  'protonpump.rapid': (m, b) => m.cd < b.cd * 0.8 && m.inner > b.inner,
+  'protonpump.sticky': (m, b) => m.slow > 0.3 && b.slow === 0,
+  'protonpump.burst': (m, b) => m.outer > 0 && b.outer === 0,
 };
 
 describe('weapon mods', () => {
@@ -142,6 +183,10 @@ describe('weapon mods', () => {
     expect(base.inflammation.inner).toBeGreaterThan(0);
     expect(base.nets.zones).toBe(1);
     expect(base.antibody.shots).toBe(1);
+    expect(base.proteasome.inner).toBeGreaterThan(0);
+    expect(base.proteasome.rings).toBe(1);
+    expect(base.protonpump.inner).toBeGreaterThan(0);
+    expect(base.protonpump.mid).toBe(0);
   });
 
   it('applies a mod card to the weapon and gives it the mod skin', () => {

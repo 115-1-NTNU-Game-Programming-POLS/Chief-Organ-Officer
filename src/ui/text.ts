@@ -1,4 +1,4 @@
-import { ADRENALINE_TRIGGER, BACKLASH_EVERY, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
+import { ADRENALINE_TRIGGER, MACROPHAGE_SHOVE, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, BACKLASH_EVERY, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -61,6 +61,8 @@ export const ICONS: Record<string, string> = {
   engulf: svg('<circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="8" stroke-dasharray="3 3"/><rect x="11" y="13.5" width="10" height="5" rx="2.5"/>'),
   chat: svg('<path d="M8 6 C3 13 3 20 10 27 M24 6 C29 13 29 20 22 27"/><circle cx="16" cy="16" r="4"/><path d="M12 22 q4 3 8 0"/>'),
   walk: svg('<path d="M6 27 V5 M26 27 V5"/><path d="M6 11 H26 M6 21 H26"/>'),
+  proteasome: svg('<ellipse cx="16" cy="7.5" rx="7" ry="2.4"/><ellipse cx="16" cy="12.5" rx="7" ry="2.4"/><ellipse cx="16" cy="17.5" rx="7" ry="2.4"/><ellipse cx="16" cy="22.5" rx="7" ry="2.4"/><path d="M9 7.5 V22.5 M23 7.5 V22.5"/><path d="M5 27 a13 5 0 0 0 22 0"/>'),
+  protonpump: svg('<circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="7.5" stroke-dasharray="2 3"/><path d="M16 21.5 V10.5 M11.5 15 L16 10.5 L20.5 15"/>'),
   doctor: svg('<circle cx="22" cy="10" r="4.5"/><circle cx="14" cy="17" r="3.4"/><circle cx="8" cy="23" r="2.4"/><path d="M19 13 L16.5 15 M11.8 19.5 L9.5 21.5"/>'),
   bed: svg('<path d="M25 11 a9.5 9.5 0 1 0 2 8"/><path d="M27 5 V11 H21"/>'),
   drop: svg('<path d="M16 5 L25 10 V21 L16 26 L7 21 V10 z"/><path d="M16 5 V14 L7 21 M16 14 L25 21"/>'),
@@ -72,6 +74,8 @@ const WEAPONS: Record<WeaponId, { title: string; body: string; fact: string }> =
   inflammation: { title: '鈣離子波', body: '定時向四周擴散鈣離子波，傷害周圍所有敵人並將其推開。', fact: '鈣離子訊號在細胞裡常以波的形式擴散。' },
   nets: { title: '自噬體', body: '拋出自噬體，範圍內的敵人持續受傷並大幅減速。', fact: '自噬體是雙層膜的囊泡，能把細胞質裡的東西包起來，也能包住入侵的細菌。' },
   antibody: { title: '泛素連接酶', body: '發射連接酶，會飛向附近的敵人，命中時留下泛素標記。', fact: '泛素連接酶負責讓泛素接上特定的目標。' },
+  proteasome: { title: '蛋白酶體', body: `數個桶狀的蛋白酶體環繞著你旋轉，碰到的敵人受傷並被彈開；被標記的敵人受到的傷害 ×${PROTEASOME_MARKED}。等級越高，數量越多。`, fact: '蛋白酶體是桶狀的蛋白質複合體，會分解被泛素標記的蛋白質。' },
+  protonpump: { title: '質子幫浦', body: `在腳下形成持續的酸性區，範圍內的敵人每 ${protonpump(1).cd} 秒受傷一次，入侵細菌受傷更重。你走到哪裡，酸性區就跟到哪裡。`, fact: '液泡型 ATP 酶（V-ATPase）會把質子打進溶酶體等胞器，使內部變酸。' },
   cytokine: { title: '發炎體', body: '每輪先對大範圍內的敵人持續造成傷害，之後進入發炎體過度活化：你變慢並持續損失 ATP。等級越高，爆發與反噬都越強。', fact: '發炎體是會引發發炎訊號的蛋白質複合體。' },
   cortisol: { title: '整合壓力反應', fact: '整合壓力反應會讓細胞大幅降低蛋白質合成。', body: '定時對大範圍內的敵人爆發壓力反應。你短暫加速並增傷，但蛋白質合成受抑從爆發當下就開始、持續得更久：標記失效，其他武器變慢。等級越高，兩邊都越強。' },
 };
@@ -182,7 +186,7 @@ export function buildSummary(w: World): BuildItem[] {
 
 export const WEAPON_NAMES: Record<WeaponId, string> = {
   macrophage: WEAPONS.macrophage.title, complement: WEAPONS.complement.title, inflammation: WEAPONS.inflammation.title,
-  nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title, cytokine: WEAPONS.cytokine.title, cortisol: WEAPONS.cortisol.title,
+  nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title, proteasome: WEAPONS.proteasome.title, protonpump: WEAPONS.protonpump.title, cytokine: WEAPONS.cytokine.title, cortisol: WEAPONS.cortisol.title,
 };
 
 const MOD_AXIS: Record<ModDef['axis'], string> = {
@@ -215,6 +219,17 @@ const MOD_TEXT: Record<ModId, { title: string; body: string }> = {
   'antibody.heavy': { title: '重鏈', body: '傷害 +50%。' },
   'antibody.swift': { title: '高速', body: '冷卻時間縮短 25%，飛行速度 +30%。' },
   'antibody.burst': { title: '連鎖爆裂', body: '命中時對周圍的敵人造成 50% 傷害。' },
+  'macrophage.shove': { title: '重擊', body: `擊退距離 ×${MACROPHAGE_SHOVE.knock}，被推開的敵人減速 ${MACROPHAGE_SHOVE.slow} 秒。` },
+  'proteasome.heavy': { title: '重型複合體', body: '傷害 +50%。' },
+  'proteasome.wide': { title: '外擴軌道', body: '環繞半徑 +35%。' },
+  'proteasome.swarm': { title: '更多複合體', body: '多環繞 2 個蛋白酶體。' },
+  'proteasome.swift': { title: '高速旋轉', body: '轉速 +40%。' },
+  'proteasome.counter': { title: '逆向外環', body: '外側多一圈朝相反方向旋轉的蛋白酶體，數量比內圈少 1 個（至少 2 個）。' },
+  'protonpump.strong': { title: '強質子梯度', body: '傷害 +50%。' },
+  'protonpump.wide': { title: '擴大酸性區', body: '半徑 +35%。' },
+  'protonpump.rapid': { title: '加快泵送', body: '作用間隔縮短 25%。' },
+  'protonpump.sticky': { title: '黏稠酸液', body: `區內的敵人在每次作用後減速 ${PUMP_SLOW} 秒。` },
+  'protonpump.burst': { title: '酸性爆發', body: `每第 ${PUMP_BURST.every} 次作用改成一次爆發：範圍 ×${PUMP_BURST.radius}，傷害 ×${PUMP_BURST.damage}。` },
 };
 
 export const ADVANCE_TEXT: Record<AdvanceId, { title: string; first: string; second: string; fact: string }> = {

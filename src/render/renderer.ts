@@ -3,8 +3,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import {
-  ADVANCE_DEF, BLAST_WARNING, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, LANDMARK_LIFE, LANES, REST_STAND, type CharacterId, type SimEvent, type World,
+  ADVANCE_DEF, BLAST_WARNING, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, DT, hasMod, LANDMARK_LIFE, LANES, protonpump, REST_STAND, type CharacterId, type SimEvent, type World,
 } from '../sim/index.ts';
+import { barrelAngle, proteasomeRings, proteasomeSpin } from '../sim/orbit.ts';
 import { createMitochondrion, type Mitochondrion } from './organelle.ts';
 import { createAvatar, type Avatar } from './avatar.ts';
 import { DualBloomPass } from './dualbloom.ts';
@@ -269,8 +270,8 @@ export class GameRenderer {
     this.groundFxMat.uniforms.uTime!.value = time;
 
     this.fillEnemies(w, alpha);
-    this.fillSprites(w, ix, iz, time);
-    this.fillGroundFx(w);
+    this.fillSprites(w, ix, iz, time, alpha);
+    this.fillGroundFx(w, ix, iz);
 
     this.composer.render();
   }
@@ -297,7 +298,7 @@ export class GameRenderer {
     L.commit();
   }
 
-  private fillSprites(w: World, px: number, pz: number, time: number): void {
+  private fillSprites(w: World, px: number, pz: number, time: number, alpha: number): void {
     const L = this.spriteLayer;
     const pos = L.arrays.iPos!, col = L.arrays.iColor!;
     let n = 0;
@@ -339,6 +340,19 @@ export class GameRenderer {
       const packed = 3 + (((th / (Math.PI * 2)) % 1) + 1) % 1 * 0.999;
       put(pr.x[i]!, 0.8, pr.z[i]!, pr.kind[i] === 2 ? 2.6 : 2.0, ligase[0]!, ligase[1]!, ligase[2]!, packed);
     }
+    for (const wp of w.weapons) {
+      if (wp.id !== 'proteasome' || w.timers.disarm > 0) continue;
+      const tint = skinColor(wp.skin, [1.0, 0.78, 0.4]);
+      const phase = wp.aux + proteasomeSpin(w, wp) * alpha * DT;
+      for (const ring of proteasomeRings(w, wp)) {
+        for (let k = 0; k < ring.count; k++) {
+          const a = barrelAngle(ring, k, phase);
+          const along = ring.dir;
+          const th = Math.atan2(-Math.cos(a) * along * SIN_PITCH, -Math.sin(a) * along);
+          put(px + Math.cos(a) * ring.radius, 0.8, pz + Math.sin(a) * ring.radius, 2.3, tint[0]!, tint[1]!, tint[2]!, 5 + (((th / (Math.PI * 2)) % 1) + 1) % 1 * 0.999);
+        }
+      }
+    }
     const sh = w.shots;
     for (let i = 0; i < sh.n; i++) {
       put(sh.x[i]!, 0.7, sh.z[i]!, 1.2, 0.5, 1.0, 0.2, 2);
@@ -353,7 +367,7 @@ export class GameRenderer {
     L.commit();
   }
 
-  private fillGroundFx(w: World): void {
+  private fillGroundFx(w: World, px: number, pz: number): void {
     const L = this.groundFxLayer;
     const pos = L.arrays.iPos!, a = L.arrays.iA!, col = L.arrays.iColor!;
     let n = 0;
@@ -374,6 +388,11 @@ export class GameRenderer {
       if (z.kind[i] === 2) put(7, z.x[i]!, z.z[i]!, z.r[i]!, 0, z.delay[i]! > 0 ? 0 : 1, life < 0.8 ? 1 - life / 0.8 : 0, 1.0, [0.75, 0.9, 0.2]);
       else if (z.kind[i] === 1) put(6, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, life < 0.6 ? 1 - life / 0.6 : 0, 1.0, [1.0, 0.28, 0.4]);
       else put(3, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, prog, z.delay[i]! > 0 ? 0.5 : 1.0, netColor);
+    }
+    for (const wp of w.weapons) {
+      if (wp.id !== 'protonpump' || w.timers.disarm > 0) continue;
+      const radius = protonpump(wp.level).radius * w.stats.area * (hasMod(wp, 'protonpump.wide') ? 1.35 : 1);
+      put(9, px, pz, radius, 0, 0, 0, 1.0, skinColor(wp.skin, [1.0, 0.55, 0.25]));
     }
     const bl = w.blasts;
     for (let i = 0; i < bl.n; i++) put(5, bl.x[i]!, bl.z[i]!, bl.r[i]! * 1.08, 0, 0, 1 - bl.time[i]! / BLAST_WARNING, 1.0, [1.0, 0.25, 0.15]);

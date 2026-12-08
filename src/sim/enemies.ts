@@ -1,5 +1,5 @@
 import {
-  COLONY_FIRST_AT, DESPAWN_DIST, ENEMY_SOFT_CAP, MAX_ENEMIES, PLAYER_RADIUS, SNEEZER_EVERY, SNEEZER_FIRST_AT, SNEEZER_RANGE_MAX,
+  COLONY_FIRST_AT, DESPAWN_DIST, ENEMY_DAMP, ENEMY_SOFT_CAP, MAX_ENEMIES, PLAYER_RADIUS, SNEEZER_EVERY, SNEEZER_FIRST_AT, SNEEZER_RANGE_MAX,
   SNEEZER_RANGE_MIN, SPAWN_RING_MAX, SPAWN_RING_MIN, CELL_RADIUS,
 } from './config.ts';
 import { ENEMY_DEFS, EnemyType, type EnemyTypeId } from './data.ts';
@@ -116,7 +116,7 @@ export function moveEnemies(w: World, dt: number): void {
   const p = w.player;
   const speedMul = speedScale(w.time);
   const contactMul = contactScale(w.time);
-  const damp = Math.max(0, 1 - 9 * dt);
+  const damp = Math.max(0, 1 - ENEMY_DAMP * dt);
   const ironLock = w.timers.cloak > 0 ? 0.2 : 1;
   const despawn2 = DESPAWN_DIST * DESPAWN_DIST;
   for (let i = 0; i < e.n; i++) {

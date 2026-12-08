@@ -28,6 +28,11 @@ export const PLAYER_MAX_HP = 100;
 export const PLAYER_HURT_INVULN = 0.5;
 export const PLAYER_MAGNET = 2.6;
 
+/** Per second: how fast a push on an enemy dies away. A push of d units on a unit-mass enemy moves it d units in all. */
+export const ENEMY_DAMP = 9;
+/** Bosses are too heavy to be pushed by weapons, like the pulses of the advanced forms. */
+export const BOSS_KNOCK = 0;
+
 export const SPAWN_RING_MIN = 28;
 export const SPAWN_RING_MAX = 33;
 export const DESPAWN_DIST = 52;

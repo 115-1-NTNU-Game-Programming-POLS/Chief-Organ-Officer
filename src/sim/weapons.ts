@@ -1,10 +1,12 @@
 import { BILE_ENEMY_DAMAGE, BILE_PLAYER_DAMAGE, BILE_TICK, MAX_PROJECTILES, MAX_ZONES } from './config.ts';
 import { contactScale, hpScale } from './difficulty.ts';
 import {
-  ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, complement, cortisol, cough, cytokine, fever, hasDutyMod, hasMod, inflammation, isStrong, macrophage, nets, plug, present, summon,
-  type BaseWeaponId, type DutyModId, type StrongWeaponId,
+  ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, complement, cortisol, cough, cytokine, ENEMY_DEFS, fever, hasDutyMod, hasMod, inflammation, isStrong, macrophage, MACROPHAGE_SHOVE, nets, plug, present,
+  PROTEASOME_MARKED, proteasome, protonpump, PUMP_BURST, PUMP_SLOW, summon,
+  type BaseWeaponId, type DutyModId, type ModId, type StrongWeaponId,
 } from './data.ts';
 import { damageEnemy, hurtPlayer, pushEvent } from './combat.ts';
+import { barrelAngle, proteasomeRings, proteasomeSpin } from './orbit.ts';
 import { queryGrid } from './spatial.ts';
 import type { DutyState, WeaponState, World } from './world.ts';
 
@@ -48,6 +50,7 @@ function fire(w: World, wp: BaseWeapon): boolean {
     case 'macrophage': {
       const b = macrophage(lv), range = b.range * s.area * (hasMod(wp, 'macrophage.reach') ? 1.35 : 1);
       const ring = hasMod(wp, 'macrophage.ring');
+      const shove = hasMod(wp, 'macrophage.shove');
       const half = ring ? Math.PI : b.half;
       const dmg = b.dmg * (hasMod(wp, 'macrophage.acid') ? 1.4 : 1) * (ring ? 0.85 : 1);
       const t = nearestEnemy(w, p.x, p.z, range + 1.5);
@@ -56,7 +59,10 @@ function fire(w: World, wp: BaseWeapon): boolean {
       const swings = hasMod(wp, 'macrophage.twin') && !ring ? [dir, dir + Math.PI] : [dir];
       for (const d of swings) {
         pushEvent(w, { t: 'swing', x: p.x, z: p.z, dir: d, range, half, skin });
-        hitCone(w, d, range, half, (i, nx, nz) => damageEnemy(w, i, dmg, { src: 'macrophage', knock: b.knock, kx: nx, kz: nz }));
+        hitCone(w, d, range, half, (i, nx, nz) => {
+          damageEnemy(w, i, dmg, { src: 'macrophage', knock: b.knock * (shove ? MACROPHAGE_SHOVE.knock : 1), kx: nx, kz: nz });
+          if (shove && e.alive[i]) e.slow[i] = Math.max(e.slow[i]!, MACROPHAGE_SHOVE.slow);
+        });
       }
       return true;
     }
@@ -120,6 +126,29 @@ function fire(w: World, wp: BaseWeapon): boolean {
       }
       return placed > 0;
     }
+    case 'proteasome':
+      // Barrels act every tick through `updateOrbit`, not on a cooldown.
+      return false;
+    case 'protonpump': {
+      const a = protonpump(lv), radius = a.radius * s.area * (hasMod(wp, 'protonpump.wide') ? 1.35 : 1);
+      const burst = hasMod(wp, 'protonpump.burst') && (wp.aux + 1) % PUMP_BURST.every === 0;
+      const reach = burst ? radius * PUMP_BURST.radius : radius;
+      const dmg = a.dmg * (hasMod(wp, 'protonpump.strong') ? 1.5 : 1) * (burst ? PUMP_BURST.damage : 1);
+      const sticky = hasMod(wp, 'protonpump.sticky');
+      const cnt = queryGrid(w.grid, e.x, e.z, p.x, p.z, reach, w.scratch);
+      let hit = 0;
+      for (let k = 0; k < cnt; k++) {
+        const i = w.scratch[k]!;
+        if (!e.alive[i] || Math.hypot(e.x[i]! - p.x, e.z[i]! - p.z) > reach) continue;
+        damageEnemy(w, i, dmg, { src: 'protonpump', area: true });
+        if (sticky && e.alive[i]) e.slow[i] = Math.max(e.slow[i]!, PUMP_SLOW);
+        hit++;
+      }
+      // The beat is kept even when nothing is near, so the burst comes on the clock and not on the crowd.
+      wp.aux += 1;
+      if (burst && hit > 0) pushEvent(w, { t: 'ring', x: p.x, z: p.z, radius: reach, skin });
+      return true;
+    }
     case 'antibody': {
       const a = antibody(lv);
       const count = a.count + (hasMod(wp, 'antibody.volley') ? 2 : 0);
@@ -160,10 +189,12 @@ const COOLDOWN: Record<BaseWeaponId, (lv: number) => number> = {
   inflammation: (lv) => inflammation(lv).cd,
   nets: (lv) => nets(lv).cd,
   antibody: (lv) => antibody(lv).cd,
+  proteasome: () => 0,
+  protonpump: (lv) => protonpump(lv).cd,
 };
 
-const RAPID: Record<BaseWeaponId, 'macrophage.rapid' | 'complement.rapid' | 'inflammation.rapid' | 'nets.rapid' | 'antibody.swift'> = {
-  macrophage: 'macrophage.rapid', complement: 'complement.rapid', inflammation: 'inflammation.rapid', nets: 'nets.rapid', antibody: 'antibody.swift',
+const RAPID: Partial<Record<BaseWeaponId, ModId>> = {
+  macrophage: 'macrophage.rapid', complement: 'complement.rapid', inflammation: 'inflammation.rapid', nets: 'nets.rapid', antibody: 'antibody.swift', protonpump: 'protonpump.rapid',
 };
 
 function cooldownMul(w: World, wp: BaseWeapon): number {
@@ -171,7 +202,8 @@ function cooldownMul(w: World, wp: BaseWeapon): number {
   const t = w.timers;
   let m = t.suppress > 0 ? t.suppressCd : 1;
   if (t.overdrive > 0 && (id === 'antibody' || id === 'inflammation')) m *= 1.5;
-  if (hasMod(wp, RAPID[id])) m *= 0.75;
+  const rapid = RAPID[id];
+  if (rapid && hasMod(wp, rapid)) m *= 0.75;
   return m;
 }
 
@@ -343,11 +375,44 @@ export function updateDuties(w: World, dt: number): void {
   }
 }
 
+/**
+ * Barrels hit an enemy at the moment they first touch it: the pair overlaps now and did not at the last tick, using the
+ * enemy's and the walker's previous positions. That needs no memory per enemy, and a barrel sweeping over an enemy that
+ * stands still hits it once per pass.
+ */
+function updateOrbit(w: World, wp: WeaponState, dt: number): void {
+  const p = w.player, e = w.enemies, s = proteasome(wp.level);
+  const next = wp.aux + proteasomeSpin(w, wp) * dt;
+  const dmg = s.dmg * (hasMod(wp, 'proteasome.heavy') ? 1.5 : 1);
+  const live = w.timers.suppress <= 0;
+  for (const ring of proteasomeRings(w, wp)) {
+    for (let k = 0; k < ring.count; k++) {
+      const a0 = barrelAngle(ring, k, wp.aux), a1 = barrelAngle(ring, k, next);
+      const x0 = p.px + Math.cos(a0) * ring.radius, z0 = p.pz + Math.sin(a0) * ring.radius;
+      const x1 = p.x + Math.cos(a1) * ring.radius, z1 = p.z + Math.sin(a1) * ring.radius;
+      const cnt = queryGrid(w.grid, e.x, e.z, x1, z1, s.hit + 1.2, w.scratch);
+      for (let c = 0; c < cnt; c++) {
+        const i = w.scratch[c]!;
+        if (!e.alive[i]) continue;
+        const reach = s.hit + ENEMY_DEFS[e.type[i]!]!.radius;
+        if (Math.hypot(e.x[i]! - x1, e.z[i]! - z1) >= reach || Math.hypot(e.px[i]! - x0, e.pz[i]! - z0) < reach) continue;
+        const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z, d = Math.hypot(dx, dz) || 1;
+        damageEnemy(w, i, dmg * (live && e.mark[i]! > 0 ? PROTEASOME_MARKED : 1), { src: 'proteasome', knock: s.knock, kx: dx / d, kz: dz / d });
+      }
+    }
+  }
+  wp.aux = next;
+}
+
 export function updateWeapons(w: World, dt: number): void {
   const armed = w.timers.disarm <= 0;
   for (const wp of w.weapons) {
     if (isStrong(wp.id)) {
       if (armed) updateStrong(w, wp, dt);
+      continue;
+    }
+    if (wp.id === 'proteasome') {
+      if (armed) updateOrbit(w, wp, dt);
       continue;
     }
     wp.cd -= dt;
@@ -396,11 +461,11 @@ export function updateProjectiles(w: World, dt: number): void {
         if (ally) {
           if (pr.mark[k]! > 0) break;
           pr.mark[k] = 0.3;
-          damageEnemy(w, i, pr.dmg[k]!, { area: true, knock: 2, kx: pr.vx[k]! * 0.1, kz: pr.vz[k]! * 0.1 });
+          damageEnemy(w, i, pr.dmg[k]!, { area: true, knock: 0.1, kx: pr.vx[k]! * 0.1, kz: pr.vz[k]! * 0.1 });
           break;
         }
         if (e.uid[i] === pr.lastUid[k]) continue;
-        damageEnemy(w, i, pr.dmg[k]!, { src: 'antibody', mark: pr.mark[k]!, knock: 1.5, kx: pr.vx[k]! * 0.1, kz: pr.vz[k]! * 0.1 });
+        damageEnemy(w, i, pr.dmg[k]!, { src: 'antibody', mark: pr.mark[k]!, knock: 0.15, kx: pr.vx[k]! * 0.1, kz: pr.vz[k]! * 0.1 });
         pr.lastUid[k] = e.uid[i]!;
         if (pr.kind[k] === 2) {
           const hx = e.x[i]!, hz = e.z[i]!, near = queryGrid(w.grid, e.x, e.z, hx, hz, SPLASH_RADIUS, w.scratch);

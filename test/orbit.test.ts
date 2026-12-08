@@ -1,0 +1,209 @@
+import { describe, expect, it } from 'vitest';
+import { barrelAngle, proteasomeRings, proteasomeSpin } from '../src/sim/orbit.ts';
+import { spawnEnemy } from '../src/sim/enemies.ts';
+import { COUNTER, EnemyType, MODS, MOD_BIT, PROTEASOME_MARKED, proteasome, protonpump, PUMP_BURST, type ModId } from '../src/sim/data.ts';
+import { chooseCard, createGame, stepWorld } from '../src/sim/index.ts';
+import type { World } from '../src/sim/world.ts';
+
+const idle = { x: 0, z: 0 };
+
+function armed(id: 'proteasome' | 'protonpump', level = 3, mods: readonly ModId[] = []): World {
+  const w = createGame(31);
+  chooseCard(w, 0);
+  w.enemies.n = 0;
+  w.weapons.length = 0;
+  w.spawnAcc = -1e9;
+  w.burstAcc = 1e9;
+  w.player.hp = w.stats.maxHp = 1e6;
+  const wp = { id, level, cd: 0, aux: 0, mods: 0, skin: 0 };
+  for (const m of mods) wp.mods |= MOD_BIT[m];
+  w.weapons.push(wp);
+  return w;
+}
+
+function pin(w: World, i: number, x: number, z: number): void {
+  w.enemies.x[i] = x; w.enemies.z[i] = z; w.enemies.px[i] = x; w.enemies.pz[i] = z;
+}
+
+function hold(w: World, spots: ReadonlyArray<readonly [number, number]>, ticks: number, type: number = EnemyType.Collector): number[] {
+  const ids = spots.map(([x, z]) => { spawnEnemy(w, type, x, z); return w.enemies.n - 1; });
+  const hp0 = ids.map((i) => w.enemies.hp[i]!);
+  for (let k = 0; k < ticks; k++) {
+    w.player.invuln = 1;
+    stepWorld(w, idle);
+    ids.forEach((i, n) => pin(w, i, spots[n]![0], spots[n]![1]));
+  }
+  return ids.map((i, k) => hp0[k]! - w.enemies.hp[i]!);
+}
+
+const perHit = (lv: number): number => proteasome(lv).dmg;
+
+describe('proteasome', () => {
+  it('hits a standing enemy once for every barrel that passes it, not on every tick it overlaps', () => {
+    const w = armed('proteasome');
+    const [lost] = hold(w, [[2.9, 0]], 240);
+    const hits = lost! / perHit(3);
+    expect(Number.isInteger(Math.round(hits * 1000) / 1000)).toBe(true);
+    // Three barrels turning at 2 rad/s for four seconds pass a point on the ring about 3.8 times.
+    expect(hits).toBeGreaterThanOrEqual(3);
+    expect(hits).toBeLessThanOrEqual(5);
+  });
+
+  it('does not hit anything outside the reach of its rings, however long it turns', () => {
+    const w = armed('proteasome');
+    const [far, near] = hold(w, [[7, 0], [0.4, 0]], 600);
+    expect(far).toBe(0);
+    expect(near).toBe(0);
+  });
+
+  it('hurts a marked enemy more by the marked factor, on top of the mark bonus every weapon gets', () => {
+    const plain = hold(armed('proteasome'), [[2.9, 0]], 240)[0]!;
+    const w = armed('proteasome');
+    spawnEnemy(w, EnemyType.Collector, 2.9, 0);
+    w.enemies.mark[0] = 999;
+    const hp0 = w.enemies.hp[0]!;
+    for (let k = 0; k < 240; k++) { w.player.invuln = 1; stepWorld(w, idle); pin(w, 0, 2.9, 0); w.enemies.mark[0] = 999; }
+    expect((hp0 - w.enemies.hp[0]!) / plain).toBeCloseTo(PROTEASOME_MARKED * w.stats.markDamage, 1);
+  });
+
+  it('throws what it hits away from the walker, along the line from the walker to the enemy', () => {
+    for (const [x, z] of [[2.9, 0], [0, -2.9], [-2.9, 0], [0, 2.9]] as const) {
+      const w = armed('proteasome');
+      spawnEnemy(w, EnemyType.Collector, x, z);
+      let pushed = false;
+      for (let k = 0; k < 240 && !pushed; k++) {
+        w.player.invuln = 1;
+        const hp = w.enemies.hp[0]!;
+        stepWorld(w, idle);
+        if (w.enemies.hp[0]! < hp) {
+          pushed = true;
+          expect(w.enemies.vx[0]! * x + w.enemies.vz[0]! * z).toBeGreaterThan(0);
+        }
+        pin(w, 0, x, z);
+      }
+      expect(pushed).toBe(true);
+    }
+  });
+
+  it('stops while the walker is disarmed, and picks up where it was after', () => {
+    const w = armed('proteasome');
+    w.timers.disarm = 3;
+    const [lost] = hold(w, [[2.9, 0]], 120);
+    expect(lost).toBe(0);
+    expect(w.weapons[0]!.aux).toBe(0);
+    w.timers.disarm = 0;
+    stepWorld(w, idle);
+    expect(w.weapons[0]!.aux).toBeGreaterThan(0);
+  });
+
+  it('turns slower while suppressed and faster with a lower cooldown stat, as every weapon does', () => {
+    const w = armed('proteasome');
+    const base = proteasomeSpin(w, w.weapons[0]!);
+    expect(base).toBeCloseTo(proteasome(3).spin, 9);
+    w.timers.suppress = 5; w.timers.suppressCd = 1.5;
+    expect(proteasomeSpin(w, w.weapons[0]!)).toBeCloseTo(base / 1.5, 9);
+    w.timers.suppress = 0;
+    w.stats.cooldown = 0.5;
+    expect(proteasomeSpin(w, w.weapons[0]!)).toBeCloseTo(base * 2, 9);
+  });
+
+  it('puts its barrels evenly on each ring and reaches further out with the area stat', () => {
+    const w = armed('proteasome', 5);
+    const ring = proteasomeRings(w, w.weapons[0]!)[0]!;
+    expect(ring.count).toBe(proteasome(5).count);
+    const angles = Array.from({ length: ring.count }, (_, k) => barrelAngle(ring, k, 0.7));
+    for (let k = 1; k < angles.length; k++) expect(angles[k]! - angles[k - 1]!).toBeCloseTo((Math.PI * 2) / ring.count, 9);
+    w.stats.area = 1.5;
+    expect(proteasomeRings(w, w.weapons[0]!)[0]!.radius).toBeCloseTo(ring.radius * 1.5, 9);
+  });
+
+  it('grows with its level: more barrels, further out, harder', () => {
+    const lo = proteasome(1), hi = proteasome(5);
+    expect(hi.count).toBeGreaterThan(lo.count);
+    expect(hi.radius).toBeGreaterThan(lo.radius);
+    expect(hi.dmg).toBeGreaterThan(lo.dmg);
+  });
+
+  it('kills an invading bacterium that can reform, so it comes back, unlike one killed by the field', () => {
+    const w = armed('proteasome');
+    spawnEnemy(w, EnemyType.Opportunist, 2.9, 0);
+    w.enemies.hp[0] = 0.01;
+    for (let k = 0; k < 240 && w.reforms.n === 0; k++) { w.player.invuln = 1; stepWorld(w, idle); if (w.enemies.alive[0]) pin(w, 0, 2.9, 0); }
+    expect(w.kills).toBe(1);
+    expect(w.reforms.n).toBe(1);
+  });
+});
+
+describe('proton pump', () => {
+  it('hurts everything inside its radius on every beat and nothing outside it', () => {
+    const w = armed('protonpump');
+    const r = protonpump(3).radius;
+    const [a, b, c] = hold(w, [[r - 0.3, 0], [0, -(r - 1)], [r + 0.4, 0]], 30);
+    expect(a).toBeGreaterThan(0);
+    expect(b).toBeGreaterThan(0);
+    expect(c).toBe(0);
+  });
+
+  it('beats at its own interval whatever the enemies do', () => {
+    const w = armed('protonpump');
+    const [lost] = hold(w, [[1.5, 0]], 60);
+    // One second of beats at half-second intervals: the first beat comes at once, so two or three land.
+    const beats = lost! / protonpump(3).dmg;
+    expect(Math.round(beats)).toBeGreaterThanOrEqual(2);
+    expect(Math.round(beats)).toBeLessThanOrEqual(3);
+  });
+
+  it('follows the walker: it hurts what stands beside the new spot, not the old one', () => {
+    const w = armed('protonpump');
+    w.player.x = 30; w.player.z = 0; w.player.px = 30; w.player.pz = 0;
+    const [here, there] = hold(w, [[31.5, 0], [1.5, 0]], 40);
+    expect(here).toBeGreaterThan(0);
+    expect(there).toBe(0);
+  });
+
+  it('hurts invading bacteria more, by the counter factor', () => {
+    const lost = (type: number): number => hold(armed('protonpump'), [[1.5, 0]], 1, type)[0]!;
+    const ratio = lost(EnemyType.Opportunist) / lost(EnemyType.Collector);
+    expect(ratio).toBeCloseTo(COUNTER[EnemyType.Opportunist]!.protonpump!, 5);
+  });
+
+  it('does not let the enemies it kills come back, being an area effect', () => {
+    const w = armed('protonpump');
+    spawnEnemy(w, EnemyType.Opportunist, 1.5, 0);
+    w.enemies.hp[0] = 0.01;
+    w.player.invuln = 1;
+    stepWorld(w, idle);
+    expect(w.kills).toBe(1);
+    expect(w.reforms.n).toBe(0);
+  });
+
+  it('throws its burst on every fourth beat only, wider and harder than a plain beat', () => {
+    const w = armed('protonpump', 3, ['protonpump.burst']);
+    const reach = protonpump(3).radius;
+    const wide = reach * ((PUMP_BURST.radius + 1) / 2);
+    spawnEnemy(w, EnemyType.Collector, wide, 0);
+    const hits: number[] = [];
+    let hp = w.enemies.hp[0]!;
+    for (let k = 0; k < 260; k++) {
+      w.player.invuln = 1;
+      stepWorld(w, idle);
+      pin(w, 0, wide, 0);
+      if (w.enemies.hp[0]! < hp) { hits.push(hp - w.enemies.hp[0]!); hp = w.enemies.hp[0]!; }
+    }
+    // Beats at 0, 0.5, 1.0 and 1.5 s: the fourth is the first burst, the eighth (3.5 s) the second, and the enemy is out of reach of the plain ones.
+    expect(hits).toHaveLength(2);
+    for (const h of hits) expect(h).toBeCloseTo(protonpump(3).dmg * PUMP_BURST.damage, 5);
+    expect(w.events.filter((e) => e.t === 'ring')).toHaveLength(2);
+  });
+
+  it('stops while the walker is disarmed', () => {
+    const w = armed('protonpump');
+    w.timers.disarm = 5;
+    expect(hold(w, [[1.5, 0]], 60)[0]).toBe(0);
+  });
+
+  it('is one of the starters a run can open with, and has every mod it is meant to', () => {
+    expect(MODS.filter((m) => m.weapon === 'proteasome')).toHaveLength(5);
+    expect(MODS.filter((m) => m.weapon === 'protonpump')).toHaveLength(5);
+  });
+});

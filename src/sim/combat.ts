@@ -1,4 +1,4 @@
-import { COLONY_CELLS, CORTEX_GUARD, ER_XP_BONUS, MAX_GEMS, MAX_REFORMS, PLAYER_HURT_INVULN, REFORM_CAPACITY } from './config.ts';
+import { BOSS_KNOCK, COLONY_CELLS, CORTEX_GUARD, ENEMY_DAMP, ER_XP_BONUS, MAX_GEMS, MAX_REFORMS, PLAYER_HURT_INVULN, REFORM_CAPACITY } from './config.ts';
 import { COUNTER, ENEMY_DEFS, EnemyType, type WeaponId } from './data.ts';
 import { REGION, regionAt } from './geometry.ts';
 import type { SimEvent, World } from './world.ts';
@@ -17,6 +17,7 @@ export interface HitOpts {
   /** Environmental damage: ignores the captain's damage bonuses. */
   raw?: boolean;
   mark?: number;
+  /** Distance in world units that a unit-mass enemy is pushed along (kx, kz); heavier enemies move less. */
   knock?: number;
   kx?: number;
   kz?: number;
@@ -53,7 +54,7 @@ export function damageEnemy(w: World, i: number, amount: number, opts: HitOpts):
   e.hp[i] = e.hp[i]! - dealt;
   e.flash[i] = 0.12;
   if (opts.knock) {
-    const k = (opts.knock * w.stats.knock) / (1 + def.radius * 2);
+    const k = (opts.knock * ENEMY_DAMP * w.stats.knock * (e.type[i] === EnemyType.Boss ? BOSS_KNOCK : 1)) / (1 + def.radius * 2);
     e.vx[i] = e.vx[i]! + (opts.kx ?? 0) * k;
     e.vz[i] = e.vz[i]! + (opts.kz ?? 0) * k;
   }

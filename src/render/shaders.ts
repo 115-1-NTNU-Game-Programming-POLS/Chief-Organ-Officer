@@ -201,7 +201,7 @@ export function createSpriteMaterial(): THREE.ShaderMaterial {
           v = smoothstep(0.04, -0.04, d) * 1.0 + exp(-max(d, 0.0) * 6.0) * 0.28;
         } else if (kind < 2.5) {                 // plain hot glow
           v = exp(-r * r * 9.0) * 1.0 + pow(max(1.0 - r, 0.0), 2.0) * 0.3;
-        } else {                                // ubiquitin chain: a bead leading and smaller beads trailing, angle packed into kind - 3
+        } else if (kind < 4.5) {                // ubiquitin chain: a bead leading and smaller beads trailing, angle packed into kind - 3
           float th = (kind - 3.0) * 6.2831853;
           vec2 f = vec2(cos(th), sin(th));
           vec2 q = vec2(dot(vLocal, vec2(-f.y, f.x)), dot(vLocal, f));
@@ -212,6 +212,18 @@ export function createSpriteMaterial(): THREE.ShaderMaterial {
           d = min(d, length(q - vec2(0.0, -0.46)) - 0.065);
           d = min(d, sdCapsule(q, vec2(0.0, -0.46), vec2(0.0, 0.34), 0.025));
           v = smoothstep(0.04, -0.02, d) * 1.0 + exp(-max(d, 0.0) * 7.0) * 0.3;
+        } else {                                // proteasome: four stacked rings lying along the direction packed into kind - 5
+          float th = (kind - 5.0) * 6.2831853;
+          vec2 f = vec2(cos(th), sin(th));
+          vec2 q = vec2(dot(vLocal, vec2(-f.y, f.x)), dot(vLocal, f)) * 1.45;
+          float all = 1e3;
+          v = 0.0;
+          for (int k = 0; k < 4; k++) {
+            float dk = length(vec2(q.x, (q.y - (float(k) - 1.5) * 0.19) * 2.7)) - 0.34;
+            all = min(all, dk);
+            v = max(v, max(smoothstep(0.06, 0.0, abs(dk)), smoothstep(0.0, -0.12, dk) * 0.4));
+          }
+          v += exp(-max(all, 0.0) * 6.0) * 0.25;
         }
         float cut = 1.0 - smoothstep(0.85, 1.0, r);
         gl_FragColor = vec4(vColor.rgb * v * cut, 1.0);
@@ -279,6 +291,14 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           vec2 f = fract(pc) - 0.5 - (hash22(id) - 0.5) * 0.5;
           float dots = smoothstep(0.26, 0.06, length(f)) * step(0.4, hash21(id));
           v = (dots * 1.0 + 0.06) * inside * (1.0 - r * 0.55) * (1.0 - prog) * step(r, 1.0);
+        } else if (kind > 8.5) {                // proton pump: a steady acid rim, bubbles rising through a faint fill and a ripple that leaves the walker about once a second
+          float rimA = smoothstep(0.07, 0.0, abs(r - 0.95));
+          vec2 bc = vLocal * 5.0 - vec2(0.0, uTime * 0.9);
+          vec2 bid = floor(bc);
+          vec2 bf = fract(bc) - 0.5 - (hash22(bid) - 0.5) * 0.5;
+          float bub = smoothstep(0.28, 0.1, length(bf)) * step(0.55, hash21(bid)) * (0.5 + 0.5 * sin(uTime * 4.0 + hash21(bid) * 6.0));
+          float ripple = smoothstep(0.05, 0.0, abs(r - fract(uTime * 0.9))) * 0.4 * (1.0 - r);
+          v = (rimA * 0.85 + (1.0 - r) * 0.14 + bub * 0.55 + ripple) * step(r, 1.0);
         } else if (kind > 7.5) {                // landmark: a beacon ring whose glyph tells the three organelle stations apart (vA.x is the kind)
           float ringL = smoothstep(0.06, 0.0, abs(r - 0.92));
           float dashes = step(0.5, fract(ang * (6.0 / PI) + uTime * 0.15)) * ringL;

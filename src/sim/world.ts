@@ -155,7 +155,7 @@ export interface WeaponState {
   level: number;
   /** Cooldown left for a normal weapon; the position inside its cycle for a strong weapon. */
   cd: number;
-  /** Strong weapons only: seconds until the next strike inside a phase. */
+  /** Strong weapons: seconds until the next strike inside a phase. Proteasome: the turn of its rings in radians. Proton pump: beats so far. */
   aux: number;
   /** Bit set of the mods taken, see MOD_BIT. */
   mods: number;
