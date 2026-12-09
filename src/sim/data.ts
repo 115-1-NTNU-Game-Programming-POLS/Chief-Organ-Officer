@@ -114,7 +114,7 @@ export const MAX_DUTIES = 3;
 export const MAX_DUTY_LEVEL = 4;
 
 export interface SummonStats { cd: number; count: number; life: number; dmg: number; speed: number }
-export interface PlugStats { cd: number; radius: number; life: number; ahead: number }
+export interface PlugStats { cd: number; radius: number; life: number; ahead: number; hp: number }
 export interface PresentStats { cd: number; radius: number; mark: number }
 export interface FeverStats { cd: number; radius: number; slow: number }
 export interface CoughStats { cd: number; radius: number; dmg: number; knock: number }
@@ -123,8 +123,13 @@ export interface ChaperoneStats { cd: number }
 
 /** Cytokines call white cells over to help for a while. */
 export const summon = (lv: number): SummonStats => ({ cd: 22 - 2 * (lv - 1), count: 2 + lv, life: 10, dmg: 4 + 1.5 * (lv - 1), speed: 7 });
-/** Platelets clot into a plug ahead of the captain that enemies cannot walk through. */
-export const plug = (lv: number): PlugStats => ({ cd: 9.5 - 0.9 * (lv - 1), radius: 3 + 0.4 * (lv - 1), life: 5.5 + 0.8 * (lv - 1), ahead: 3.8 });
+/**
+ * A meshwork of actin ahead of the captain that enemies cannot walk through, until they wear it down. `hp` is its strength per
+ * unit of radius: every enemy pressed against it gnaws `PLUG_WALL.gnaw` of its contact damage per second, so a crowd breaks it
+ * early and a few stragglers do not.
+ */
+export const plug = (lv: number): PlugStats => ({ cd: 9.5 - 0.9 * (lv - 1), radius: 3 + 0.4 * (lv - 1), life: 7 + 0.9 * (lv - 1), ahead: 3.8, hp: 20 + 3 * (lv - 1) });
+export const PLUG_WALL = { gnaw: 0.5, touch: 0.3 } as const;
 /** A dendritic cell shows the pathogen to the others, so every enemy near is marked. */
 export const present = (lv: number): PresentStats => ({ cd: 12 - 1 * (lv - 1), radius: 14, mark: 5 + 0.8 * (lv - 1) });
 

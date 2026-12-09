@@ -28,6 +28,7 @@ export type SimEvent =
   | { t: 'boss'; variant: number }
   | { t: 'bossDown'; x: number; z: number }
   | { t: 'blast'; x: number; z: number; radius: number }
+  | { t: 'plugBreak'; x: number; z: number; radius: number }
   | { t: 'pulse'; x: number; z: number; radius: number; tone: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7; skin?: number }
   | { t: 'advance'; x: number; z: number; skin: number }
   | { t: 'summon'; x: number; z: number }
@@ -113,7 +114,7 @@ export interface Projectiles {
 
 export interface Zones {
   n: number;
-  /** 0 net, 1 plug, 2 bile pool, 3 net with a stronger tick. */
+  /** 0 net, 1 plug, 2 bile pool, 3 net with a stronger tick, 4 leash. */
   kind: Uint8Array;
   x: Float32Array;
   z: Float32Array;
@@ -121,6 +122,9 @@ export interface Zones {
   life: Float32Array;
   delay: Float32Array;
   tick: Float32Array;
+  /** Strength left in a plug, and what it started with; every other kind leaves both at 0. */
+  hp: Float32Array;
+  hpMax: Float32Array;
 }
 
 export interface Reforms {
@@ -347,7 +351,7 @@ export function createWorld(seed: number): World {
       targetUid: new Uint32Array(p), lastUid: new Uint32Array(p),
     },
     trail: { n: 0, x: new Float32Array(TRAIL_CAP), z: new Float32Array(TRAIL_CAP), r: new Float32Array(TRAIL_CAP), life: new Float32Array(TRAIL_CAP), lastX: 0, lastZ: 0 },
-    zones: { n: 0, kind: new Uint8Array(z), x: new Float32Array(z), z: new Float32Array(z), r: new Float32Array(z), life: new Float32Array(z), delay: new Float32Array(z), tick: new Float32Array(z) },
+    zones: { n: 0, kind: new Uint8Array(z), x: new Float32Array(z), z: new Float32Array(z), r: new Float32Array(z), life: new Float32Array(z), delay: new Float32Array(z), tick: new Float32Array(z), hp: new Float32Array(z), hpMax: new Float32Array(z) },
     reforms: { n: 0, time: new Float32Array(r), x: new Float32Array(r), z: new Float32Array(r), type: new Uint8Array(r) },
     blasts: { n: 0, x: new Float32Array(MAX_BLASTS), z: new Float32Array(MAX_BLASTS), r: new Float32Array(MAX_BLASTS), time: new Float32Array(MAX_BLASTS), dmg: new Float32Array(MAX_BLASTS) },
     boss: { active: false, uid: 0, variant: 0, defeated: 0, maxHp: 1, hp: 1, phase: 0, blastClock: 0, summonClock: 0, nextAt: BOSS_FIRST_AT },

@@ -468,7 +468,7 @@ export class GameRenderer {
       const prog = life > 0.8 ? 0.2 : 0.2 + 0.8 * (1 - life / 0.8);
       if (z.kind[i] === 2) continue;
       if (z.kind[i] === 4) put(17, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, life < 0.6 ? 1 - life / 0.6 : 0, z.delay[i]! > 0 ? 0.5 : 1.0, leashColor);
-      else if (z.kind[i] === 1) put(6, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, life < 0.6 ? 1 - life / 0.6 : 0, 1.0, [1.0, 0.28, 0.4]);
+      else if (z.kind[i] === 1) put(6, z.x[i]!, z.z[i]!, z.r[i]!, z.hpMax[i]! > 0 ? 1 - Math.max(0, z.hp[i]!) / z.hpMax[i]! : 0, 0, life < 0.6 ? 1 - life / 0.6 : 0, 1.0, [1.0, 0.28, 0.4]);
       else put(3, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, prog, z.delay[i]! > 0 ? 0.5 : 1.0, netColor);
     }
     for (const wp of w.weapons) {

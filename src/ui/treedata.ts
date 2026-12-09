@@ -62,7 +62,7 @@ const WEAPON_ROWS: Record<WeaponId, Row[]> = {
 
 const DUTY_ROWS: Record<DutyId, Row[]> = {
   summon: [['囊泡', (l) => summon(l).count, ' 個', 0], ['傷害', (l) => summon(l).dmg], ['冷卻', (l) => summon(l).cd, ' 秒', 0]],
-  plug: [['半徑', (l) => plug(l).radius, ' 公尺'], ['持續', (l) => plug(l).life, ' 秒'], ['冷卻', (l) => plug(l).cd, ' 秒']],
+  plug: [['半徑', (l) => plug(l).radius, ' 公尺'], ['持續', (l) => plug(l).life, ' 秒'], ['強度', (l) => plug(l).hp, ' 點 / 公尺', 0], ['冷卻', (l) => plug(l).cd, ' 秒']],
   present: [['標記', (l) => present(l).mark, ' 秒'], ['冷卻', (l) => present(l).cd, ' 秒', 0]],
   fever: [['半徑', (l) => fever(l).radius, ' 公尺', 0], ['減速', (l) => fever(l).slow, ' 秒'], ['冷卻', (l) => fever(l).cd, ' 秒']],
   cough: [['傷害', (l) => cough(l).dmg, '', 0], ['半徑', (l) => cough(l).radius, ' 公尺'], ['冷卻', (l) => cough(l).cd, ' 秒', 0]],

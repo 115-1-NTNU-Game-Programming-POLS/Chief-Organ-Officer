@@ -7,7 +7,7 @@ const PLUG_DAMAGE = 1;
 import { contactScale, hpScale } from './difficulty.ts';
 import {
   ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, chaperone, CLATHRIN_COAT_SLOW, complement, cortisol, cough, cytokine, ENEMY_DEFS, fever, hasDutyMod, hasMod, inflammation, isStrong, macrophage, MACROPHAGE_SHOVE, nets, ORBIT_SHOVE, plug, present,
-  PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, summon, gbp, GBP_PIERCE, GBP_REACH, TETHER, tetherin, EnemyType,
+  PLUG_WALL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, summon, gbp, GBP_PIERCE, GBP_REACH, TETHER, tetherin, EnemyType,
   type BaseWeaponId, type DutyModId, type ModId, type StrongWeaponId,
 } from './data.ts';
 import { damageEnemy, hurtPlayer, pushEvent } from './combat.ts';
@@ -125,7 +125,7 @@ function fire(w: World, wp: BaseWeapon): boolean {
         if (best < 0) continue;
         const z = w.zones, k = z.n++;
         z.kind[k] = kind;
-        z.x[k] = e.x[best]!; z.z[k] = e.z[best]!; z.r[k] = radius; z.life[k] = life; z.delay[k] = 0.45; z.tick[k] = 0;
+        z.x[k] = e.x[best]!; z.z[k] = e.z[best]!; z.r[k] = radius; z.life[k] = life; z.delay[k] = 0.45; z.tick[k] = 0; z.hp[k] = z.hpMax[k] = 0;
         pushEvent(w, { t: 'netThrow', x: p.x, z: p.z, tx: z.x[k]!, tz: z.z[k]!, radius, skin });
         placed++;
       }
@@ -210,7 +210,7 @@ function fire(w: World, wp: BaseWeapon): boolean {
         if (best < 0) break;
         const z = w.zones, k = z.n++;
         z.kind[k] = 4;
-        z.x[k] = e.x[best]!; z.z[k] = e.z[best]!; z.r[k] = radius; z.life[k] = life; z.delay[k] = 0.2; z.tick[k] = 0;
+        z.x[k] = e.x[best]!; z.z[k] = e.z[best]!; z.r[k] = radius; z.life[k] = life; z.delay[k] = 0.2; z.tick[k] = 0; z.hp[k] = z.hpMax[k] = 0;
         pushEvent(w, { t: 'netThrow', x: p.x, z: p.z, tx: z.x[k]!, tz: z.z[k]!, radius, skin });
         placed++;
       }
@@ -369,6 +369,7 @@ export function updateDuties(w: World, dt: number): void {
           z.kind[k] = 1;
           z.x[k] = p.x + p.dirX * reach * side; z.z[k] = p.z + p.dirZ * reach * side;
           z.r[k] = radius; z.life[k] = life; z.delay[k] = 0; z.tick[k] = 0;
+          z.hp[k] = z.hpMax[k] = s.hp * radius;
         }
         fired = true;
         break;
@@ -622,6 +623,7 @@ export function updateZones(w: World, dt: number): void {
         if (plugged) {
           const dx = e.x[i]! - z.x[k]!, dz = e.z[i]! - z.z[k]!, d = Math.hypot(dx, dz) || 0.01;
           if (d < z.r[k]!) { e.x[i] = z.x[k]! + (dx / d) * z.r[k]!; e.z[i] = z.z[k]! + (dz / d) * z.r[k]!; }
+          if (d < z.r[k]! + PLUG_WALL.touch) z.hp[k] = z.hp[k]! - ENEMY_DEFS[e.type[i]!]!.contact * contactScale(w.time) * PLUG_WALL.gnaw * dt;
           e.slow[i] = Math.max(e.slow[i]!, PLUG_SLOW);
           if (strike) damageEnemy(w, i, PLUG_DAMAGE * hpScale(w.time), { area: true });
           continue;
@@ -630,12 +632,16 @@ export function updateZones(w: World, dt: number): void {
         if (strike) damageEnemy(w, i, nets(1).dmg * (z.kind[k] === 3 ? 2.5 : 1), { src: 'nets', area: true });
       }
     }
+    if (z.kind[k] === 1 && z.delay[k]! <= 0 && z.hp[k]! <= 0 && z.life[k]! > 0) {
+      z.life[k] = 0;
+      pushEvent(w, { t: 'plugBreak', x: z.x[k]!, z: z.z[k]!, radius: z.r[k]! });
+    }
     if (z.life[k]! <= 0) {
       const last = --z.n;
       if (k !== last) {
         z.kind[k] = z.kind[last]!;
         z.x[k] = z.x[last]!; z.z[k] = z.z[last]!; z.r[k] = z.r[last]!; z.life[k] = z.life[last]!;
-        z.delay[k] = z.delay[last]!; z.tick[k] = z.tick[last]!;
+        z.delay[k] = z.delay[last]!; z.tick[k] = z.tick[last]!; z.hp[k] = z.hp[last]!; z.hpMax[k] = z.hpMax[last]!;
       }
     }
   }

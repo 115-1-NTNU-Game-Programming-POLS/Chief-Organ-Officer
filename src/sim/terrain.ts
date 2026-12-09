@@ -53,7 +53,7 @@ function startEvent(w: World, kind: TerrainKind): void {
         const z = w.zones, i = z.n++;
         z.kind[i] = 2;
         [z.x[i], z.z[i]] = inside(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d);
-        z.r[i] = BILE_RADIUS; z.delay[i] = BILE_WARNING; z.life[i] = BILE_LIFE; z.tick[i] = 0;
+        z.r[i] = BILE_RADIUS; z.delay[i] = BILE_WARNING; z.life[i] = BILE_LIFE; z.tick[i] = 0; z.hp[i] = z.hpMax[i] = 0;
       }
       break;
     }

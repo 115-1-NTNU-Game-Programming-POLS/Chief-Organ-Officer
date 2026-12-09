@@ -428,7 +428,11 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           float l2 = smoothstep(0.08, 0.0, abs(fract(u2.x + 0.15 * sin(u2.y * 1.9 + 1.0) + 0.5) - 0.5));
           float rimP = smoothstep(0.07, 0.0, abs(r - 0.94));
           float fade = 1.0 - max(prog, 0.0);
-          v = ((l1 + l2) * 0.5 + l1 * l2 * 0.6 + (1.0 - r) * 0.12 + rimP * 0.9) * step(r, 1.0) * fade;
+          // vA.x carries how much of the barrier is worn away: cells of the meshwork snap and the whole thing flickers
+          float worn = clamp(vA.x, 0.0, 1.0);
+          float snapped = step(1.0 - worn * 0.85, hash21(floor(vLocal * 9.0)));
+          float flick = 1.0 - worn * 0.35 * (0.5 + 0.5 * sin(uTime * 22.0));
+          v = (((l1 + l2) * 0.5 + l1 * l2 * 0.6) * (1.0 - snapped) + (1.0 - r) * 0.12 * (1.0 - worn) + rimP * (0.9 - 0.45 * worn)) * step(r, 1.0) * fade * flick;
         } else if (kind > 3.5) {                // rest point: a steady ring, orbiting beads and a fill that follows the standing progress
           float fillAng = prog * 6.2831853;
           float a01 = mod(ang + PI * 0.5, 2.0 * PI);

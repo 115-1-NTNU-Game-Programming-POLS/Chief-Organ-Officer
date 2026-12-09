@@ -225,6 +225,14 @@ export class Fx {
         case 'loan':
           this.flashLight(this.playerX, this.playerZ, e.phase === 'pulse' ? [0.35, 1.0, 0.8] : [1.0, 0.8, 0.3], e.phase === 'pulse' ? 14 : 10, 0.4);
           break;
+        case 'plugBreak': {
+          const c: Rgb = [1.0, 0.36, 0.45];
+          this.emit(e.x, 0.6, e.z, 34, 6, 0.7, 0.3, c, 1.2, 2);
+          this.addTransient({ kind: 12, x: e.x, z: e.z, radius: e.radius * 1.15, dir: 0, half: 0, t: 0, dur: 0.35, follow: false, color: c });
+          this.flashLight(e.x, e.z, c, 10, 0.3);
+          this.shake = Math.max(this.shake, 0.12 * rf);
+          break;
+        }
         case 'netThrow': {
           const steps = 6;
           for (let s = 1; s <= steps; s++) {
