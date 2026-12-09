@@ -210,8 +210,9 @@ export class TreeView {
     this.body = body;
   }
 
-  render(w: World): void {
+  render(w: World, tab?: TabId): void {
     this.tabs = buildTree(w);
+    if (tab) this.tab = tab;
     this.picked.set('advance', w.character);
     this.tabBar.replaceChildren(...this.tabs.map((tab, index) => {
       const button = element('button', 'ttab', tab.label);

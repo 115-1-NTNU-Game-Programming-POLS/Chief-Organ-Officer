@@ -6,6 +6,7 @@ import { spawnEnemy } from './sim/enemies.ts';
 import { Sound, type AudioLike } from './audio/sound.ts';
 import { Hud } from './ui/hud.ts';
 import { TreeView } from './ui/tree.ts';
+import type { TabId } from './ui/treedata.ts';
 import { BestiaryView } from './ui/bestiary.ts';
 import { MetaStore } from './ui/meta.ts';
 import { BOSS_LINES, characterView, familyView, DUTY_NAMES, formatTime, investigate, LANDMARKS, TERRAIN_LINES, trackLine, WEAPON_NAMES } from './ui/text.ts';
@@ -269,7 +270,7 @@ type ReferencePanel = 'tree' | 'bestiary';
 let referenceOpen: ReferencePanel | null = null;
 let referenceReturnFocus: HTMLElement | null = null;
 
-function openReference(id: ReferencePanel): void {
+function openReference(id: ReferencePanel, tab?: TabId): void {
   if (referenceOpen || phase === 'over') return;
   // Keep an open card choice underneath; stop a moving run before showing a reference panel.
   if (phase === 'playing' && !hud.cardsOpen) pause();
@@ -278,7 +279,7 @@ function openReference(id: ReferencePanel): void {
   show(id, true);
   for (const panel of referenceBackground) panel.inert = true;
   if (id === 'tree') {
-    tree.render(world);
+    tree.render(world, tab);
     $('treeTabs').querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
   } else bestiary.show();
 }
@@ -307,6 +308,7 @@ $('start').addEventListener('click', begin);
 $('again').addEventListener('click', begin);
 $('resume').addEventListener('click', resume);
 for (const id of ['treeOpen', 'pauseTree', 'cardsTree']) $(id).addEventListener('click', () => openReference('tree'));
+$('manualOpen').addEventListener('click', () => openReference('tree', 'manual'));
 for (const id of ['bestiaryOpen', 'pauseBestiary']) $(id).addEventListener('click', () => openReference('bestiary'));
 for (const id of ['treeClose', 'bestiaryClose']) $(id).addEventListener('click', closeReference);
 
