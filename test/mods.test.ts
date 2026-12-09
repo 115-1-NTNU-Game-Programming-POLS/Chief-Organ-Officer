@@ -9,6 +9,7 @@ import {
 } from '../src/sim/data.ts';
 import { chooseCard, createGame, stepWorld } from '../src/sim/index.ts';
 import type { World } from '../src/sim/world.ts';
+import { weaponAt } from './helpers.ts';
 
 const idle = { x: 0, z: 0 };
 
@@ -20,9 +21,7 @@ function armed(id: BaseWeaponId, mods: readonly ModId[], level: number): World {
   w.spawnAcc = -1e9;
   w.burstAcc = 1e9;
   w.player.hp = w.stats.maxHp = 1e6;
-  const wp = { id, level, cd: 0, aux: 0, mods: 0, skin: 0 };
-  for (const m of mods) wp.mods |= MOD_BIT[m];
-  w.weapons.push(wp);
+  w.weapons.push(weaponAt(id, level, mods));
   return w;
 }
 

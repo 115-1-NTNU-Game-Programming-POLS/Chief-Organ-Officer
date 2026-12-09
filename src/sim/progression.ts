@@ -1,16 +1,22 @@
 import { DECLINE_HEAL, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, UPGRADES_PER_DECISION } from './config.ts';
 import {
   ADAPT, ADVANCE_AT, ADVANCE_DEF, ADVANCE_DEFS, BASE_WEAPON_IDS, CHARACTER_DEFS, resolveAdvance, cortisol, DUTY_MOD_BIT, DUTY_MOD_MIN_LEVEL, DUTY_MODS, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MOD_BIT, MOD_MIN_LEVEL, modCount, MODS, DECISION_DEF, LOAN_EXTEND, DECISION_TIER_WEIGHT, DECISIONS, DUTY_IDS, EnemyType, isCharacter, isStrong, MARK_WEAPONS,
-  INFECTION_IDS, MAX_DUTIES, MAX_DUTY_LEVEL, PERK_IDS, WEAPON_IDS, type Card, type DecisionId, type InfectionId, type PerkId, type Stats, type WeaponId,
+  INFECTION_IDS, MAX_DUTIES, DUTY_TRACKS, WEAPON_TRACKS, emptySteps, openTracks, stepsOf, totalSteps, PERK_IDS, WEAPON_IDS, type BaseWeaponId, type Steps, type TrackDef, type TrackKey, type Card, type DecisionId, type InfectionId, type PerkId, type Stats, type WeaponId,
 } from './data.ts';
 import { damageEnemy, pushEvent, xpMul } from './combat.ts';
 import { hpMax, openLoan, repayLoan } from './loan.ts';
 import { sanitizeMeta, type MetaLevels } from './meta.ts';
 import { baseStats, createWorld, type World } from './world.ts';
 
+/** Weight of the upgrade cards of one owned weapon or duty in a draw, shared out over the routes it still has open. */
+const UPGRADE_WEIGHT = { weapon: 3, duty: 2 } as const;
+
+/** A card now moves one route rather than the whole weapon, so each is worth less and the levels come a little sooner. */
+const XP_SCALE = 0.85;
+
 export function xpNeeded(level: number): number {
   const n = level - 1;
-  return Math.round(6 + 4 * n + 0.4 * n * n);
+  return Math.round((6 + 4 * n + 0.4 * n * n) * XP_SCALE);
 }
 
 export function deriveStats(w: World): Stats {
@@ -79,7 +85,11 @@ export function drawCards(w: World): Card[] {
   const pool: Array<{ card: Card; weight: number }> = [];
   for (const id of WEAPON_IDS) {
     const owned = w.weapons.find((x) => x.id === id);
-    if (owned && owned.level < MAX_WEAPON_LEVEL) pool.push({ card: { kind: 'weapon', id, isNew: false }, weight: 3 });
+    if (owned && isStrong(id) && owned.level < MAX_WEAPON_LEVEL) pool.push({ card: { kind: 'weapon', id, isNew: false }, weight: 3 });
+    if (owned && !isStrong(id)) {
+      const open = openTracks(owned, WEAPON_TRACKS[id as BaseWeaponId]);
+      for (const t of open) pool.push({ card: { kind: 'weapon', id, isNew: false, track: t.key }, weight: UPGRADE_WEIGHT.weapon / open.length });
+    }
     if (!owned && !isStrong(id) && weaponSlotsUsed(w) < MAX_WEAPONS) pool.push({ card: { kind: 'weapon', id, isNew: true }, weight: 2.5 });
   }
   for (const wp of w.weapons) {
@@ -94,7 +104,10 @@ export function drawCards(w: World): Card[] {
   }
   for (const id of DUTY_IDS) {
     const owned = w.duties.find((x) => x.id === id);
-    if (owned && owned.level < MAX_DUTY_LEVEL) pool.push({ card: { kind: 'duty', id, isNew: false }, weight: 2 });
+    if (owned) {
+      const open = openTracks(owned, DUTY_TRACKS[id]);
+      for (const t of open) pool.push({ card: { kind: 'duty', id, isNew: false, track: t.key }, weight: UPGRADE_WEIGHT.duty / open.length });
+    }
     if (!owned && w.duties.length < MAX_DUTIES) pool.push({ card: { kind: 'duty', id, isNew: true }, weight: 1.6 });
   }
   for (const id of PERK_IDS) if (w.perkLevels[id] < MAX_PERK_LEVEL) pool.push({ card: { kind: 'perk', id }, weight: 1.5 });
@@ -226,8 +239,20 @@ function heal(w: World, fraction: number): void {
   w.player.hp = Math.min(hpMax(w), w.player.hp + w.stats.maxHp * fraction);
 }
 
+/** Takes one step on a route: the named one, or the first still open when none is named. The level follows the steps. */
+function takeStep(item: { level: number; steps?: Steps }, tracks: readonly TrackDef[], key?: TrackKey): void {
+  const open = openTracks(item, tracks);
+  const pick = open.find((t) => t.key === key) ?? open[0];
+  if (!pick) return;
+  const from = stepsOf(item), st = emptySteps();
+  for (const t of tracks) st[t.key] = Math.min(t.max, from[t.key]);
+  st[pick.key]++;
+  item.steps = st;
+  item.level = 1 + totalSteps(st);
+}
+
 function addWeapon(w: World, id: WeaponId): void {
-  w.weapons.push({ id, level: 1, cd: id === 'cortisol' ? cortisol(1).cycle - 1 : id === 'cytokine' ? 0 : 0.2, aux: 0, mods: 0, skin: 0 });
+  w.weapons.push({ id, level: 1, ...(isStrong(id) ? {} : { steps: emptySteps() }), cd: id === 'cortisol' ? cortisol(1).cycle - 1 : id === 'cytokine' ? 0 : 0.2, aux: 0, mods: 0, skin: 0 });
 }
 
 function applyDecision(w: World, id: DecisionId): void {
@@ -274,10 +299,10 @@ export function applyCard(w: World, card: Card): void {
       w.player.hp = Math.min(hpMax(w), w.player.hp + w.stats.maxHp * DECLINE_HEAL);
       break;
     case 'duty': {
-      if (card.isNew) w.duties.push({ id: card.id, level: 1, cd: 3, mods: 0, skin: 0 });
+      if (card.isNew) w.duties.push({ id: card.id, level: 1, steps: emptySteps(), cd: 3, mods: 0, skin: 0 });
       else {
         const d = w.duties.find((x) => x.id === card.id);
-        if (d) d.level = Math.min(MAX_DUTY_LEVEL, d.level + 1);
+        if (d) takeStep(d, DUTY_TRACKS[card.id], card.track);
       }
       break;
     }
@@ -285,7 +310,8 @@ export function applyCard(w: World, card: Card): void {
       if (card.isNew) addWeapon(w, card.id);
       else {
         const wp = w.weapons.find((x) => x.id === card.id);
-        if (wp) wp.level = Math.min(MAX_WEAPON_LEVEL, wp.level + 1);
+        if (wp && isStrong(wp.id)) wp.level = Math.min(MAX_WEAPON_LEVEL, wp.level + 1);
+        else if (wp) takeStep(wp, WEAPON_TRACKS[wp.id as BaseWeaponId], card.track);
       }
       break;
     }

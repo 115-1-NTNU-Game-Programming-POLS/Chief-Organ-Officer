@@ -2,7 +2,7 @@ import {
   BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_SHOTS, MAX_ZONES, REFORM_CAPACITY, TRAIL_CAP, TERRAIN_FIRST_AT, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
   REST_FIRST_AT, LANDMARK_FIRST_AT,
 } from './config.ts';
-import { CAUSE_COUNT, NO_ADVANCE, PERK_IDS, WEAPON_IDS, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type InfectionId, type PerkId, type ResolvedAdvance, type Stats, type WeaponId } from './data.ts';
+import { CAUSE_COUNT, NO_ADVANCE, PERK_IDS, WEAPON_IDS, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type InfectionId, type PerkId, type ResolvedAdvance, type Stats, type Steps, type WeaponId } from './data.ts';
 import { emptyMeta, type MetaLevels } from './meta.ts';
 import { createRng, type Rng } from './rng.ts';
 import { createGrid, type Grid } from './spatial.ts';
@@ -162,7 +162,10 @@ export interface BossState {
 
 export interface DutyState {
   id: DutyId;
+  /** One more than the steps taken along every route; hand-built states may raise this alone, see `stepsOf`. */
   level: number;
+  /** Steps taken along each upgrade route. */
+  steps?: Steps;
   cd: number;
   /** Bit set of the mods taken, see DUTY_MOD_BIT. */
   mods: number;
@@ -172,7 +175,10 @@ export interface DutyState {
 
 export interface WeaponState {
   id: WeaponId;
+  /** One more than the steps taken along every route for a base weapon; the whole level of a strong weapon. */
   level: number;
+  /** Steps taken along each upgrade route; strong weapons have none. */
+  steps?: Steps;
   /** Cooldown left for a normal weapon; the position inside its cycle for a strong weapon. */
   cd: number;
   /** Strong weapons: seconds until the next strike inside a phase. Proteasome: the turn of its rings in radians. Proton pump: beats so far. */

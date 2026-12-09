@@ -8,7 +8,7 @@ import { contactScale, hpScale } from './difficulty.ts';
 import {
   ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, chaperone, CLATHRIN_COAT_SLOW, complement, cortisol, cough, cytokine, ENEMY_DEFS, fever, hasDutyMod, hasMod, inflammation, isStrong, macrophage, MACROPHAGE_SHOVE, nets, ORBIT_SHOVE, plug, present,
   PLUG_WALL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, summon, gbp, GBP_PIERCE, GBP_REACH, TETHER, tetherin, EnemyType,
-  type BaseWeaponId, type DutyModId, type ModId, type StrongWeaponId,
+  stepsOf, type BaseWeaponId, type DutyModId, type ModId, type StrongWeaponId, type Steps,
 } from './data.ts';
 import { damageEnemy, hurtPlayer, pushEvent } from './combat.ts';
 import { barrelAngle, isOrbit, orbitDamage, orbitHit, orbitKnock, orbitRings, orbitSlows, orbitSpin } from './orbit.ts';
@@ -50,7 +50,7 @@ const NET_REACH = 10;
 type BaseWeapon = WeaponState & { id: BaseWeaponId };
 
 function fire(w: World, wp: BaseWeapon): boolean {
-  const p = w.player, e = w.enemies, s = w.stats, lv = wp.level, skin = wp.skin;
+  const p = w.player, e = w.enemies, s = w.stats, lv = stepsOf(wp), skin = wp.skin;
   switch (wp.id) {
     case 'macrophage': {
       const b = macrophage(lv), range = b.range * s.area * (hasMod(wp, 'macrophage.reach') ? 1.35 : 1);
@@ -249,18 +249,18 @@ function fire(w: World, wp: BaseWeapon): boolean {
   }
 }
 
-const COOLDOWN: Record<BaseWeaponId, (lv: number) => number> = {
-  macrophage: (lv) => macrophage(lv).cd,
-  complement: (lv) => complement(lv).cd,
-  inflammation: (lv) => inflammation(lv).cd,
-  nets: (lv) => nets(lv).cd,
-  antibody: (lv) => antibody(lv).cd,
+const COOLDOWN: Record<BaseWeaponId, (st: Steps) => number> = {
+  macrophage: (st) => macrophage(st).cd,
+  complement: (st) => complement(st).cd,
+  inflammation: (st) => inflammation(st).cd,
+  nets: (st) => nets(st).cd,
+  antibody: (st) => antibody(st).cd,
   proteasome: () => 0,
   peroxisome: () => 0,
   clathrin: () => 0,
-  protonpump: (lv) => protonpump(lv).cd,
-  tetherin: (lv) => tetherin(lv).cd,
-  gbp: (lv) => gbp(lv).cd,
+  protonpump: (st) => protonpump(st).cd,
+  tetherin: (st) => tetherin(st).cd,
+  gbp: (st) => gbp(st).cd,
 };
 
 const RAPID: Partial<Record<BaseWeaponId, ModId>> = {
@@ -331,7 +331,7 @@ export function updateDuties(w: World, dt: number): void {
   const p = w.player, e = w.enemies;
   for (const d of w.duties) {
     if (d.id === 'chaperone' && w.ward >= (mod(d, 'chaperone.double') ? 2 : 1)) {
-      d.cd = chaperone(d.level).cd * (mod(d, 'chaperone.rapid') ? 0.75 : 1) * w.stats.cooldown * dutyCooldownMul(w);
+      d.cd = chaperone(stepsOf(d)).cd * (mod(d, 'chaperone.rapid') ? 0.75 : 1) * w.stats.cooldown * dutyCooldownMul(w);
       continue;
     }
     d.cd -= dt;
@@ -340,7 +340,7 @@ export function updateDuties(w: World, dt: number): void {
     let cd = 0;
     switch (d.id) {
       case 'present': {
-        const s = present(d.level);
+        const s = present(stepsOf(d));
         const radius = s.radius * (mod(d, 'present.wide') ? 1.5 : 1);
         cd = s.cd * (mod(d, 'present.rapid') ? 0.75 : 1);
         const markFor = s.mark * (mod(d, 'present.long') ? 1.8 : 1);
@@ -357,7 +357,7 @@ export function updateDuties(w: World, dt: number): void {
         break;
       }
       case 'plug': {
-        const s = plug(d.level);
+        const s = plug(stepsOf(d));
         cd = s.cd;
         if (w.zones.n >= MAX_ZONES || w.enemies.n === 0) break;
         const radius = s.radius * w.stats.area * (mod(d, 'plug.broad') ? 1.5 : 1);
@@ -375,7 +375,7 @@ export function updateDuties(w: World, dt: number): void {
         break;
       }
       case 'fever': {
-        const s = fever(d.level);
+        const s = fever(stepsOf(d));
         const radius = s.radius * (mod(d, 'fever.wide') ? 1.4 : 1);
         cd = s.cd * (mod(d, 'fever.rapid') ? 0.75 : 1);
         const slow = s.slow * (mod(d, 'fever.deep') ? 1.6 : 1);
@@ -392,7 +392,7 @@ export function updateDuties(w: World, dt: number): void {
         break;
       }
       case 'cough': {
-        const s = cough(d.level);
+        const s = cough(stepsOf(d));
         cd = s.cd;
         const r = s.radius * w.stats.area * (mod(d, 'cough.wide') ? 1.4 : 1), r2 = r * r;
         const dmg = s.dmg * (mod(d, 'cough.heavy') ? 1.6 : 1), knock = s.knock * (mod(d, 'cough.surge') ? 1.8 : 1);
@@ -409,7 +409,7 @@ export function updateDuties(w: World, dt: number): void {
         break;
       }
       case 'adrenaline': {
-        const s = adrenaline(d.level);
+        const s = adrenaline(stepsOf(d));
         cd = s.cd * (mod(d, 'adrenaline.rapid') ? 0.75 : 1);
         const need = mod(d, 'adrenaline.eager') ? ADRENALINE_TRIGGER.count - 1 : ADRENALINE_TRIGGER.count;
         const r2 = ADRENALINE_TRIGGER.radius * ADRENALINE_TRIGGER.radius;
@@ -427,14 +427,14 @@ export function updateDuties(w: World, dt: number): void {
         break;
       }
       case 'chaperone': {
-        cd = chaperone(d.level).cd * (mod(d, 'chaperone.rapid') ? 0.75 : 1);
+        cd = chaperone(stepsOf(d)).cd * (mod(d, 'chaperone.rapid') ? 0.75 : 1);
         w.ward++;
         pushEvent(w, { t: 'pulse', x: p.x, z: p.z, radius: 2.2, tone: 2, skin: d.skin });
         fired = true;
         break;
       }
       case 'summon': {
-        const s = summon(d.level);
+        const s = summon(stepsOf(d));
         cd = s.cd;
         if (w.enemies.n === 0) break;
         const pr = w.projectiles;
@@ -503,7 +503,7 @@ export function updateWeapons(w: World, dt: number): void {
     wp.cd -= dt;
     if (wp.cd > 0 || !armed) continue;
     const bw = wp as BaseWeapon;
-    if (fire(w, bw)) wp.cd = COOLDOWN[bw.id](wp.level) * w.stats.cooldown * cooldownMul(w, bw);
+    if (fire(w, bw)) wp.cd = COOLDOWN[bw.id](stepsOf(wp)) * w.stats.cooldown * cooldownMul(w, bw);
     else wp.cd = 0;
   }
 }
@@ -583,7 +583,13 @@ const leashable = (type: number): boolean => ENEMY_DEFS[type]!.group === 'viral'
 /** What one beat of a leash deals: the weapon's own numbers, since a zone carries none. */
 function leashDamage(w: World): number {
   const wp = w.weapons.find((x) => x.id === 'tetherin');
-  return tetherin(wp?.level ?? 1).dmg * (wp && hasMod(wp, 'tetherin.heavy') ? 1.6 : 1);
+  return tetherin(wp ? stepsOf(wp) : 1).dmg * (wp && hasMod(wp, 'tetherin.heavy') ? 1.6 : 1);
+}
+
+/** What one beat of a net deals: the weapon's own numbers, since a zone carries none. */
+function netDamage(w: World): number {
+  const wp = w.weapons.find((x) => x.id === 'nets');
+  return nets(wp ? stepsOf(wp) : 1).dmg;
 }
 
 export function updateZones(w: World, dt: number): void {
@@ -629,7 +635,7 @@ export function updateZones(w: World, dt: number): void {
           continue;
         }
         e.slow[i] = Math.max(e.slow[i]!, 0.25);
-        if (strike) damageEnemy(w, i, nets(1).dmg * (z.kind[k] === 3 ? 2.5 : 1), { src: 'nets', area: true });
+        if (strike) damageEnemy(w, i, netDamage(w) * (z.kind[k] === 3 ? 2.5 : 1), { src: 'nets', area: true });
       }
     }
     if (z.kind[k] === 1 && z.delay[k]! <= 0 && z.hp[k]! <= 0 && z.life[k]! > 0) {

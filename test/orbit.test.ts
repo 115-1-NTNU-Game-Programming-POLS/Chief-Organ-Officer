@@ -5,6 +5,10 @@ import { spawnEnemy } from '../src/sim/enemies.ts';
 import { BASE_WEAPON_IDS, clathrin, COUNTER, EnemyType, MODS, MOD_BIT, peroxisome, PROTEASOME_MARKED, proteasome, protonpump, PUMP_BURST, type ModId } from '../src/sim/data.ts';
 import { chooseCard, createGame, stepWorld } from '../src/sim/index.ts';
 import { hpMax, type World } from '../src/sim/world.ts';
+import { weaponAt } from './helpers.ts';
+import { stepsOf, type BaseWeaponId } from '../src/sim/data.ts';
+
+const S = (id: BaseWeaponId, lv: number) => stepsOf(weaponAt(id, lv));
 
 const idle = { x: 0, z: 0 };
 
@@ -16,9 +20,7 @@ function armed(id: 'proteasome' | 'protonpump' | 'peroxisome' | 'clathrin', leve
   w.spawnAcc = -1e9;
   w.burstAcc = 1e9;
   w.player.hp = w.stats.maxHp = 1e6;
-  const wp = { id, level, cd: 0, aux: 0, mods: 0, skin: 0 };
-  for (const m of mods) wp.mods |= MOD_BIT[m];
-  w.weapons.push(wp);
+  w.weapons.push(weaponAt(id, level, mods));
   return w;
 }
 
@@ -37,7 +39,7 @@ function hold(w: World, spots: ReadonlyArray<readonly [number, number]>, ticks: 
   return ids.map((i, k) => hp0[k]! - w.enemies.hp[i]!);
 }
 
-const perHit = (lv: number): number => proteasome(lv).dmg;
+const perHit = (lv: number): number => proteasome(S('proteasome', lv)).dmg;
 
 describe('proteasome', () => {
   it('hits a standing enemy once for every barrel that passes it, not on every tick it overlaps', () => {
@@ -100,7 +102,7 @@ describe('proteasome', () => {
   it('turns slower while suppressed and faster with a lower cooldown stat, as every weapon does', () => {
     const w = armed('proteasome');
     const base = proteasomeSpin(w, w.weapons[0]!);
-    expect(base).toBeCloseTo(proteasome(3).spin, 9);
+    expect(base).toBeCloseTo(proteasome(S('proteasome', 3)).spin, 9);
     w.timers.suppress = 5; w.timers.suppressCd = 1.5;
     expect(proteasomeSpin(w, w.weapons[0]!)).toBeCloseTo(base / 1.5, 9);
     w.timers.suppress = 0;
@@ -111,7 +113,7 @@ describe('proteasome', () => {
   it('puts its barrels evenly on each ring and reaches further out with the area stat', () => {
     const w = armed('proteasome', 5);
     const ring = proteasomeRings(w, w.weapons[0]!)[0]!;
-    expect(ring.count).toBe(proteasome(5).count);
+    expect(ring.count).toBe(proteasome(S('proteasome', 5)).count);
     const angles = Array.from({ length: ring.count }, (_, k) => barrelAngle(ring, k, 0.7));
     for (let k = 1; k < angles.length; k++) expect(angles[k]! - angles[k - 1]!).toBeCloseTo((Math.PI * 2) / ring.count, 9);
     w.stats.area = 1.5;
@@ -119,7 +121,7 @@ describe('proteasome', () => {
   });
 
   it('grows with its level: more barrels, further out, harder', () => {
-    const lo = proteasome(1), hi = proteasome(5);
+    const lo = proteasome(S('proteasome', 1)), hi = proteasome(S('proteasome', 5));
     expect(hi.count).toBeGreaterThan(lo.count);
     expect(hi.radius).toBeGreaterThan(lo.radius);
     expect(hi.dmg).toBeGreaterThan(lo.dmg);
@@ -138,7 +140,7 @@ describe('proteasome', () => {
 describe('proton pump', () => {
   it('hurts everything inside its radius on every beat and nothing outside it', () => {
     const w = armed('protonpump');
-    const r = protonpump(3).radius;
+    const r = protonpump(S('protonpump', 3)).radius;
     const [a, b, c] = hold(w, [[r - 0.3, 0], [0, -(r - 1)], [r + 0.4, 0]], 30);
     expect(a).toBeGreaterThan(0);
     expect(b).toBeGreaterThan(0);
@@ -149,7 +151,7 @@ describe('proton pump', () => {
     const w = armed('protonpump');
     const [lost] = hold(w, [[1.5, 0]], 60);
     // One second of beats at half-second intervals: the first beat comes at once, so two or three land.
-    const beats = lost! / protonpump(3).dmg;
+    const beats = lost! / protonpump(S('protonpump', 3)).dmg;
     expect(Math.round(beats)).toBeGreaterThanOrEqual(2);
     expect(Math.round(beats)).toBeLessThanOrEqual(3);
   });
@@ -180,7 +182,7 @@ describe('proton pump', () => {
 
   it('throws its burst on every fourth beat only, wider and harder than a plain beat', () => {
     const w = armed('protonpump', 3, ['protonpump.burst']);
-    const reach = protonpump(3).radius;
+    const reach = protonpump(S('protonpump', 3)).radius;
     const wide = reach * ((PUMP_BURST.radius + 1) / 2);
     spawnEnemy(w, EnemyType.Collector, wide, 0);
     const hits: number[] = [];
@@ -193,7 +195,7 @@ describe('proton pump', () => {
     }
     // Beats at 0, 0.5, 1.0 and 1.5 s: the fourth is the first burst, the eighth (3.5 s) the second, and the enemy is out of reach of the plain ones.
     expect(hits).toHaveLength(2);
-    for (const h of hits) expect(h).toBeCloseTo(protonpump(3).dmg * PUMP_BURST.damage, 5);
+    for (const h of hits) expect(h).toBeCloseTo(protonpump(S('protonpump', 3)).dmg * PUMP_BURST.damage, 5);
     expect(w.events.filter((e) => e.t === 'ring')).toHaveLength(2);
   });
 
@@ -275,9 +277,9 @@ describe('peroxisome shields', () => {
     const wp = w.weapons[0]!;
     expect(shieldRings(w, wp)[0]!.dir).toBe(-1);
     expect(proteasomeRings(w, { level: 3, mods: 0 })[0]!.dir).toBe(1);
-    expect(shieldSpin(w, wp)).toBeCloseTo(peroxisome(3).spin, 9);
-    expect(peroxisome(5).count).toBeGreaterThan(peroxisome(1).count);
-    expect(peroxisome(5).dmg).toBeGreaterThan(peroxisome(1).dmg);
+    expect(shieldSpin(w, wp)).toBeCloseTo(peroxisome(S('peroxisome', 3)).spin, 9);
+    expect(peroxisome(S('peroxisome', 5)).count).toBeGreaterThan(peroxisome(S('peroxisome', 1)).count);
+    expect(peroxisome(S('peroxisome', 5)).dmg).toBeGreaterThan(peroxisome(S('peroxisome', 1)).dmg);
   });
 
   it('restores ATP for each droplet it stops with the catalase mod, never past what a loan leaves open', () => {
@@ -302,7 +304,7 @@ describe('peroxisome shields', () => {
   it('grazes and throws what it touches, once per pass', () => {
     const w = armed('peroxisome');
     const [lost] = hold(w, [[2.5, 0]], 240);
-    const hits = lost! / peroxisome(3).dmg;
+    const hits = lost! / peroxisome(S('peroxisome', 3)).dmg;
     expect(hits).toBeGreaterThanOrEqual(3);
     expect(hits).toBeLessThanOrEqual(7);
     expect(MODS.filter((m) => m.weapon === 'peroxisome')).toHaveLength(6);
@@ -328,16 +330,16 @@ describe('the clathrin cage', () => {
   });
 
   it('throws what it touches much further than the barrels or the shields, and hurts it less', () => {
-    const cage = push(armed('clathrin'), [clathrin(3).radius, 0]);
-    const barrel = push(armed('proteasome'), [proteasome(3).radius, 0]);
-    const shield = push(armed('peroxisome'), [peroxisome(3).radius, 0]);
+    const cage = push(armed('clathrin'), [clathrin(S('clathrin', 3)).radius, 0]);
+    const barrel = push(armed('proteasome'), [proteasome(S('proteasome', 3)).radius, 0]);
+    const shield = push(armed('peroxisome'), [peroxisome(S('peroxisome', 3)).radius, 0]);
     expect(cage).toBeGreaterThan(barrel * 1.8);
     expect(cage).toBeGreaterThan(shield * 2.5);
-    expect(clathrin(3).dmg).toBeLessThan(proteasome(3).dmg);
+    expect(clathrin(S('clathrin', 3)).dmg).toBeLessThan(proteasome(S('proteasome', 3)).dmg);
   });
 
   it('keeps wide of the walker, further out than the barrels', () => {
-    for (const lv of [1, 3, 5]) expect(clathrin(lv).radius).toBeGreaterThan(proteasome(lv).radius + 0.5);
+    for (const lv of [1, 3, 5]) expect(clathrin(S('clathrin', lv)).radius).toBeGreaterThan(proteasome(S('proteasome', lv)).radius + 0.5);
   });
 
   it('does not stop droplets', () => {
@@ -349,7 +351,7 @@ describe('the clathrin cage', () => {
   });
 
   it('adds triskelions and damage with its level', () => {
-    expect(clathrin(5).count).toBeGreaterThan(clathrin(1).count);
-    expect(clathrin(5).dmg).toBeGreaterThan(clathrin(1).dmg);
+    expect(clathrin(S('clathrin', 5)).count).toBeGreaterThan(clathrin(S('clathrin', 1)).count);
+    expect(clathrin(S('clathrin', 5)).dmg).toBeGreaterThan(clathrin(S('clathrin', 1)).dmg);
   });
 });

@@ -121,26 +121,77 @@ export interface CoughStats { cd: number; radius: number; dmg: number; knock: nu
 export interface AdrenalineStats { cd: number; dur: number; guard: number }
 export interface ChaperoneStats { cd: number }
 
+/**
+ * Upgrades are taken one route at a time. A route is a short ladder of steps (`TrackDef.max`) that improves one family of
+ * numbers: its power, how often it fires, how far it reaches, how many it makes or how long it lasts. A base weapon or a duty
+ * holds its steps in `steps`, and every stat function below takes them. Passing a plain level instead is the same as taking
+ * `level - 1` steps on every route, which is how hand-built states in tests and tools raise a whole item at once.
+ */
+export const TRACK_KEYS = ['dmg', 'rate', 'reach', 'count', 'span', 'tough'] as const;
+export type TrackKey = (typeof TRACK_KEYS)[number];
+export type Steps = Record<TrackKey, number>;
+export const emptySteps = (): Steps => ({ dmg: 0, rate: 0, reach: 0, count: 0, span: 0, tough: 0 });
+export const uniformSteps = (n: number): Steps => ({ dmg: n, rate: n, reach: n, count: n, span: n, tough: n });
+const asSteps = (x: number | Steps): Steps => (typeof x === 'number' ? uniformSteps(x - 1) : x);
+export const totalSteps = (s: Steps): number => s.dmg + s.rate + s.reach + s.count + s.span + s.tough;
+/**
+ * The steps an item stands on. The game keeps `level` equal to one more than the steps taken, so its own steps are used while
+ * the two agree; a state whose level was set by hand (tests and tools do) disagrees and takes every route at `level - 1`.
+ */
+export const stepsOf = (x: { level: number; steps?: Steps }): Steps => (x.steps && 1 + totalSteps(x.steps) === x.level ? x.steps : uniformSteps(x.level - 1));
+/** The routes an item can still take a step on, in the order the item lists them. */
+export const openTracks = (item: { level: number; steps?: Steps }, tracks: readonly TrackDef[]): TrackDef[] => {
+  const st = stepsOf(item);
+  return tracks.filter((t) => st[t.key] < t.max);
+};
+
+export interface TrackDef { key: TrackKey; max: number }
+const track = (key: TrackKey, max = 4): TrackDef => ({ key, max });
+
+export const WEAPON_TRACKS: Record<BaseWeaponId, readonly TrackDef[]> = {
+  macrophage: [track('dmg'), track('rate'), track('reach')],
+  complement: [track('dmg'), track('rate'), track('reach'), track('span')],
+  inflammation: [track('dmg'), track('rate'), track('reach')],
+  nets: [track('dmg'), track('rate'), track('reach'), track('span')],
+  antibody: [track('dmg'), track('rate'), track('count', 3), track('reach', 2)],
+  proteasome: [track('dmg'), track('count', 3), track('reach')],
+  protonpump: [track('dmg'), track('rate'), track('reach')],
+  peroxisome: [track('dmg'), track('count', 3), track('reach')],
+  clathrin: [track('dmg'), track('count', 3), track('reach')],
+  tetherin: [track('dmg'), track('rate'), track('reach'), track('count', 3)],
+  gbp: [track('dmg'), track('rate'), track('count', 3)],
+};
+
+export const DUTY_TRACKS: Record<DutyId, readonly TrackDef[]> = {
+  summon: [track('dmg', 3), track('rate', 3), track('count', 3)],
+  plug: [track('rate', 3), track('reach', 3), track('span', 3), track('tough', 3)],
+  present: [track('rate', 3), track('reach', 3), track('span', 3)],
+  fever: [track('rate', 3), track('reach', 3), track('span', 3)],
+  cough: [track('dmg', 3), track('rate', 3), track('reach', 3)],
+  adrenaline: [track('rate', 3), track('span', 3)],
+  chaperone: [track('rate', 3)],
+};
+
 /** Cytokines call white cells over to help for a while. */
-export const summon = (lv: number): SummonStats => ({ cd: 22 - 2 * (lv - 1), count: 2 + lv, life: 10, dmg: 4 + 1.5 * (lv - 1), speed: 7 });
+export const summon = (x: number | Steps): SummonStats => { const s = asSteps(x); return { cd: 22 * 0.88 ** s.rate, count: 3 + s.count, life: 10, dmg: 4 + 3 * s.dmg, speed: 7 }; };
 /**
  * A meshwork of actin ahead of the captain that enemies cannot walk through, until they wear it down. `hp` is its strength per
  * unit of radius: every enemy pressed against it gnaws `PLUG_WALL.gnaw` of its contact damage per second, so a crowd breaks it
  * early and a few stragglers do not.
  */
-export const plug = (lv: number): PlugStats => ({ cd: 9.5 - 0.9 * (lv - 1), radius: 3 + 0.4 * (lv - 1), life: 7 + 0.9 * (lv - 1), ahead: 3.8, hp: 20 + 3 * (lv - 1) });
+export const plug = (x: number | Steps): PlugStats => { const s = asSteps(x); return { cd: 9.5 * 0.88 ** s.rate, radius: 3 + 0.8 * s.reach, life: 7 + 1.8 * s.span, ahead: 3.8, hp: 20 + 6 * s.tough }; };
 export const PLUG_WALL = { gnaw: 0.5, touch: 0.3 } as const;
 /** A dendritic cell shows the pathogen to the others, so every enemy near is marked. */
-export const present = (lv: number): PresentStats => ({ cd: 12 - 1 * (lv - 1), radius: 14, mark: 5 + 0.8 * (lv - 1) });
+export const present = (x: number | Steps): PresentStats => { const s = asSteps(x); return { cd: 12 * 0.9 ** s.rate, radius: 14 + 2 * s.reach, mark: 5 + 1.6 * s.span }; };
 
 /** A fever slows the growth of many germs, so everything near the captain crawls for a few seconds. */
-export const fever = (lv: number): FeverStats => ({ cd: 18 - 1.5 * (lv - 1), radius: 12 + (lv - 1), slow: 5 + 0.6 * (lv - 1) });
+export const fever = (x: number | Steps): FeverStats => { const s = asSteps(x); return { cd: 18 * 0.88 ** s.rate, radius: 12 + 2 * s.reach, slow: 5 + 1.2 * s.span }; };
 /** The cough reflex clears the airway: a short burst that shoves everything nearby outward. */
-export const cough = (lv: number): CoughStats => ({ cd: 10 - 1 * (lv - 1), radius: 6.5 + 0.6 * (lv - 1), dmg: 12 + 4 * (lv - 1), knock: 6 });
+export const cough = (x: number | Steps): CoughStats => { const s = asSteps(x); return { cd: 10 * 0.9 ** s.rate, radius: 6.5 + 1.2 * s.reach, dmg: 12 + 8 * s.dmg, knock: 6 }; };
 /** Adrenaline speeds the captain up and gives a moment of grace, but only fires when enemies crowd in. */
-export const adrenaline = (lv: number): AdrenalineStats => ({ cd: 20 - 2 * (lv - 1), dur: 3.5 + 0.5 * (lv - 1), guard: 1.2 + 0.3 * (lv - 1) });
+export const adrenaline = (x: number | Steps): AdrenalineStats => { const s = asSteps(x); return { cd: 20 * 0.88 ** s.rate, dur: 3.5 + 1.0 * s.span, guard: 1.2 + 0.6 * s.span }; };
 /** A chaperone ward absorbs the next hit whole; the cooldown only runs while no ward is held, so it measures the time since the last one broke. */
-export const chaperone = (lv: number): ChaperoneStats => ({ cd: 26 - 3 * (lv - 1) });
+export const chaperone = (x: number | Steps): ChaperoneStats => ({ cd: 26 * 0.85 ** asSteps(x).rate });
 /** Share of max ATP the refold mod returns when a ward breaks. */
 export const CHAPERONE_REFOLD = 0.05;
 /** Enemies this close, and at least this many of them, trigger adrenaline. */
@@ -406,14 +457,14 @@ export const DUTY_MOD_BIT: Record<DutyModId, number> = (() => {
 export const hasDutyMod = (d: { mods: number }, id: DutyModId): boolean => (d.mods & DUTY_MOD_BIT[id]) !== 0;
 
 export type Card =
-  | { kind: 'weapon'; id: WeaponId; isNew: boolean }
+  | { kind: 'weapon'; id: WeaponId; isNew: boolean; track?: TrackKey }
   | { kind: 'mod'; id: ModId }
   | { kind: 'dutymod'; id: DutyModId }
   | { kind: 'advance'; id: AdvanceId; tier: 1 | 2 }
   | { kind: 'perk'; id: PerkId }
   | { kind: 'heal' }
   | { kind: 'bonus' }
-  | { kind: 'duty'; id: DutyId; isNew: boolean }
+  | { kind: 'duty'; id: DutyId; isNew: boolean; track?: TrackKey }
   | { kind: 'decision'; id: DecisionId }
   | { kind: 'decline' };
 
@@ -478,21 +529,21 @@ export interface AntibodyStats { cd: number; dmg: number; count: number; speed: 
 
 const deg = (d: number): number => (d * Math.PI) / 180;
 
-export const macrophage = (lv: number): MacrophageStats => ({ cd: 0.85 - 0.07 * (lv - 1), dmg: 8 + 2 * (lv - 1), range: 3.0 + 0.3 * (lv - 1), half: deg(80 + 6 * (lv - 1)), knock: 2.4 });
-export const complement = (lv: number): ComplementStats => ({ cd: 1.1 - 0.08 * (lv - 1), dmg: 3 + 0.8 * (lv - 1), range: 8 + 0.5 * (lv - 1), half: deg(14 + 2 * (lv - 1)), mark: 4 + 0.6 * (lv - 1) });
-export const inflammation = (lv: number): InflammationStats => ({ cd: 2.8 - 0.2 * (lv - 1), dmg: 5 + 1.2 * (lv - 1), radius: 4.0 + 0.5 * (lv - 1), knock: 1.6 });
-export const nets = (lv: number): NetsStats => ({ cd: 4.0 - 0.3 * (lv - 1), dmg: 1.5, radius: 2.0 + 0.2 * (lv - 1), life: 2.5 + 0.3 * (lv - 1) });
+export const macrophage = (x: number | Steps): MacrophageStats => { const s = asSteps(x); return { cd: 0.85 * 0.87 ** s.rate, dmg: 8 + 4 * s.dmg, range: 3.0 + 0.6 * s.reach, half: deg(80 + 12 * s.reach), knock: 2.4 }; };
+export const complement = (x: number | Steps): ComplementStats => { const s = asSteps(x); return { cd: 1.1 * 0.87 ** s.rate, dmg: 3 + 1.6 * s.dmg, range: 8 + 1.0 * s.reach, half: deg(14 + 4 * s.reach), mark: 4 + 1.2 * s.span }; };
+export const inflammation = (x: number | Steps): InflammationStats => { const s = asSteps(x); return { cd: 2.8 * 0.89 ** s.rate, dmg: 5 + 2.4 * s.dmg, radius: 4.0 + 1.0 * s.reach, knock: 1.6 }; };
+export const nets = (x: number | Steps): NetsStats => { const s = asSteps(x); return { cd: 4.0 * 0.89 ** s.rate, dmg: 1.5 + 0.9 * s.dmg, radius: 2.0 + 0.4 * s.reach, life: 2.5 + 0.6 * s.span }; };
 /** Barrels circling the walker: how many, how far out, how fast, how hard they hit and how far they throw what they touch. */
 export interface ProteasomeStats { count: number; radius: number; spin: number; dmg: number; knock: number; hit: number }
-export const proteasome = (lv: number): ProteasomeStats => ({ count: 2 + Math.floor((lv - 1) / 2), radius: 2.6 + 0.15 * (lv - 1), spin: 2.0, dmg: 3 + 0.8 * (lv - 1), knock: 1.2, hit: 0.65 });
+export const proteasome = (x: number | Steps): ProteasomeStats => { const s = asSteps(x); return { count: 2 + s.count, radius: 2.6 + 0.3 * s.reach, spin: 2.0, dmg: 3 + 1.6 * s.dmg, knock: 1.2, hit: 0.65 }; };
 /** Shields circling the walker; they stop enemy droplets, and knock back and graze what they touch. */
 export interface PeroxisomeStats { count: number; radius: number; spin: number; dmg: number; knock: number; hit: number }
-export const peroxisome = (lv: number): PeroxisomeStats => ({ count: 2 + Math.floor(lv / 2), radius: 2.0 + 0.1 * (lv - 1), spin: 1.6, dmg: 2 + 0.6 * (lv - 1), knock: 0.8, hit: 0.75 });
+export const peroxisome = (x: number | Steps): PeroxisomeStats => { const s = asSteps(x); return { count: 2 + s.count, radius: 2.0 + 0.2 * s.reach, spin: 1.6, dmg: 2 + 1.2 * s.dmg, knock: 0.8, hit: 0.75 }; };
 /**
  * Triskelions in a wide, slow cage: they hit lightly and throw what they touch far, so the crowd stays at arm's length.
  * `hit` is the reach of one triskelion.
  */
-export const clathrin = (lv: number): ProteasomeStats => ({ count: 3 + Math.floor((lv - 1) / 2), radius: 3.4 + 0.15 * (lv - 1), spin: 1.1, dmg: 1.2 + 0.4 * (lv - 1), knock: 2.8, hit: 0.95 });
+export const clathrin = (x: number | Steps): ProteasomeStats => { const s = asSteps(x); return { count: 3 + s.count, radius: 3.4 + 0.3 * s.reach, spin: 1.1, dmg: 1.2 + 0.8 * s.dmg, knock: 2.8, hit: 0.95 }; };
 /** The recoil and bash mods throw what an orbiting weapon touches this many times as far and slow it for this many seconds. */
 export const ORBIT_SHOVE = { knock: 2.2, slow: 1 } as const;
 /** The coat mod of the clathrin cage slows what it throws back for this many seconds. */
@@ -503,7 +554,7 @@ export const PEROXISOME_HEAL = 1;
 export const PROTEASOME_MARKED = 1.5;
 /** An acid field around the walker that hurts everything inside it on every beat. */
 export interface ProtonPumpStats { cd: number; dmg: number; radius: number }
-export const protonpump = (lv: number): ProtonPumpStats => ({ cd: 0.5, dmg: 1.5 + 0.5 * (lv - 1), radius: 3 + 0.3 * (lv - 1) });
+export const protonpump = (x: number | Steps): ProtonPumpStats => { const s = asSteps(x); return { cd: 0.5 * 0.9 ** s.rate, dmg: 1.5 + 1.0 * s.dmg, radius: 3 + 0.6 * s.reach }; };
 /** The burst mod: every this many beats the field throws a wider, harder wave. */
 export const PUMP_BURST = { every: 4, radius: 1.7, damage: 2.5 } as const;
 /** The sticky mod slows what stands in the field for this long after each beat. */
@@ -518,17 +569,17 @@ export const PROTEASOME_OUTER = { radius: 1.6, spin: 0.75 } as const;
  * spitting and chips at them. `count` is how many are set per throw.
  */
 export interface TetherinStats { cd: number; dmg: number; radius: number; life: number; count: number }
-export const tetherin = (lv: number): TetherinStats => ({ cd: 3.0 - 0.18 * (lv - 1), dmg: 1.6 + 0.5 * (lv - 1), radius: 2.0 + 0.15 * (lv - 1), life: 2.6 + 0.3 * (lv - 1), count: 1 + Math.floor(lv / 3) });
+export const tetherin = (x: number | Steps): TetherinStats => { const s = asSteps(x); return { cd: 3.0 * 0.89 ** s.rate, dmg: 1.6 + 1.0 * s.dmg, radius: 2.0 + 0.3 * s.reach, life: 2.6 + 0.6 * s.reach, count: 1 + s.count }; };
 /** A leash holds for `pin` seconds after the last beat that found the enemy inside; the choice of target counts a budding virus as `shooterFirst` times as near. */
 export const TETHER = { pin: 0.3, shooterFirst: 0.5, reach: 10 } as const;
 /** A heavy hit that homes on the toughest enemy within `reach`. */
 export interface GbpStats { cd: number; dmg: number; speed: number; count: number }
-export const gbp = (lv: number): GbpStats => ({ cd: 1.9 - 0.1 * (lv - 1), dmg: 13 + 3.5 * (lv - 1), speed: 9, count: 1 + Math.floor(lv / 3) });
+export const gbp = (x: number | Steps): GbpStats => { const s = asSteps(x); return { cd: 1.9 * 0.89 ** s.rate, dmg: 13 + 7 * s.dmg, speed: 9, count: 1 + s.count }; };
 export const GBP_REACH = 11;
 /** A coat carries on through this many enemies in its way before it stops on the target. */
 export const GBP_PIERCE = 1;
 
-export const antibody = (lv: number): AntibodyStats => ({ cd: 1.0 - 0.07 * (lv - 1), dmg: 6 + 1.5 * (lv - 1), count: 1 + Math.floor(lv / 2), speed: 10, pierce: lv >= 5 ? 1 : 0, mark: 3 });
+export const antibody = (x: number | Steps): AntibodyStats => { const s = asSteps(x); return { cd: 1.0 * 0.87 ** s.rate, dmg: 6 + 3 * s.dmg, count: 1 + s.count, speed: 10, pierce: s.reach, mark: 3 }; };
 
 /** Storm of hits across the screen, then a stretch of inflammation that slows and drains the captain. */
 export const cytokine = (lv: number): CytokineStats => ({

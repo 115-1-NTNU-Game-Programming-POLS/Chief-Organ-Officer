@@ -1,4 +1,4 @@
-import { clathrin, hasMod, ORBIT_SHOVE, PROTEASOME_OUTER, peroxisome, proteasome, type ModId, type ProteasomeStats, type WeaponId } from './data.ts';
+import { clathrin, hasMod, ORBIT_SHOVE, PROTEASOME_OUTER, peroxisome, proteasome, stepsOf, type ModId, type ProteasomeStats, type Steps, type WeaponId } from './data.ts';
 import type { WeaponState, World } from './world.ts';
 
 const TAU = Math.PI * 2;
@@ -12,11 +12,11 @@ export interface OrbitRing {
 }
 
 export type OrbitId = 'proteasome' | 'peroxisome' | 'clathrin';
-type Held = Pick<WeaponState, 'id' | 'level' | 'mods'>;
-type Levelled = Pick<WeaponState, 'level' | 'mods'>;
+type Held = Pick<WeaponState, 'id' | 'level' | 'steps' | 'mods'>;
+type Levelled = Pick<WeaponState, 'level' | 'steps' | 'mods'>;
 
 interface OrbitDef {
-  stats: (lv: number) => ProteasomeStats;
+  stats: (st: Steps) => ProteasomeStats;
   /** Sense of the turn; the shields and the cage turn the other way from the barrels, so a build with several does not stack them on one track. */
   dir: 1 | -1;
   heavy: { mod: ModId; mul: number };
@@ -39,7 +39,7 @@ export const isOrbit = (id: WeaponId): id is OrbitId => id === 'proteasome' || i
 const WIDE = 1.35;
 
 function ringsOf(id: OrbitId, w: World, wp: Levelled): OrbitRing[] {
-  const d = ORBITS[id], s = d.stats(wp.level);
+  const d = ORBITS[id], s = d.stats(stepsOf(wp));
   const count = s.count + (hasMod(wp, d.swarm) ? 2 : 0);
   const radius = s.radius * w.stats.area * (hasMod(wp, d.wide) ? WIDE : 1);
   return [{ count, radius, dir: d.dir, speed: 1 }];
@@ -63,22 +63,22 @@ export const orbitRings = (w: World, wp: Held): OrbitRing[] => (wp.id === 'prote
 /** Reach of one barrel, shield or triskelion; the wide mods grow the body along with the orbit, since a larger track alone only thins the coverage. */
 export function orbitHit(wp: Held): number {
   const d = ORBITS[wp.id as OrbitId];
-  return d.stats(wp.level).hit * (hasMod(wp, d.wide) ? WIDE : 1);
+  return d.stats(stepsOf(wp)).hit * (hasMod(wp, d.wide) ? WIDE : 1);
 }
 
 /** Reach of one barrel, shield or triskelion before any mod. */
-export const orbitBaseHit = (wp: Held): number => ORBITS[wp.id as OrbitId].stats(wp.level).hit;
+export const orbitBaseHit = (wp: Held): number => ORBITS[wp.id as OrbitId].stats(stepsOf(wp)).hit;
 
 /** Damage of one touch, before the captain's damage bonuses. */
 export function orbitDamage(wp: Held): number {
   const d = ORBITS[wp.id as OrbitId];
-  return d.stats(wp.level).dmg * (hasMod(wp, d.heavy.mod) ? d.heavy.mul : 1);
+  return d.stats(stepsOf(wp)).dmg * (hasMod(wp, d.heavy.mod) ? d.heavy.mul : 1);
 }
 
 /** The push of one touch, in the units `damageEnemy` takes. */
 export function orbitKnock(wp: Held): number {
   const d = ORBITS[wp.id as OrbitId];
-  return d.stats(wp.level).knock * (d.recoil && hasMod(wp, d.recoil) ? ORBIT_SHOVE.knock : 1);
+  return d.stats(stepsOf(wp)).knock * (d.recoil && hasMod(wp, d.recoil) ? ORBIT_SHOVE.knock : 1);
 }
 
 /** Whether the weapon's touch also leaves the enemy slowed: the recoil mods and the cage's coat mod. */
@@ -91,7 +91,7 @@ export function orbitSlows(wp: Held): boolean {
 export function orbitSpin(w: World, wp: Held): number {
   const d = ORBITS[wp.id as OrbitId];
   const slow = (w.timers.suppress > 0 ? w.timers.suppressCd : 1) * w.stats.cooldown;
-  return (d.stats(wp.level).spin * (hasMod(wp, d.swift) ? 1.4 : 1)) / slow;
+  return (d.stats(stepsOf(wp)).spin * (hasMod(wp, d.swift) ? 1.4 : 1)) / slow;
 }
 
 export const proteasomeSpin = (w: World, wp: Levelled): number => orbitSpin(w, { ...wp, id: 'proteasome' });

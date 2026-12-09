@@ -4,7 +4,7 @@ import {
 } from '../src/sim/index.ts';
 import { applyCard } from '../src/sim/progression.ts';
 import { cardMarkup, describeCard } from '../src/ui/text.ts';
-import { buildTree, type TreeTab } from '../src/ui/treedata.ts';
+import { buildTree, type TreeNode, type TreeRoot, type TreeTab } from '../src/ui/treedata.ts';
 
 function started(): World {
   const w = createGame(9);
@@ -13,6 +13,8 @@ function started(): World {
 }
 
 const tab = (tabs: TreeTab[], id: string): TreeTab => tabs.find((t) => t.id === id)!;
+const modsOf = (r: TreeRoot): TreeNode[] => r.branches.filter((b) => b.label.startsWith('改造')).flatMap((b) => b.nodes);
+const routesOf = (r: TreeRoot): TreeNode[] => r.branches.filter((b) => b.label.startsWith('升級路線')).flatMap((b) => b.nodes);
 
 describe('the skill tree', () => {
   it('lists every weapon, duty, perk, advance branch and life decision exactly once', () => {
@@ -26,24 +28,24 @@ describe('the skill tree', () => {
 
   it('shows every weapon mod and every duty mod under the thing it changes, with its direction named', () => {
     const tabs = buildTree(started());
-    const weaponMods = tab(tabs, 'weapons').roots.flatMap((r) => r.branches.flatMap((b) => b.nodes.map((n) => `${r.key}:${n.title}`)));
+    const weaponMods = tab(tabs, 'weapons').roots.flatMap((r) => modsOf(r).map((n) => `${r.key}:${n.title}`));
     expect(weaponMods).toHaveLength(MODS.length);
     for (const r of tab(tabs, 'weapons').roots) {
-      expect(r.branches.flatMap((b) => b.nodes).length).toBe(MODS.filter((m) => m.weapon === r.key).length);
+      expect(modsOf(r).length).toBe(MODS.filter((m) => m.weapon === r.key).length);
       for (const n of r.branches.flatMap((b) => b.nodes)) expect(n.tag.length).toBeGreaterThan(0);
     }
-    const dutyMods = tab(tabs, 'duties').roots.flatMap((r) => r.branches.flatMap((b) => b.nodes));
+    const dutyMods = tab(tabs, 'duties').roots.flatMap(modsOf);
     expect(dutyMods).toHaveLength(DUTY_MODS.length);
   });
 
   it('names the orbiting weapons count, size, speed and knockback directions', () => {
     const tabs = buildTree(started());
     for (const id of ['proteasome', 'peroxisome', 'clathrin']) {
-      const tags = new Set(tab(tabs, 'weapons').roots.find((r) => r.key === id)!.branches[0]!.nodes.map((n) => n.tag));
+      const tags = new Set(modsOf(tab(tabs, 'weapons').roots.find((r) => r.key === id)!).map((n) => n.tag));
       for (const t of ['數量', '範圍', '速度']) expect(tags.has(t), `${id} ${t}`).toBe(true);
     }
     for (const id of ['proteasome', 'peroxisome']) {
-      const tags = tab(tabs, 'weapons').roots.find((r) => r.key === id)!.branches[0]!.nodes.map((n) => n.tag);
+      const tags = modsOf(tab(tabs, 'weapons').roots.find((r) => r.key === id)!).map((n) => n.tag);
       expect(tags).toContain('擊退');
     }
   });
@@ -55,18 +57,19 @@ describe('the skill tree', () => {
     const root = weapons.roots.find((r) => r.key === own)!;
     expect(root.state).toBe('owned');
     expect(root.badge).toBe('Lv 1');
-    expect(root.branches[0]!.nodes.every((n) => n.state === 'locked')).toBe(true);
-    expect(root.branches[0]!.nodes[0]!.note).toContain('Lv 2');
+    expect(modsOf(root).every((n) => n.state === 'locked')).toBe(true);
+    expect(modsOf(root)[0]!.note).toContain('Lv 2');
+    expect(routesOf(root).every((n) => n.state === 'open' && n.tag.startsWith('0 / '))).toBe(true);
 
     w.weapons[0]!.level = 2;
     const mod = MODS.find((m) => m.weapon === own)!;
     weapons = tab(buildTree(w), 'weapons');
-    expect(weapons.roots.find((r) => r.key === own)!.branches[0]!.nodes.every((n) => n.state === 'open')).toBe(true);
+    expect(modsOf(weapons.roots.find((r) => r.key === own)!).every((n) => n.state === 'open')).toBe(true);
     applyCard(w, { kind: 'mod', id: mod.id });
-    const nodes = tab(buildTree(w), 'weapons').roots.find((r) => r.key === own)!.branches[0]!.nodes;
+    const nodes = modsOf(tab(buildTree(w), 'weapons').roots.find((r) => r.key === own)!);
     expect(nodes.filter((n) => n.state === 'taken')).toHaveLength(1);
     for (const m of MODS.filter((x) => x.weapon === own && x.id !== mod.id).slice(0, MAX_MODS_PER_WEAPON - 1)) applyCard(w, { kind: 'mod', id: m.id });
-    const full = tab(buildTree(w), 'weapons').roots.find((r) => r.key === own)!.branches[0]!.nodes;
+    const full = modsOf(tab(buildTree(w), 'weapons').roots.find((r) => r.key === own)!);
     expect(full.filter((n) => n.state === 'taken')).toHaveLength(MAX_MODS_PER_WEAPON);
     expect(full.filter((n) => n.state !== 'taken').every((n) => n.state === 'locked' && n.note!.includes(String(MAX_MODS_PER_WEAPON)))).toBe(true);
   });
@@ -98,10 +101,12 @@ describe('the skill tree', () => {
     expect(bare).toContain('class="rule"');
   });
 
-  it('writes the growth of each weapon from the stat functions, so it cannot drift', () => {
+  it('writes what each route gives from the stat functions, so it cannot drift', () => {
     const roots = tab(buildTree(started()), 'weapons').roots;
-    expect(roots.find((r) => r.key === 'macrophage')!.growth).toContain('傷害 8 → 16');
-    expect(roots.find((r) => r.key === 'clathrin')!.growth).toContain('數量 3 → 5');
+    const body = (key: string, title: string): string => routesOf(roots.find((r) => r.key === key)!).find((n) => n.title === title)!.body;
+    expect(body('macrophage', '威力')).toContain('傷害 8 → 24');
+    expect(body('clathrin', '數量')).toContain('數量 3 → 6');
+    expect(body('tetherin', '半徑與持續')).toContain('持續');
   });
 
   it('marks the first and final advancement nodes according to the character, level and chosen path', () => {

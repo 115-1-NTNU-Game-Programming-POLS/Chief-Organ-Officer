@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import {
-  ADVANCE_DEF, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, DT, EnemyType, HELPER_RADIUS, hasMod, LANDMARK_LIFE, LANDMARK_MAX, LANDMARK_RADIUS, LANES, protonpump, REST_STAND, type CharacterId, type SimEvent, type World,
+  ADVANCE_DEF, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, DT, EnemyType, HELPER_RADIUS, hasMod, LANDMARK_LIFE, LANDMARK_MAX, LANDMARK_RADIUS, LANES, protonpump, REST_STAND, stepsOf, type CharacterId, type SimEvent, type World,
 } from '../sim/index.ts';
 import { barrelAngle, isOrbit, orbitBaseHit, orbitHit, orbitRings, orbitSpin } from '../sim/orbit.ts';
 import { createMitochondrion, STATION_MODELS } from './organelle.ts';
@@ -473,7 +473,7 @@ export class GameRenderer {
     }
     for (const wp of w.weapons) {
       if (wp.id !== 'protonpump' || w.timers.disarm > 0) continue;
-      const radius = protonpump(wp.level).radius * w.stats.area * (hasMod(wp, 'protonpump.wide') ? 1.35 : 1);
+      const radius = protonpump(stepsOf(wp)).radius * w.stats.area * (hasMod(wp, 'protonpump.wide') ? 1.35 : 1);
       put(9, px, pz, radius, 0, 0, 0, 1.0, skinColor(wp.skin, [1.0, 0.55, 0.25]));
     }
     if (CHARACTER_DEFS[w.character].run && w.player.run > 0.01) put(11, px, pz, 1.4, 0, 0, w.player.run, 1.0, w.character === 'dnap' ? [0.5, 0.75, 1.0] : [1.0, 0.62, 0.3]);

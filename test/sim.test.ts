@@ -13,7 +13,7 @@ import {
 import { damageEnemy, hurtPlayer } from '../src/sim/combat.ts';
 import { backlashCount, hpMax, openLoan, repayLoan, updateLoan } from '../src/sim/loan.ts';
 import { bossHpFactor } from '../src/sim/boss.ts';
-import { CAUSE, CAUSE_COUNT, CHARACTER_DEFS, CLEAR_RADIUS, CHARACTER_IDS, cytokine, DECISION_DEF, fever, LOAN_EFFECT, LOAN_EXTEND, DUTY_IDS, DECISIONS, EnemyType, MARK_WEAPONS, type DecisionId } from '../src/sim/data.ts';
+import { CAUSE, CAUSE_COUNT, CHARACTER_DEFS, CLEAR_RADIUS, CHARACTER_IDS, cytokine, DECISION_DEF, fever, LOAN_EFFECT, LOAN_EXTEND, DUTY_IDS, DUTY_TRACKS, DECISIONS, EnemyType, MARK_WEAPONS, type DecisionId } from '../src/sim/data.ts';
 import { spawnEnemy, updateSpawner } from '../src/sim/enemies.ts';
 import { addXp, applyCard, drawCards, drawDecisions, updateAdaptation, xpNeeded } from '../src/sim/progression.ts';
 import { createGrid, queryGrid, rebuildGrid } from '../src/sim/spatial.ts';
@@ -674,8 +674,8 @@ describe('duties', () => {
     const seen = new Set<string>();
     for (let k = 0; k < 80; k++) for (const c of drawCards(w)) if (c.kind === 'duty') seen.add(c.id);
     expect([...seen].sort()).toEqual([...DUTY_IDS].sort());
-    for (let k = 0; k < 10; k++) applyCard(w, { kind: 'duty', id: 'plug', isNew: k === 0 });
-    expect(w.duties[0]!.level).toBeLessThanOrEqual(4);
+    for (let k = 0; k < 20; k++) applyCard(w, { kind: 'duty', id: 'plug', isNew: k === 0 });
+    expect(w.duties[0]!.level).toBe(1 + DUTY_TRACKS.plug.reduce((n, t) => n + t.max, 0));
     for (let k = 0; k < 80; k++) {
       expect(drawCards(w).some((c) => c.kind === 'duty' && c.id === 'plug' && !c.isNew)).toBe(false);
     }

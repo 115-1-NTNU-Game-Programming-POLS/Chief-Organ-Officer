@@ -294,8 +294,7 @@ export class TreeView {
       const r = tab.roots.find((item) => item.key === selected.key)!;
       const skills = r.branches.flatMap((branch, b) => branch.nodes.map((n, i) => fromNode(r.key + '-' + b + '-' + i, n)));
       diagram = canopy(fromRoot(r), skills);
-      const branch = r.branches[0];
-      if (branch) tools.append(element('span', 'tstage-condition', branch.label));
+      if (r.branches.length > 0) tools.append(element('span', 'tstage-condition', r.branches.map((b) => b.label).join('　｜　')));
     } else if (advance && selected) {
       const roots = tab.roots.filter((r) => r.character!.key === selected.key);
       const character = roots[0]!.character!;

@@ -1,4 +1,4 @@
-import { ENEMY_DEFS, EnemyType, type InfectionId, CHAPERONE_REFOLD, CLATHRIN_COAT_SLOW, ORBIT_SHOVE, isStrong, MAX_WEAPONS, weaponSlotsUsed, ADRENALINE_TRIGGER, MACROPHAGE_SHOVE, PEROXISOME_HEAL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, CLEAR_RADIUS, IRON_LOCK_DAMAGE, LOAN_EFFECT, LOAN_EXTEND, OVERDRIVE_DAMAGE, SURGE_XP, LOAN_REFUND, LOAN_SIZES, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type Card, type CharacterId, type FamilyId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type WeaponId, type World } from '../sim/index.ts';
+import { ENEMY_DEFS, EnemyType, type InfectionId, CHAPERONE_REFOLD, CLATHRIN_COAT_SLOW, ORBIT_SHOVE, isStrong, MAX_WEAPONS, weaponSlotsUsed, ADRENALINE_TRIGGER, MACROPHAGE_SHOVE, PEROXISOME_HEAL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, CLEAR_RADIUS, IRON_LOCK_DAMAGE, LOAN_EFFECT, LOAN_EXTEND, OVERDRIVE_DAMAGE, SURGE_XP, LOAN_REFUND, LOAN_SIZES, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type BaseWeaponId, type Card, type CharacterId, type FamilyId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type Steps, type TrackKey, type WeaponId, type World, DUTY_TRACKS, WEAPON_TRACKS, adrenaline, antibody, chaperone, clathrin, complement, cough, fever, gbp, inflammation, macrophage, nets, peroxisome, plug, present, proteasome, stepsOf, summon, tetherin } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -241,6 +241,71 @@ export const WEAPON_NAMES: Record<WeaponId, string> = {
   macrophage: WEAPONS.macrophage.title, complement: WEAPONS.complement.title, inflammation: WEAPONS.inflammation.title,
   nets: WEAPONS.nets.title, antibody: WEAPONS.antibody.title, proteasome: WEAPONS.proteasome.title, protonpump: WEAPONS.protonpump.title, peroxisome: WEAPONS.peroxisome.title, clathrin: WEAPONS.clathrin.title, tetherin: WEAPONS.tetherin.title, gbp: WEAPONS.gbp.title, cytokine: WEAPONS.cytokine.title, cortisol: WEAPONS.cortisol.title,
 };
+
+/** What one upgrade route is called, and the numbers it moves: each entry reads a stat off the steps, so the card shows the real change. */
+export const TRACK_NAME: Record<TrackKey, string> = { dmg: '威力', rate: '冷卻', reach: '範圍', count: '數量', span: '持續', tough: '強度' };
+export interface TrackShow { label: string; at: (s: Steps) => number; unit?: string; digits?: number }
+type ShowTable = Partial<Record<TrackKey, { name?: string; show: TrackShow[] }>>;
+const sh = (label: string, at: (s: Steps) => number, unit = '', digits = 1): TrackShow => ({ label, at, unit, digits });
+
+export const TRACK_SHOW: Record<BaseWeaponId | DutyId, ShowTable> = {
+  macrophage: { dmg: { show: [sh('傷害', (s) => macrophage(s).dmg)] }, rate: { show: [sh('冷卻', (s) => macrophage(s).cd, ' 秒', 2)] }, reach: { show: [sh('範圍', (s) => macrophage(s).range, ' 公尺')] } },
+  complement: {
+    dmg: { show: [sh('傷害', (s) => complement(s).dmg)] }, rate: { show: [sh('冷卻', (s) => complement(s).cd, ' 秒', 2)] },
+    reach: { name: '射程', show: [sh('射程', (s) => complement(s).range, ' 公尺')] }, span: { name: '標記時間', show: [sh('標記', (s) => complement(s).mark, ' 秒')] },
+  },
+  inflammation: { dmg: { show: [sh('傷害', (s) => inflammation(s).dmg)] }, rate: { show: [sh('冷卻', (s) => inflammation(s).cd, ' 秒')] }, reach: { name: '半徑', show: [sh('半徑', (s) => inflammation(s).radius, ' 公尺')] } },
+  nets: {
+    dmg: { show: [sh('每次傷害', (s) => nets(s).dmg)] }, rate: { show: [sh('冷卻', (s) => nets(s).cd, ' 秒')] },
+    reach: { name: '半徑', show: [sh('半徑', (s) => nets(s).radius, ' 公尺')] }, span: { name: '存續', show: [sh('存續', (s) => nets(s).life, ' 秒')] },
+  },
+  antibody: {
+    dmg: { show: [sh('傷害', (s) => antibody(s).dmg)] }, rate: { show: [sh('冷卻', (s) => antibody(s).cd, ' 秒', 2)] },
+    count: { show: [sh('每次發射', (s) => antibody(s).count, ' 顆', 0)] }, reach: { name: '穿透', show: [sh('穿透', (s) => antibody(s).pierce, ' 隻', 0)] },
+  },
+  proteasome: { dmg: { show: [sh('傷害', (s) => proteasome(s).dmg)] }, count: { show: [sh('數量', (s) => proteasome(s).count, ' 個', 0)] }, reach: { name: '軌道', show: [sh('軌道半徑', (s) => proteasome(s).radius, ' 公尺')] } },
+  protonpump: { dmg: { show: [sh('傷害', (s) => protonpump(s).dmg)] }, rate: { name: '節奏', show: [sh('間隔', (s) => protonpump(s).cd, ' 秒', 2)] }, reach: { name: '半徑', show: [sh('半徑', (s) => protonpump(s).radius, ' 公尺')] } },
+  peroxisome: { dmg: { show: [sh('傷害', (s) => peroxisome(s).dmg)] }, count: { show: [sh('數量', (s) => peroxisome(s).count, ' 個', 0)] }, reach: { name: '軌道', show: [sh('軌道半徑', (s) => peroxisome(s).radius, ' 公尺')] } },
+  clathrin: { dmg: { show: [sh('傷害', (s) => clathrin(s).dmg)] }, count: { show: [sh('數量', (s) => clathrin(s).count, ' 個', 0)] }, reach: { name: '軌道', show: [sh('軌道半徑', (s) => clathrin(s).radius, ' 公尺')] } },
+  tetherin: {
+    dmg: { show: [sh('傷害', (s) => tetherin(s).dmg)] }, rate: { show: [sh('冷卻', (s) => tetherin(s).cd, ' 秒')] },
+    reach: { name: '半徑與持續', show: [sh('半徑', (s) => tetherin(s).radius, ' 公尺'), sh('持續', (s) => tetherin(s).life, ' 秒')] }, count: { show: [sh('每次拴住', (s) => tetherin(s).count, ' 處', 0)] },
+  },
+  gbp: { dmg: { show: [sh('傷害', (s) => gbp(s).dmg)] }, rate: { show: [sh('冷卻', (s) => gbp(s).cd, ' 秒', 2)] }, count: { show: [sh('每次發射', (s) => gbp(s).count, ' 顆', 0)] } },
+  summon: { dmg: { show: [sh('傷害', (s) => summon(s).dmg)] }, rate: { show: [sh('冷卻', (s) => summon(s).cd, ' 秒', 0)] }, count: { name: '囊泡數', show: [sh('囊泡', (s) => summon(s).count, ' 個', 0)] } },
+  plug: {
+    rate: { show: [sh('冷卻', (s) => plug(s).cd, ' 秒')] }, reach: { name: '半徑', show: [sh('半徑', (s) => plug(s).radius, ' 公尺')] },
+    span: { name: '存續', show: [sh('存續', (s) => plug(s).life, ' 秒')] }, tough: { name: '強度', show: [sh('強度', (s) => plug(s).hp, ' 點 / 公尺', 0)] },
+  },
+  present: { rate: { show: [sh('冷卻', (s) => present(s).cd, ' 秒')] }, reach: { name: '半徑', show: [sh('半徑', (s) => present(s).radius, ' 公尺', 0)] }, span: { name: '標記時間', show: [sh('標記', (s) => present(s).mark, ' 秒')] } },
+  fever: { rate: { show: [sh('冷卻', (s) => fever(s).cd, ' 秒')] }, reach: { name: '半徑', show: [sh('半徑', (s) => fever(s).radius, ' 公尺', 0)] }, span: { name: '減速時間', show: [sh('減速', (s) => fever(s).slow, ' 秒')] } },
+  cough: { dmg: { show: [sh('傷害', (s) => cough(s).dmg, '', 0)] }, rate: { show: [sh('冷卻', (s) => cough(s).cd, ' 秒')] }, reach: { name: '半徑', show: [sh('半徑', (s) => cough(s).radius, ' 公尺')] } },
+  adrenaline: { rate: { show: [sh('冷卻', (s) => adrenaline(s).cd, ' 秒')] }, span: { name: '加速時間', show: [sh('加速', (s) => adrenaline(s).dur, ' 秒')] } },
+  chaperone: { rate: { show: [sh('冷卻', (s) => chaperone(s).cd, ' 秒', 0)] } },
+};
+
+export const trackName = (id: BaseWeaponId | DutyId, key: TrackKey): string => TRACK_SHOW[id][key]?.name ?? TRACK_NAME[key];
+
+const fmt = (x: number, digits = 1): string => String(Math.round(x * 10 ** digits) / 10 ** digits);
+
+/** One step on a route, as the numbers it moves: `傷害 8 → 12`. */
+export function stepChange(id: BaseWeaponId | DutyId, key: TrackKey, from: Steps): string {
+  const next = { ...from, [key]: from[key] + 1 };
+  return (TRACK_SHOW[id][key]?.show ?? []).map((t) => `${t.label} ${fmt(t.at(from), t.digits)} → ${fmt(t.at(next), t.digits)}${t.unit ?? ''}`).join('，');
+}
+
+/** What a route gives from its first step to its last, for the skill tree. */
+export function routeRange(id: BaseWeaponId | DutyId, key: TrackKey, max: number): string {
+  const lo = { ...stepsOf({ level: 1 }) }, hi = { ...lo, [key]: max };
+  return (TRACK_SHOW[id][key]?.show ?? []).map((t) => `${t.label} ${fmt(t.at(lo), t.digits)} → ${fmt(t.at(hi), t.digits)}${t.unit ?? ''}`).join('，');
+}
+
+/** Steps and ceiling of one route of an owned item, for the `Lv` line of a card. */
+export function routeLevel(id: BaseWeaponId | DutyId, key: TrackKey, item: { level: number; steps?: Steps } | undefined): string {
+  const tracks = (id in WEAPON_TRACKS ? WEAPON_TRACKS[id as BaseWeaponId] : DUTY_TRACKS[id as DutyId]);
+  const at = item ? stepsOf(item)[key] : 0;
+  return `${trackName(id, key)} ${at} → ${at + 1} / ${tracks.find((t) => t.key === key)!.max}`;
+}
 
 export const MOD_AXIS: Record<ModDef['axis'], string> = {
   damage: '傷害', range: '範圍', count: '數量', pierce: '穿透', speed: '速度', shape: '形狀', effect: '特效', knock: '擊退',
@@ -528,6 +593,18 @@ export function describeCard(card: Card, w: World): CardView {
     case 'weapon': {
       const owned = w.weapons.find((x) => x.id === card.id);
       const t = WEAPONS[card.id];
+      if (!card.isNew && card.track && !isStrong(card.id)) {
+        const id = card.id as BaseWeaponId;
+        return {
+          title: t.title,
+          tag: `武器升級・${trackName(id, card.track)}`,
+          body: stepChange(id, card.track, owned ? stepsOf(owned) : stepsOf({ level: 1 })),
+          level: routeLevel(id, card.track, owned),
+          icon: ICONS[card.id]!,
+          tone: 'weapon',
+          fact: t.fact,
+        };
+      }
       return {
         title: t.title,
         tag: card.isNew ? `新武器 ${weaponSlotsUsed(w) + (isStrong(card.id) ? 0 : 1)}/${MAX_WEAPONS}` : '武器升級',
@@ -583,6 +660,17 @@ export function describeCard(card: Card, w: World): CardView {
     case 'duty': {
       const owned = w.duties.find((x) => x.id === card.id);
       const t = DUTIES[card.id];
+      if (!card.isNew && card.track) {
+        return {
+          title: t.title,
+          tag: `勤務升級・${trackName(card.id, card.track)}`,
+          body: stepChange(card.id, card.track, owned ? stepsOf(owned) : stepsOf({ level: 1 })),
+          level: routeLevel(card.id, card.track, owned),
+          icon: ICONS[card.id]!,
+          tone: 'weapon',
+          fact: t.fact,
+        };
+      }
       return {
         title: t.title,
         tag: card.isNew ? '新勤務' : '勤務升級',
