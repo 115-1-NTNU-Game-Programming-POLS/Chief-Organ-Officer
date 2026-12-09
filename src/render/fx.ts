@@ -7,8 +7,8 @@ const LIGHT_SLOTS = 6;
 
 export type Rgb = readonly [number, number, number];
 
-/** Ring colours for terrain events: meal, flow, bile, gas. */
-const TERRAIN_COLORS: readonly Rgb[] = [[1.0, 0.85, 0.35], [0.4, 0.95, 1.0], [0.75, 0.9, 0.2], [1.0, 0.4, 0.7]];
+/** Ring colours for terrain events: meal, flow, bile, gas, killing ring, spindle, finger. */
+const TERRAIN_COLORS: readonly Rgb[] = [[1.0, 0.85, 0.35], [0.4, 0.95, 1.0], [0.75, 0.9, 0.2], [1.0, 0.4, 0.7], [1.0, 0.4, 0.28], [0.3, 1.0, 0.7], [1.0, 0.55, 0.25]];
 
 /** Ring colours by pulse tone: inflammasome, stress response, antigen presentation, interferon, exocytosis, mitochondrial sprint, kinesin-5 slide, cortical dynein pull. */
 const PULSE_COLORS: readonly Rgb[] = [
@@ -204,6 +204,17 @@ export class Fx {
           const c: Rgb = TERRAIN_COLORS[e.kind] ?? TERRAIN_COLORS[0]!;
           this.addTransient({ kind: 0, x: e.x, z: e.z, radius: 9, dir: 0, half: 0, t: 0, dur: 1.2, follow: true, color: c });
           this.flashLight(e.x, e.z, c, 16, 0.5);
+          break;
+        }
+        case 'spec': {
+          if (e.phase !== 1) break;
+          const look: ReadonlyArray<readonly [Rgb, number, number, number]> = [
+            [[1.0, 0.4, 0.28], 90, 0.9, 30], [[0.5, 0.8, 1.0], 40, 0.15, 18], [[1.0, 0.55, 0.25], 70, 0.8, 24],
+          ];
+          const [color, count, shake, light] = look[e.kind - 4] ?? look[0]!;
+          this.emit(e.x, 0.8, e.z, this.reduceFlash ? count / 2 : count, 10, 1.0, 0.4, color, 1.2, -1);
+          this.flashLight(e.x, e.z, color, light, 0.8);
+          this.shake = Math.max(this.shake, shake * rf);
           break;
         }
         case 'summon':

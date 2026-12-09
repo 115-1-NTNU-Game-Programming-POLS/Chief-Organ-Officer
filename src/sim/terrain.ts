@@ -6,16 +6,19 @@ import { pushEvent } from './combat.ts';
 import { CELL_RADIUS } from './config.ts';
 import { discScale } from './geometry.ts';
 import { spawnBurst } from './enemies.ts';
+import { SPECTACLE_FIRST_AT, SPECTACLE_KINDS, spectacleActive, startSpectacle } from './spectacle.ts';
 import type { World } from './world.ts';
 
 /** Terrain events in the order the `terrain` event reports them. Internal ids are predecessor names: meal = 養分湧入, flow = 細胞質流動, bile = 氧化壓力區, gas = 病毒附著. */
-export const TERRAIN_KINDS = ['meal', 'flow', 'bile', 'gas'] as const;
+export const TERRAIN_KINDS = ['meal', 'flow', 'bile', 'gas', 'pore', 'spindle', 'press'] as const;
 export type TerrainKind = (typeof TERRAIN_KINDS)[number];
 
-const WEIGHTS: Record<TerrainKind, number> = { meal: 0.3, flow: 0.3, bile: 0.25, gas: 0.15 };
+const WEIGHTS: Record<TerrainKind, number> = { meal: 0.3, flow: 0.3, bile: 0.25, gas: 0.15, pore: 0.2, spindle: 0.2, press: 0.15 };
+
+const isSpectacle = (k: TerrainKind): boolean => TERRAIN_KINDS.indexOf(k) >= SPECTACLE_KINDS.pore;
 
 export function pickTerrain(w: World): TerrainKind {
-  const pool = TERRAIN_KINDS.filter((k) => k !== 'gas' || w.time >= GAS_FIRST_AT);
+  const pool = TERRAIN_KINDS.filter((k) => (k !== 'gas' || w.time >= GAS_FIRST_AT) && (!isSpectacle(k) || (w.time >= SPECTACLE_FIRST_AT && !spectacleActive(w))));
   let r = w.rng.next() * pool.reduce((a, k) => a + WEIGHTS[k], 0);
   for (const k of pool) if ((r -= WEIGHTS[k]) < 0) return k;
   return pool[pool.length - 1]!;
@@ -29,6 +32,11 @@ const inside = (x: number, z: number): [number, number] => {
 
 function startEvent(w: World, kind: TerrainKind): void {
   const p = w.player;
+  if (isSpectacle(kind)) {
+    pushEvent(w, { t: 'terrain', kind: TERRAIN_KINDS.indexOf(kind), x: p.x, z: p.z });
+    startSpectacle(w, TERRAIN_KINDS.indexOf(kind));
+    return;
+  }
   switch (kind) {
     case 'meal': {
       w.timers.xpBoost = Math.max(w.timers.xpBoost, MEAL_DURATION);

@@ -357,6 +357,105 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           vec2 f = fract(pc) - 0.5 - (hash22(id) - 0.5) * 0.5;
           float dots = smoothstep(0.26, 0.06, length(f)) * step(0.4, hash21(id));
           v = (dots * 1.0 + 0.06) * inside * (1.0 - r * 0.55) * (1.0 - prog) * step(r, 1.0);
+        } else if (kind > 22.5) {               // finger lane: a strip drawn in from the membrane, bright edges and chevrons pushing along it; half-width in half
+          float cs = cos(vA.x), sn = sin(vA.x);
+          vec2 wq = vLocal * vPos.z;
+          vec2 q = vec2(cs * wq.x + sn * wq.y, -sn * wq.x + cs * wq.y);
+          float L = vPos.z - 3.0;
+          float W = vA.y;
+          float reach = -L + 2.0 * L * clamp(prog * 1.5, 0.0, 1.0);
+          float span = step(abs(q.x), L) * step(q.x, reach);
+          float inside = step(abs(q.y), W) * span;
+          float edge = smoothstep(0.35, 0.0, abs(abs(q.y) - W)) * span;
+          float sc = fract((q.x - abs(q.y) * 0.9 - uTime * 9.0) / 6.0);
+          float chev = smoothstep(0.0, 0.1, sc) * smoothstep(0.45, 0.25, sc);
+          float head = smoothstep(2.0, 0.0, abs(q.x - reach)) * step(abs(q.y), W);
+          float pulse = 0.65 + 0.35 * sin(uTime * 7.0);
+          v = inside * (0.07 + 0.2 * prog + chev * (0.12 + 0.55 * prog) * pulse) + edge * (0.4 + 0.5 * prog) + head * 0.5;
+        } else if (kind > 21.5) {               // turning beams of a spindle pole: n of them from the centre, a bright core inside a glow with pulses running outward
+          vec2 wq = vLocal * vPos.z;
+          float reach = vPos.z - 1.5;
+          float n = max(1.0, floor(vA.y + 0.5));
+          float acc = 0.0;
+          for (int j = 0; j < 4; j++) {
+            if (float(j) >= n) break;
+            float a = vA.x + float(j) * 2.0 * PI / n;
+            vec2 d = vec2(cos(a), sin(a));
+            float t = dot(wq, d);
+            float dist = abs(wq.x * d.y - wq.y * d.x);
+            float along = smoothstep(0.0, 1.2, t) * (1.0 - smoothstep(reach * 0.8, reach, t));
+            float core = smoothstep(0.55, 0.0, dist) * 0.7;
+            float glow = exp(-dist * dist / 1.1) * 0.3;
+            float run = 0.7 + 0.3 * sin(t * 1.6 - uTime * 9.0);
+            acc += (core + glow) * along * run;
+          }
+          v = acc * clamp(prog, 0.0, 1.0) * (1.0 - smoothstep(0.8, 1.0, length(vLocal)));
+        } else if (kind > 20.5) {               // spindle: fibres bowing between two poles that grow in from them, a star at each pole and the plate midway; prog 0 to 1 builds, 1 to 2 is anaphase, 2 to 3 fades
+          float cs = cos(vA.x), sn = sin(vA.x);
+          vec2 wq = vLocal * vPos.z;
+          vec2 q = vec2(cs * wq.x + sn * wq.y, -sn * wq.x + cs * wq.y);
+          float H = vA.y;
+          float build = clamp(prog, 0.0, 1.0);
+          float ana = clamp(prog - 1.0, 0.0, 1.0);
+          float fade = clamp(prog - 2.0, 0.0, 1.0);
+          float u = q.x / H;
+          float lens = max(0.0, 1.0 - u * u);
+          float W = 0.42 * H;
+          float fib = 0.0;
+          for (int j = 0; j < 9; j++) {
+            float f = float(j) / 4.0 - 1.0;
+            float d = abs(q.y - f * W * lens);
+            float run = 0.6 + 0.4 * sin(abs(q.x) * 1.4 - uTime * 5.0 + float(j));
+            fib = max(fib, smoothstep(0.17, 0.0, d) * run);
+          }
+          fib *= step(abs(u), 1.0) * smoothstep(1.0 - build - 0.05, 1.0 - build + 0.05, abs(u));
+          float stars = 0.0;
+          for (int s2 = 0; s2 < 2; s2++) {
+            float side = s2 == 0 ? 1.0 : -1.0;
+            vec2 dq = q - vec2(side * H, 0.0);
+            float rr = length(dq);
+            float a2 = atan(dq.y, dq.x);
+            float spokes = pow(abs(cos(a2 * 7.0 + uTime * 0.6)), 10.0) * exp(-rr / 2.6) * 0.9;
+            stars += exp(-rr * rr / 0.45) * 1.1 + exp(-rr * rr / 3.0) * 0.3 + spokes * 0.7;
+          }
+          float plate = smoothstep(0.22, 0.0, abs(q.x)) * step(abs(q.y), W) * (1.0 - ana) * (0.18 + 0.1 * sin(uTime * 4.0));
+          float halo = smoothstep(1.0, 0.0, length(vec2(u, q.y / W))) * 0.05;
+          v = (fib * 0.6 + stars * smoothstep(0.0, 0.2, build) + plate + halo * build) * (1.0 - fade) * (1.0 - smoothstep(0.8, 1.0, length(vLocal)));
+        } else if (kind > 19.5) {               // chromosome pair: two chromatids crossing at the centromere, and a ring that beckons while it can be taken (half = 1)
+          float cs = cos(vA.x), sn = sin(vA.x);
+          vec2 p = vec2(cs * vLocal.x + sn * vLocal.y, -sn * vLocal.x + cs * vLocal.y);
+          vec2 pa1 = p - vec2(-0.5, -0.55), ba1 = vec2(1.0, 1.1);
+          float d1 = length(pa1 - ba1 * clamp(dot(pa1, ba1) / dot(ba1, ba1), 0.0, 1.0));
+          vec2 pa2 = p - vec2(-0.5, 0.55), ba2 = vec2(1.0, -1.1);
+          float d2 = length(pa2 - ba2 * clamp(dot(pa2, ba2) / dot(ba2, ba2), 0.0, 1.0));
+          float d = min(d1, d2);
+          float body = smoothstep(0.17, 0.09, d);
+          float glow = exp(-d * d * 14.0) * 0.45;
+          float cen = exp(-dot(p, p) * 40.0) * 0.9;
+          float call = exp(-r * r * 3.0) * (0.14 + 0.1 * sin(uTime * 6.0)) * step(0.5, vA.y);
+          v = (body * 0.9 + glow + cen + call) * clamp(prog, 0.0, 1.0) * step(r, 1.0);
+        } else if (kind > 18.5) {               // killing ring: arcs drift in and lock into a ring, then the ring flashes and its shockwave runs out (half = 1 after the strike)
+          float after = step(0.5, vA.y);
+          float pr = clamp(prog, 0.0, 1.0);
+          float a01 = (ang + PI) / (2.0 * PI);
+          float idx = floor(a01 * 22.0);
+          float within = fract(a01 * 22.0);
+          float order = hash21(vec2(idx, 7.7));
+          float appear = mix(smoothstep(order * 0.7, order * 0.7 + 0.25, pr), 1.0, after);
+          float arc = smoothstep(0.0, 0.1, within) * smoothstep(1.0, 0.9, within);
+          float ro = (1.0 - appear) * 0.32;
+          float band = smoothstep(0.06, 0.0, abs(r - 0.8 - ro)) * arc * appear;
+          float coreRing = smoothstep(0.02, 0.0, abs(r - 0.8 - ro)) * arc * appear;
+          float charge = (1.0 - after) * smoothstep(0.75, 1.0, pr);
+          float flicker = 0.75 + 0.25 * sin(uTime * 14.0);
+          float inner = (1.0 - after) * smoothstep(0.75, 0.0, r) * (0.04 + 0.2 * pr * pr) * (1.0 + charge * 2.0 * flicker);
+          float dash = (1.0 - after) * smoothstep(0.03, 0.0, abs(r - 0.6)) * step(0.5, fract(ang * 8.0 / PI - uTime * 0.6)) * pr * 0.5;
+          float flash = after * (1.0 - smoothstep(0.78, 0.9, r)) * exp(-pr * 9.0) * 1.0;
+          float shock = after * smoothstep(0.045, 0.0, abs(r - mix(0.8, 0.99, 1.0 - exp(-pr * 4.0)))) * (1.0 - pr);
+          vec2 gc = vLocal * 9.0;
+          float gran = after * smoothstep(0.22, 0.08, length(fract(gc) - 0.5)) * step(0.7, hash21(floor(gc))) * step(r, 0.8) * (1.0 - pr) * 0.8;
+          float fadeOut = mix(1.0, 1.0 - smoothstep(0.55, 1.0, pr), after);
+          v = (band * 0.9 + coreRing * 0.9 * (1.0 + charge * 1.2) + inner + dash + flash + shock * 0.9 + gran) * step(r, 1.0) * fadeOut;
         } else if (kind > 17.5) {               // weapon combination: a rosette of petals turning one way inside a second turning the other, petal count in half
           float steady = step(prog, -0.5);
           float pr = clamp(prog, 0.0, 1.0);
@@ -495,6 +594,9 @@ export function createCellMaterial(radius: number, lanes: readonly Lane[]): THRE
       uSense: { value: 1 },
       uLanes: { value: 1 },
       uRadius: { value: radius },
+      uFingerA: { value: new THREE.Vector2() },
+      uFingerB: { value: new THREE.Vector2() },
+      uFingerR: { value: 0 },
       uNoise: { value: null },
       uReflection: { value: new THREE.Vector4() },
       uReflectionColor: { value: new THREE.Color() },
@@ -515,6 +617,8 @@ export function createCellMaterial(radius: number, lanes: readonly Lane[]): THRE
       uniform float uTime, uBoost, uSense, uRadius, uLanes;
       uniform vec4 uLaneA[LANES], uLaneB[LANES], uLaneC[LANES];
       uniform vec2 uPlayer;
+      uniform vec2 uFingerA, uFingerB;
+      uniform float uFingerR;
       uniform sampler2D uNoise;
       uniform vec4 uReflection;
       uniform vec3 uReflectionColor;
@@ -530,8 +634,26 @@ export function createCellMaterial(radius: number, lanes: readonly Lane[]): THRE
       void main() {
         vec2 w = vWorld;
         float r = length(w);
-        if (r > uRadius + 1.45) {
-          gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        // A finger pushed in from the membrane counts as outside: re is the radius this point would have if the wall ran around it.
+        float re = r;
+        float df = 1000.0;
+        vec2 fa = uFingerB - uFingerA;
+        float fh = 0.0;
+        if (uFingerR > 0.0) {
+          fh = clamp(dot(w - uFingerA, fa) / dot(fa, fa), 0.0, 1.0);
+          df = length(w - uFingerA - fa * fh) - uFingerR;
+          re = max(r, uRadius - df);
+        }
+        if (re > uRadius + 1.45) {
+          vec3 inner = vec3(0.0);
+          if (uFingerR > 0.0 && r < uRadius) {
+            float along = dot(w - uFingerA, fa) / length(fa);
+            float lat = df + uFingerR;
+            float core = exp(-pow(lat / 0.55, 2.0)) * (0.5 + 0.5 * sin(along * 0.9 - uTime * 4.0));
+            float fibres = exp(-pow((lat - 1.7) / 0.2, 2.0)) * (0.5 + 0.5 * sin(along * 0.5 + uTime * 2.0));
+            inner = vec3(0.2, 0.8, 0.55) * (core * 0.2 + fibres * 0.1);
+          }
+          gl_FragColor = vec4(inner, 1.0);
           return;
         }
 
@@ -544,11 +666,11 @@ export function createCellMaterial(radius: number, lanes: readonly Lane[]): THRE
         float grooves = exp(-pow((caustic - 0.52) / 0.055, 2.0)) + 0.38 * exp(-pow((fine - 0.53) / 0.041, 2.0));
         vec3 dye = mix(vec3(0.055, 0.54, 0.53), vec3(0.39, 0.23, 0.61), smoothstep(0.55, 0.71, warp.y));
         vec3 col = dye * (grooves * (0.045 + 0.08 * warp.x) + smoothstep(0.49, 0.73, fine) * 0.06);
-        col *= 1.0 - smoothstep(uRadius - 0.02, uRadius + 0.55, r);
+        col *= 1.0 - smoothstep(uRadius - 0.02, uRadius + 0.55, re);
 
-        float dark = smoothstep(uRadius - 0.1, uRadius + 0.85, r);
-        float rim = 1.0 - smoothstep(0.025, 0.09, abs(r - uRadius));
-        float cortexLight = exp(-max(uRadius - r, 0.0) * 0.53) * step(r, uRadius);
+        float dark = smoothstep(uRadius - 0.1, uRadius + 0.85, re);
+        float rim = 1.0 - smoothstep(0.025, 0.09, abs(re - uRadius));
+        float cortexLight = exp(-max(uRadius - re, 0.0) * 0.53) * step(re, uRadius);
         col += vec3(0.17, 0.65, 0.66) * (rim * 0.44 + cortexLight * 0.084);
 
         float nuc = 1.0 - smoothstep(8.2, 8.9, r);
@@ -597,7 +719,7 @@ export function createCellMaterial(radius: number, lanes: readonly Lane[]): THRE
         col += vec3(0.32, 0.43, 0.84) * er * foldBreak * (sheet * 0.074 + foldEdge * 0.098 + ribo * 0.24);
 
         // actin cortex under the membrane: a crossing meshwork
-        float cortex = smoothstep(uRadius - 15.0, uRadius - 5.0, r) * step(r, uRadius);
+        float cortex = smoothstep(uRadius - 15.0, uRadius - 5.0, re) * step(re, uRadius);
         vec2 cp = w * 0.55;
         float m1 = abs(sin(cp.x * 1.3 + sin(cp.y * 0.9) * 2.0));
         float m2 = abs(sin(cp.y * 1.1 + sin(cp.x * 1.2) * 2.0 + 1.5));

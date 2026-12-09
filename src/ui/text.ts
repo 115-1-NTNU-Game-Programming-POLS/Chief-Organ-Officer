@@ -1,4 +1,4 @@
-import { ENEMY_DEFS, EnemyType, type InfectionId, CHAPERONE_REFOLD, CLATHRIN_COAT_SLOW, ORBIT_SHOVE, isStrong, MAX_WEAPONS, weaponSlotsUsed, ADRENALINE_TRIGGER, MACROPHAGE_SHOVE, PEROXISOME_HEAL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, CLEAR_RADIUS, IRON_LOCK_DAMAGE, LOAN_EFFECT, LOAN_EXTEND, OVERDRIVE_DAMAGE, SURGE_XP, LOAN_REFUND, LOAN_SIZES, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type BaseWeaponId, type Card, type CharacterId, type FamilyId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type Steps, type TrackKey, type WeaponId, type World, DUTY_TRACKS, WEAPON_TRACKS, adrenaline, antibody, chaperone, clathrin, complement, cough, fever, gbp, inflammation, macrophage, nets, peroxisome, plug, present, proteasome, stepsOf, summon, tetherin } from '../sim/index.ts';
+import { SPEC, ENEMY_DEFS, EnemyType, type InfectionId, CHAPERONE_REFOLD, CLATHRIN_COAT_SLOW, ORBIT_SHOVE, isStrong, MAX_WEAPONS, weaponSlotsUsed, ADRENALINE_TRIGGER, MACROPHAGE_SHOVE, PEROXISOME_HEAL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, CLEAR_RADIUS, IRON_LOCK_DAMAGE, LOAN_EFFECT, LOAN_EXTEND, OVERDRIVE_DAMAGE, SURGE_XP, LOAN_REFUND, LOAN_SIZES, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type BaseWeaponId, type Card, type CharacterId, type FamilyId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type Steps, type TrackKey, type WeaponId, type World, DUTY_TRACKS, WEAPON_TRACKS, adrenaline, antibody, chaperone, clathrin, complement, cough, fever, gbp, inflammation, macrophage, nets, peroxisome, plug, present, proteasome, stepsOf, summon, tetherin } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -137,6 +137,18 @@ export const TERRAIN_LINES: readonly Line[] = [
   { rule: `細胞質流動：移動速度 +${Math.round((FLOW_SPEED - 1) * 100)}%，持續 ${FLOW_DURATION} 秒。`, fact: '大型細胞裡馬達蛋白會推著細胞質一起流動。' },
   { rule: `氧化壓力區：${BILE_WARNING} 秒後生效，你與敵人踩進去都會受傷。`, fact: '局部的活性氧濃度升高；過多的活性氧會損傷蛋白質、脂質與 DNA。' },
   { rule: `病毒附著：多個病毒顆粒附著在細胞膜表面，${GAS_WARNING} 秒後一波敵人湧入，準備好走位。` },
+  {
+    rule: `細胞毒殺：${SPEC.pore.warn} 秒後巨環落下，環內的敵人幾乎全滅（巨型病毒只受一小部分傷害），環內擊殺的經驗加倍；你站在環內會損失 ${Math.round(SPEC.pore.hit * 100)}% ATP，但不會因此倒下。`,
+    fact: '殺手淋巴球貼上被感染的細胞後，釋放穿孔素在膜上組成奈米尺度的孔（畫面中放大了許多倍），顆粒酶再促使細胞自我毀滅。',
+  },
+  {
+    rule: `有絲分裂：${SPEC.spindle.warn} 秒後紡錘體成形，趁染色體被拉往兩極之前把它們撿起來換取經驗；轉動的微管會傷到你，也會傷到敵人。`,
+    fact: '分裂時微管在兩極之間形成紡錘體，染色體排在中間，再被拉往兩端。',
+  },
+  {
+    rule: `組織受壓：${SPEC.press.warn} 秒後，一根巨大的偽足從膜外沿著標示的通道壓進來，通道內的一切被推開，被前端撞上會損失 ${Math.round(SPEC.press.crush * 100)}% ATP，之後它會停留一陣子再收回，擋住去路。`,
+    fact: '免疫細胞會用富含肌動蛋白的突起壓在目標細胞上，實驗中這股力量讓殺傷更有效率。',
+  },
 ];
 
 /** Lines for the giant virus. The tip in `guards` is a game rule, not a medical claim. */
@@ -497,7 +509,7 @@ export const DUTY_MOD_TEXT: Record<DutyModId, { title: string; body: string }> =
 
 export const modTitle = (id: ModId): string => MOD_TEXT[id].title;
 
-export const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '蛋白質聚集體', '巨型病毒', '出芽病毒', '病毒工廠', '李斯特菌', '輔助病毒', '結核分枝桿菌', '沙門氏菌', '出芽顆粒', '巨型病毒的囊泡炸彈', '氧化壓力區'];
+export const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '蛋白質聚集體', '巨型病毒', '出芽病毒', '病毒工廠', '李斯特菌', '輔助病毒', '結核分枝桿菌', '沙門氏菌', '出芽顆粒', '巨型病毒的囊泡炸彈', '氧化壓力區', '大型事件'];
 
 const PKR_FACT = '病毒的雙股 RNA 會啟動 PKR，使 eIF2α 磷酸化而暫停細胞製造蛋白質。';
 
@@ -554,6 +566,7 @@ const CAUSE_TIPS: Record<number, string> = {
   11: '沙門氏菌會一直分裂，放著不管會越積越多；範圍武器、泛素標記、自噬體與 GBP 都能對付它。',
   [CAUSE.Droplet]: '出芽顆粒瞄準發射當下的位置，橫向移動就能躲開；直線後退通常躲不掉。',
   [CAUSE.Bomb]: `預警圈亮起 ${BLAST_WARNING} 秒後爆炸，只有圈內會受傷，看到圈就走出去。`,
+  [CAUSE.Spectacle]: '大型事件都有預警：細胞毒殺的巨環與組織受壓的通道會先畫出來，看到就走出去；有絲分裂的微管會轉動，貼著中線撿染色體時要留意光束的位置。',
   [CAUSE.Bile]: `氧化壓力區會在出現 ${BILE_WARNING} 秒後生效，預警期間就要走出去；敵人踩進去也會受傷（免疫細胞也會利用活性氧殺死入侵的微生物），可以把敵人引進去。`,
 };
 

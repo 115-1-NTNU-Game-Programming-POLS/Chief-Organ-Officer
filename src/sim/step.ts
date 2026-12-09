@@ -10,6 +10,7 @@ import { updateAdaptation, updateGems } from './progression.ts';
 import { activeSynergies } from './synergy.ts';
 import { updateShots } from './shots.ts';
 import { updateLandmarks } from './landmarks.ts';
+import { stepSpectacle } from './spectacle.ts';
 import { updateTerrain } from './terrain.ts';
 import { updateTrail } from './trail.ts';
 import { rebuildGrid } from './spatial.ts';
@@ -70,6 +71,7 @@ export function stepWorld(w: World, input: Input): void {
   rebuildGrid(w.grid, w.enemies.x, w.enemies.z, w.enemies.n);
   updateTrail(w, DT);
   moveEnemies(w, DT);
+  stepSpectacle(w, DT);
   updateShots(w, DT);
   if (w.status !== 'running') return;
   updateWeapons(w, DT);

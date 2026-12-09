@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chooseCard, createGame, DECISIONS, DUTY_IDS, WEAPON_IDS } from '../src/sim/index.ts';
 import { applyCard } from '../src/sim/progression.ts';
+import { TERRAIN_KINDS } from '../src/sim/terrain.ts';
 import { describeCard, LANDMARKS, REGION_TEXT, TERRAIN_LINES } from '../src/ui/text.ts';
 
 function started(seed = 5) {
@@ -66,7 +67,8 @@ describe('card text keeps the game effect and the cell biology apart', () => {
       expect(m.line.rule && m.line.rule.length).toBeGreaterThan(8);
       expect(m.line.fact && m.line.fact.length).toBeGreaterThan(8);
     }
-    expect(TERRAIN_LINES.filter((l) => l.fact).length).toBe(3);
+    expect(TERRAIN_LINES.length).toBe(TERRAIN_KINDS.length);
+    expect(TERRAIN_LINES.filter((l) => l.fact).length).toBe(6);
   });
 
   it('applies a card and still describes it afterwards, so the pause screen and the card agree', () => {

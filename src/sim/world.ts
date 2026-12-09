@@ -4,6 +4,7 @@ import {
 } from './config.ts';
 import { CAUSE_COUNT, NO_ADVANCE, PERK_IDS, WEAPON_IDS, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type InfectionId, type PerkId, type ResolvedAdvance, type Stats, type Steps, type WeaponId } from './data.ts';
 import { emptyMeta, type MetaLevels } from './meta.ts';
+import { emptySpectacle } from './spectacle.ts';
 import { createRng, type Rng } from './rng.ts';
 import { createGrid, type Grid } from './spatial.ts';
 
@@ -35,11 +36,30 @@ export type SimEvent =
   | { t: 'summon'; x: number; z: number }
   | { t: 'landmark'; x: number; z: number; kind: number }
   | { t: 'terrain'; kind: number; x: number; z: number }
+  /** A large event's turning points: 0 starts, 1 is its strike, thrust or anaphase, 2 ends. */
+  | { t: 'spec'; kind: number; phase: 0 | 1 | 2; x: number; z: number }
   | { t: 'spit'; x: number; z: number }
   | { t: 'backlash'; n: number }
   | { t: 'loan'; phase: 'open' | 'pulse' | 'repaid' | 'due' }
   | { t: 'levelup' }
   | { t: 'reform'; x: number; z: number };
+
+/** The one large event that may be running; see spectacle.ts for what each field means for each kind. */
+export interface Spectacle {
+  kind: number;
+  t: number;
+  x: number;
+  z: number;
+  a: number;
+  struck: boolean;
+  tick: number;
+  rx: number;
+  rz: number;
+  len: number;
+  cx: Float32Array;
+  cz: Float32Array;
+  calive: Uint8Array;
+}
 
 export interface Player {
   x: number;
@@ -297,6 +317,7 @@ export interface World {
   nextRestAt: number;
   /** Next gut event time, and when a pending gas surge arrives (-1 for none). */
   terrain: { nextAt: number; gasAt: number };
+  spec: Spectacle;
   choices: Card[];
   choiceKind: ChoiceKind;
   recent: Record<WeaponId, number>;
@@ -403,6 +424,7 @@ export function createWorld(seed: number): World {
     nextLandmarkAt: LANDMARK_FIRST_AT,
     nextRestAt: REST_FIRST_AT,
     terrain: { nextAt: TERRAIN_FIRST_AT, gasAt: -1 },
+    spec: emptySpectacle(),
     choices: [],
     choiceKind: 'opening',
     recent: zeroByWeapon(),

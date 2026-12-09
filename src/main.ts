@@ -1,7 +1,7 @@
 import './ui/style.css';
 import { GameRenderer } from './render/renderer.ts';
 import { CharacterPreview } from './render/character-preview.ts';
-import { CHARACTER_DEFS, CHARACTER_IDS, chooseCard, createGame, crystalsFor, DT, infectionFor, isCharacter, isInfection, rerollChoices, stepWorld, FAMILY_IDS, type CharacterId, type FamilyId, type World } from './sim/index.ts';
+import { CHARACTER_DEFS, CHARACTER_IDS, chooseCard, createGame, crystalsFor, DT, infectionFor, isCharacter, isInfection, rerollChoices, startSpectacle, stepWorld, FAMILY_IDS, type CharacterId, type FamilyId, type World } from './sim/index.ts';
 import { spawnEnemy } from './sim/enemies.ts';
 import { Sound, type AudioLike } from './audio/sound.ts';
 import { Hud } from './ui/hud.ts';
@@ -372,7 +372,7 @@ function exposeDebug(): void {
       spawnEnemy(world, type, world.player.x + Math.cos(a) * (9 + (i % 7)), world.player.z + Math.sin(a) * (7 + (i % 5)));
     }
   };
-  (window as unknown as { __coo: unknown }).__coo = { world, renderer, hud, sound, spawn, pick: pickCard, setPhase: (p: Phase) => { phase = p; } };
+  (window as unknown as { __coo: unknown }).__coo = { world, renderer, hud, sound, spawn, pick: pickCard, setPhase: (p: Phase) => { phase = p; }, spec: (kind: number) => startSpectacle(world, kind) };
 }
 if (debug) exposeDebug();
 

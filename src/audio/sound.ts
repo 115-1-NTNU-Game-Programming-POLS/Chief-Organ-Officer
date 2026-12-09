@@ -174,7 +174,16 @@ export class Sound {
           if (e.kind === 0) for (const [i, f] of [523, 659, 784].entries()) this.tone('triangle', f, f, 0.25, 0.08, i * 0.08);
           else if (e.kind === 1) this.tone('sine', 300, 700, 0.5, 0.09);
           else if (e.kind === 2) { this.tone('sine', 120, 70, 0.7, 0.14); this.burst('lowpass', 500, 120, 0.6, 0.1); }
+          else if (e.kind === 4) this.tone('sawtooth', 90, 420, 3.2, 0.07);
+          else if (e.kind === 5) for (const [i, f] of [392, 494, 587].entries()) this.tone('sine', f, f, 0.5, 0.07, i * 0.25);
+          else if (e.kind === 6) this.tone('sine', 70, 40, 1.2, 0.12);
           else for (let i = 0; i < 3; i++) this.tone('square', 160, 120, 0.15, 0.06, i * 0.18);
+          break;
+        case 'spec':
+          if (e.phase !== 1) break;
+          if (e.kind === 4) { this.tone('sine', 110, 35, 1.0, 0.3); this.burst('lowpass', 900, 100, 0.9, 0.22); }
+          else if (e.kind === 5) for (const [i, f] of [523, 659, 784, 1046].entries()) this.tone('triangle', f, f, 0.3, 0.07, i * 0.06);
+          else { this.tone('sine', 90, 30, 0.7, 0.32); this.burst('lowpass', 600, 80, 0.6, 0.25); }
           break;
         case 'landmark':
           for (const [i, f] of [587, 740, 880].entries()) this.tone('sine', f, f, 0.22, 0.09, i * 0.07);

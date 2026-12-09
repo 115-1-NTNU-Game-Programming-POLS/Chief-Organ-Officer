@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findViolations } from '../tools/check-boundaries.ts';
 import { BUDGET, overBudget } from '../tools/check-budget.ts';
+import { SPECTACLE_FIRST_AT } from '../src/sim/spectacle.ts';
 import { pickTerrain, TERRAIN_KINDS, updateTerrain } from '../src/sim/terrain.ts';
 import { buildSummary, investigate } from '../src/ui/text.ts';
 import { runBot } from '../tools/sim/bot.ts';
@@ -876,6 +877,7 @@ describe('droplet spitters', () => {
     w.burstAcc = 1e9;
     w.tick = Math.round(300 * 60); w.time = 300;
     w.rest.active = false; w.nextRestAt = 1e9;
+    w.terrain.nextAt = 1e9;
     return w;
   };
   const alive = (w: ReturnType<typeof quiet>, type: number) => {
@@ -1223,7 +1225,11 @@ describe('terrain events', () => {
     late.time = GAS_FIRST_AT + 5;
     const lateKinds = new Set<string>();
     for (let k = 0; k < 400; k++) lateKinds.add(pickTerrain(late));
-    expect([...lateKinds].sort()).toEqual([...TERRAIN_KINDS].sort());
+    expect([...lateKinds].sort()).toEqual(['bile', 'flow', 'gas', 'meal']);
+    late.time = SPECTACLE_FIRST_AT + 5;
+    const lastKinds = new Set<string>();
+    for (let k = 0; k < 800; k++) lastKinds.add(pickTerrain(late));
+    expect([...lastKinds].sort()).toEqual([...TERRAIN_KINDS].sort());
   });
 
   it('a meal doubles experience for a while and drops a ring of crystals', () => {

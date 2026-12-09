@@ -54,8 +54,8 @@ export const isInfection = (x: unknown): x is InfectionId => (INFECTION_IDS as r
 export const INFECTION_MIX = { own: 2.6, other: 0.25, shift: 60, rateMin: 0.6, rateMax: 1.3, bacterialHp: 1.5 } as const;
 
 /** What can hurt the captain: an enemy type touching them (0 to 6), a droplet, or a boss bomb. */
-export const CAUSE = { Droplet: ENEMY_DEFS.length, Bomb: ENEMY_DEFS.length + 1, Bile: ENEMY_DEFS.length + 2 } as const;
-export const CAUSE_COUNT = ENEMY_DEFS.length + 3;
+export const CAUSE = { Droplet: ENEMY_DEFS.length, Bomb: ENEMY_DEFS.length + 1, Bile: ENEMY_DEFS.length + 2, Spectacle: ENEMY_DEFS.length + 3 } as const;
+export const CAUSE_COUNT = ENEMY_DEFS.length + 4;
 
 /**
  * The ids are the predecessor's names and are never shown. In the cell: macrophage = lysosome, complement = ubiquitin tag,
