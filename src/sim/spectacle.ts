@@ -113,12 +113,12 @@ function startPress(w: World): void {
   s.x = p.x; s.z = p.z;
 }
 
-/** How far the front of the finger has come in from the membrane, in world units; nothing shows until the warning is over. */
+/** How far the front of the finger has come in from the membrane, in world units; nothing shows until the warning is over. It bursts in and slows, so the last stretch is seen. */
 export function fingerDepth(s: Spectacle): number {
   const P = SPEC.press, t = s.t;
   if (t < P.warn) return 0;
   const t1 = t - P.warn;
-  if (t1 < P.thrust) { const k = t1 / P.thrust; return s.len * k * k; }
+  if (t1 < P.thrust) return s.len * (1 - (1 - t1 / P.thrust) ** 3);
   const t2 = t1 - P.thrust;
   if (t2 < P.hold) return s.len;
   const t3 = t2 - P.hold;

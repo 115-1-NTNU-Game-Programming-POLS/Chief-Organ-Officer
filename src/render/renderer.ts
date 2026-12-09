@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import {
-  ADVANCE_DEF, SYNERGY_IDS, CELL_RADIUS, CHARACTER_DEFS, chromosomeAt, fingerCapsule, fingerDepth, rayAngle, SPEC, SPECTACLE_KINDS, spindlePole, CHARACTER_IDS, DT, EnemyType, HELPER_RADIUS, hasMod, LANDMARK_LIFE, LANDMARK_MAX, LANDMARK_RADIUS, LANES, protonpump, REST_STAND, stepsOf, type CharacterId, type SimEvent, type World,
+  ADVANCE_DEF, SYNERGY_IDS, CELL_RADIUS, CHARACTER_DEFS, chromosomeAt, rayAngle, SPEC, SPECTACLE_KINDS, spindlePole, CHARACTER_IDS, DT, EnemyType, HELPER_RADIUS, hasMod, LANDMARK_LIFE, LANDMARK_MAX, LANDMARK_RADIUS, LANES, protonpump, REST_STAND, stepsOf, type CharacterId, type SimEvent, type World,
 } from '../sim/index.ts';
 import { barrelAngle, isOrbit, orbitBaseHit, orbitHit, orbitRings, orbitSpin } from '../sim/orbit.ts';
 import { createMitochondrion, STATION_MODELS } from './organelle.ts';
@@ -13,6 +13,7 @@ import { DualBloomPass } from './dualbloom.ts';
 import { Fx, LANDMARK_COLORS, SYNERGY_LOOK, skinColor } from './fx.ts';
 import { createHazardLayer } from './hazard.ts';
 import { createInstancedLayer, type InstancedLayer } from './instanced.ts';
+import { SpectacleView, visualFinger } from './spectacle-view.ts';
 import {
   createCellMaterial, createEnemyMaterial, createGroundFxMaterial, createSpriteMaterial,
 } from './shaders.ts';
@@ -92,6 +93,7 @@ export class GameRenderer {
   private readonly groundFxMat = createGroundFxMaterial();
   private readonly cellMat = createCellMaterial(CELL_RADIUS, LANES);
   private readonly membrane = new Membrane(CELL_RADIUS);
+  private readonly spectacle: SpectacleView;
   private readonly restSite = createMitochondrion();
   private readonly restShadow = createContactShadow();
   private readonly playerShadow = createContactShadow();
@@ -192,7 +194,11 @@ export class GameRenderer {
     this.scene.add(this.playerLight);
 
     this.fx = new Fx(this.scene);
+    this.spectacle = new SpectacleView(this.fx);
+    this.scene.add(this.spectacle.group);
     this.resize();
+    this.renderer.compile(this.scene, this.camera);
+    this.spectacle.showAll(false);
   }
 
   setScale(s: number): void {
@@ -238,8 +244,8 @@ export class GameRenderer {
 
     const follow = 1 - Math.exp(-dt * 9);
     if (this.cam.lengthSq() === 0) this.cam.set(ix, 0, iz);
-    this.cam.x += (ix - this.cam.x) * follow;
-    this.cam.z += (iz - this.cam.z) * follow;
+    this.cam.x += (ix + this.spectacle.focus.x - this.cam.x) * follow;
+    this.cam.z += (iz + this.spectacle.focus.z - this.cam.z) * follow;
     const shake = this.fx.reduceFlash ? 0 : this.fx.shake;
     const sx = (Math.random() - 0.5) * shake, sz = (Math.random() - 0.5) * shake;
     this.camera.position.set(this.cam.x + sx, Math.sin(PITCH) * CAM_DIST, this.cam.z + Math.cos(PITCH) * CAM_DIST + sz);
@@ -289,6 +295,7 @@ export class GameRenderer {
       reflection.set(light.x, light.z, light.radius * progress, (1 - progress) * (this.fx.reduceFlash ? 0.38 : 1));
       (this.cellMat.uniforms.uReflectionColor!.value as THREE.Color).setRGB(...light.color);
     } else reflection.w = 0;
+    this.spectacle.update(w, alpha, time);
     this.updateFinger(w);
     this.enemyMat.uniforms.uTime!.value = time;
     this.groundFxMat.uniforms.uTime!.value = time;
@@ -304,8 +311,8 @@ export class GameRenderer {
 
   /** A finger pushed in from the membrane: the floor treats it as outside, and the membrane's leaflets bend round it. */
   private updateFinger(w: World): void {
-    const c = fingerCapsule(w);
-    const shown = c !== null && fingerDepth(w.spec) > SPEC.press.radius + 0.1;
+    const c = visualFinger(w.spec);
+    const shown = c !== null && (c.bx - w.spec.rx) * Math.cos(w.spec.a) + (c.bz - w.spec.rz) * Math.sin(w.spec.a) > 0.1;
     (this.cellMat.uniforms.uFingerA!.value as THREE.Vector2).set(c?.ax ?? 0, c?.az ?? 0);
     (this.cellMat.uniforms.uFingerB!.value as THREE.Vector2).set(c?.bx ?? 1, c?.bz ?? 0);
     this.cellMat.uniforms.uFingerR!.value = shown ? c.r : 0;

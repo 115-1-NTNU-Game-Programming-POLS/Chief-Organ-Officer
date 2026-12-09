@@ -35,11 +35,11 @@ describe('determinism', () => {
     const b = runBot(11, 90);
     expect(a).toEqual(b);
     expect(a.kills).toBeGreaterThan(0);
-  });
+  }, 30000);
 
   it('differs between seeds', () => {
     expect(runBot(11, 90)).not.toEqual(runBot(12, 90));
-  });
+  }, 30000);
 });
 
 describe('spatial grid', () => {

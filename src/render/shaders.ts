@@ -364,7 +364,7 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           float L = vPos.z - 3.0;
           float W = vA.y;
           float reach = -L + 2.0 * L * clamp(prog * 1.5, 0.0, 1.0);
-          float span = step(abs(q.x), L) * step(q.x, reach);
+          float span = (1.0 - smoothstep(L - 5.0, L, abs(q.x))) * (1.0 - smoothstep(reach - 0.6, reach + 0.9, q.x));
           float inside = step(abs(q.y), W) * span;
           float edge = smoothstep(0.35, 0.0, abs(abs(q.y) - W)) * span;
           float sc = fract((q.x - abs(q.y) * 0.9 - uTime * 9.0) / 6.0);
@@ -372,7 +372,7 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           float head = smoothstep(2.0, 0.0, abs(q.x - reach)) * step(abs(q.y), W);
           float pulse = 0.65 + 0.35 * sin(uTime * 7.0);
           v = inside * (0.07 + 0.2 * prog + chev * (0.12 + 0.55 * prog) * pulse) + edge * (0.4 + 0.5 * prog) + head * 0.5;
-        } else if (kind > 21.5) {               // turning beams of a spindle pole: n of them from the centre, a bright core inside a glow with pulses running outward
+        } else if (kind > 21.5) {               // footprint of a spindle pole's turning beams, kept faint: the beams themselves are drawn in the scene
           vec2 wq = vLocal * vPos.z;
           float reach = vPos.z - 1.5;
           float n = max(1.0, floor(vA.y + 0.5));
@@ -383,14 +383,11 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
             vec2 d = vec2(cos(a), sin(a));
             float t = dot(wq, d);
             float dist = abs(wq.x * d.y - wq.y * d.x);
-            float along = smoothstep(0.0, 1.2, t) * (1.0 - smoothstep(reach * 0.8, reach, t));
-            float core = smoothstep(0.55, 0.0, dist) * 0.7;
-            float glow = exp(-dist * dist / 1.1) * 0.3;
-            float run = 0.7 + 0.3 * sin(t * 1.6 - uTime * 9.0);
-            acc += (core + glow) * along * run;
+            float along = smoothstep(0.0, 1.2, t) * (1.0 - smoothstep(reach * 0.7, reach, t));
+            acc += (smoothstep(0.9, 0.3, dist) * 0.22 + exp(-dist * dist / 1.4) * 0.12) * along;
           }
-          v = acc * clamp(prog, 0.0, 1.0) * (1.0 - smoothstep(0.8, 1.0, length(vLocal)));
-        } else if (kind > 20.5) {               // spindle: fibres bowing between two poles that grow in from them, a star at each pole and the plate midway; prog 0 to 1 builds, 1 to 2 is anaphase, 2 to 3 fades
+          v = acc * clamp(prog, 0.0, 1.0) * (1.0 - smoothstep(0.7, 1.0, length(vLocal)));
+        } else if (kind > 20.5) {               // soft light under a spindle: its body, the two poles and the plate; prog 0 to 1 builds, 1 to 2 is anaphase, 2 to 3 fades
           float cs = cos(vA.x), sn = sin(vA.x);
           vec2 wq = vLocal * vPos.z;
           vec2 q = vec2(cs * wq.x + sn * wq.y, -sn * wq.x + cs * wq.y);
@@ -398,42 +395,20 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           float build = clamp(prog, 0.0, 1.0);
           float ana = clamp(prog - 1.0, 0.0, 1.0);
           float fade = clamp(prog - 2.0, 0.0, 1.0);
-          float u = q.x / H;
-          float lens = max(0.0, 1.0 - u * u);
-          float W = 0.42 * H;
-          float fib = 0.0;
-          for (int j = 0; j < 9; j++) {
-            float f = float(j) / 4.0 - 1.0;
-            float d = abs(q.y - f * W * lens);
-            float run = 0.6 + 0.4 * sin(abs(q.x) * 1.4 - uTime * 5.0 + float(j));
-            fib = max(fib, smoothstep(0.17, 0.0, d) * run);
-          }
-          fib *= step(abs(u), 1.0) * smoothstep(1.0 - build - 0.05, 1.0 - build + 0.05, abs(u));
-          float stars = 0.0;
+          vec2 e = vec2(q.x / H, q.y / (0.72 * H));
+          float body = exp(-dot(e, e) * 2.4) * 0.11;
+          float poles = 0.0;
           for (int s2 = 0; s2 < 2; s2++) {
-            float side = s2 == 0 ? 1.0 : -1.0;
-            vec2 dq = q - vec2(side * H, 0.0);
-            float rr = length(dq);
-            float a2 = atan(dq.y, dq.x);
-            float spokes = pow(abs(cos(a2 * 7.0 + uTime * 0.6)), 10.0) * exp(-rr / 2.6) * 0.9;
-            stars += exp(-rr * rr / 0.45) * 1.1 + exp(-rr * rr / 3.0) * 0.3 + spokes * 0.7;
+            vec2 dq = q - vec2((s2 == 0 ? 1.0 : -1.0) * H, 0.0);
+            poles += exp(-dot(dq, dq) / 7.0) * 0.32;
           }
-          float plate = smoothstep(0.22, 0.0, abs(q.x)) * step(abs(q.y), W) * (1.0 - ana) * (0.18 + 0.1 * sin(uTime * 4.0));
-          float halo = smoothstep(1.0, 0.0, length(vec2(u, q.y / W))) * 0.05;
-          v = (fib * 0.6 + stars * smoothstep(0.0, 0.2, build) + plate + halo * build) * (1.0 - fade) * (1.0 - smoothstep(0.8, 1.0, length(vLocal)));
-        } else if (kind > 19.5) {               // chromosome pair: two chromatids crossing at the centromere, and a ring that beckons while it can be taken (half = 1)
-          float cs = cos(vA.x), sn = sin(vA.x);
-          vec2 p = vec2(cs * vLocal.x + sn * vLocal.y, -sn * vLocal.x + cs * vLocal.y);
-          vec2 pa1 = p - vec2(-0.5, -0.55), ba1 = vec2(1.0, 1.1);
-          float d1 = length(pa1 - ba1 * clamp(dot(pa1, ba1) / dot(ba1, ba1), 0.0, 1.0));
-          vec2 pa2 = p - vec2(-0.5, 0.55), ba2 = vec2(1.0, -1.1);
-          float d2 = length(pa2 - ba2 * clamp(dot(pa2, ba2) / dot(ba2, ba2), 0.0, 1.0));
-          float d = min(d1, d2);
-          float body = smoothstep(0.17, 0.09, d);
-          float glow = exp(-d * d * 14.0) * 0.45;
-          float cen = exp(-dot(p, p) * 40.0) * 0.9;
-          float call = exp(-r * r * 3.0) * (0.14 + 0.1 * sin(uTime * 6.0)) * step(0.5, vA.y);
-          v = (body * 0.9 + glow + cen + call) * clamp(prog, 0.0, 1.0) * step(r, 1.0);
+          vec2 pl = vec2(q.x / 0.9, q.y / (0.8 * H));
+          float plate = exp(-pl.x * pl.x - pl.y * pl.y) * 0.07 * (1.0 - ana);
+          v = (body + poles + plate) * smoothstep(0.0, 0.3, build) * (1.0 - fade) * (1.0 - smoothstep(0.7, 1.0, length(vLocal)));
+        } else if (kind > 19.5) {               // a ring under a chromosome that beckons while it can be taken (half = 1)
+          float pulse = 0.65 + 0.35 * sin(uTime * 6.0);
+          float ring = smoothstep(0.1, 0.0, abs(r - 0.78));
+          v = (ring * 0.9 * pulse + exp(-r * r * 5.0) * 0.22) * step(0.5, vA.y) * clamp(prog, 0.0, 1.0) * (1.0 - smoothstep(0.85, 1.0, r));
         } else if (kind > 18.5) {               // killing ring: arcs drift in and lock into a ring, then the ring flashes and its shockwave runs out (half = 1 after the strike)
           float after = step(0.5, vA.y);
           float pr = clamp(prog, 0.0, 1.0);

@@ -102,7 +102,7 @@ export class Fx {
     }
   }
 
-  private flashLight(x: number, z: number, color: Rgb, peak: number, dur: number): void {
+  flashLight(x: number, z: number, color: Rgb, peak: number, dur: number): void {
     const k = this.reduceFlash ? 0.35 : 1;
     let slot = -1, lowest = Infinity;
     for (let i = 0; i < LIGHT_SLOTS; i++) {
@@ -132,6 +132,11 @@ export class Fx {
       this.cr[i] = c[0] * brightness; this.cg[i] = c[1] * brightness; this.cb[i] = c[2] * brightness;
       this.drag[i] = 2.2; this.grav[i] = grav;
     }
+  }
+
+  /** An expanding ground ring that stays where it was made. */
+  ring(x: number, z: number, radius: number, dur: number, color: Rgb): void {
+    this.addTransient({ kind: 0, x, z, radius, dir: 0, half: 0, t: 0, dur, follow: false, color });
   }
 
   private addTransient(t: Transient): void {

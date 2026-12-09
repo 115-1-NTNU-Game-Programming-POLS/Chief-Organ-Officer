@@ -104,9 +104,9 @@ export class Sound {
     this.done(o);
   }
 
-  private burst(kind: BiquadFilterType, freq: number, endFreq: number, dur: number, gain: number): void {
+  private burst(kind: BiquadFilterType, freq: number, endFreq: number, dur: number, gain: number, delay = 0): void {
     const c = this.ctx!;
-    const t0 = c.currentTime;
+    const t0 = c.currentTime + delay;
     const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     src.buffer = this.noise;
     f.type = kind;
@@ -151,6 +151,33 @@ export class Sound {
     else { this.tone('sawtooth', 220, 55, 1.2, 0.14); this.burst('lowpass', 800, 80, 1.0, 0.12); }
   }
 
+  /** The entrance is scored against the same timeline the view plays (see spectacle-view.ts), so the delays below mirror its milestones. */
+  private specEntrance(kind: number): void {
+    if (kind === 4) {
+      this.burst('bandpass', 260, 2600, 1.3, 0.13);
+      this.tone('sawtooth', 60, 70, 1.6, 0.05);
+      this.tone('square', 640, 380, 0.16, 0.09, 1.95);
+      this.tone('sine', 1480, 1480, 0.5, 0.05, 1.95);
+      this.burst('highpass', 3000, 900, 0.25, 0.12, 1.95);
+      this.tone('sine', 180, 1100, 1.15, 0.08, 2.35);
+    } else if (kind === 5) {
+      this.burst('highpass', 5000, 700, 0.3, 0.2, 0.28);
+      this.tone('sine', 2200, 260, 0.35, 0.1, 0.28);
+      this.tone('sine', 70, 34, 0.7, 0.24, 1.7);
+      this.burst('lowpass', 700, 90, 0.5, 0.14, 1.7);
+    } else {
+      this.tone('sine', 48, 72, 1.1, 0.22, 1.9);
+      this.burst('lowpass', 420, 90, 1.1, 0.14, 1.9);
+      this.burst('bandpass', 500, 1800, 0.9, 0.07, 3.0);
+    }
+  }
+
+  private specStrike(kind: number): void {
+    if (kind === 4) { this.tone('sine', 110, 35, 1.0, 0.3); this.burst('lowpass', 900, 100, 0.9, 0.22); }
+    else if (kind === 5) for (const [i, f] of [523, 659, 784, 1046].entries()) this.tone('triangle', f, f, 0.3, 0.07, i * 0.06);
+    else { this.tone('sine', 90, 30, 0.7, 0.32, 0.9); this.burst('lowpass', 600, 80, 0.6, 0.25, 0.9); }
+  }
+
   handle(events: readonly SimEvent[]): void {
     if (!this.ctx || this.muted) return;
     for (const e of events) {
@@ -180,10 +207,8 @@ export class Sound {
           else for (let i = 0; i < 3; i++) this.tone('square', 160, 120, 0.15, 0.06, i * 0.18);
           break;
         case 'spec':
-          if (e.phase !== 1) break;
-          if (e.kind === 4) { this.tone('sine', 110, 35, 1.0, 0.3); this.burst('lowpass', 900, 100, 0.9, 0.22); }
-          else if (e.kind === 5) for (const [i, f] of [523, 659, 784, 1046].entries()) this.tone('triangle', f, f, 0.3, 0.07, i * 0.06);
-          else { this.tone('sine', 90, 30, 0.7, 0.32); this.burst('lowpass', 600, 80, 0.6, 0.25); }
+          if (e.phase === 0) this.specEntrance(e.kind);
+          else if (e.phase === 1) this.specStrike(e.kind);
           break;
         case 'landmark':
           for (const [i, f] of [587, 740, 880].entries()) this.tone('sine', f, f, 0.22, 0.09, i * 0.07);

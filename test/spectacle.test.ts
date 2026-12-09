@@ -216,7 +216,9 @@ describe('the finger on the membrane', () => {
     expect(at(P.warn - 0.01)).toBe(0);
     expect(at(P.warn + P.thrust + 0.5)).toBeCloseTo(s.len, 3);
     expect(at(P.warn + P.thrust + P.hold + P.retract + 0.01)).toBeCloseTo(0, 3);
-    expect(at(P.warn + P.thrust * 0.5)).toBeLessThan(s.len * 0.6);
+    expect(at(P.warn + P.thrust * 0.5)).toBeGreaterThan(s.len * 0.5);
+    expect(at(P.warn + P.thrust * 0.5)).toBeLessThan(at(P.warn + P.thrust * 0.9));
+    expect(at(P.warn + P.thrust * 0.9)).toBeLessThan(s.len);
   });
 
   it('never lets the walker, an enemy or a crystal stay inside it', () => {
@@ -255,13 +257,14 @@ describe('the finger on the membrane', () => {
     w.player.x = 30; w.player.z = 0;
     startSpectacle(w, SPECTACLE_KINDS.press);
     const s = w.spec, dx = Math.cos(s.a), dz = Math.sin(s.a);
-    const front = put(w, s.rx + dx * (s.len - 1), s.rz + dz * (s.len - 1));
     const side = put(w, s.rx + dx * 20 - dz * 6, s.rz + dz * 20 + dx * 6);
-    expect([front, side]).toEqual([0, 1]);
+    const front = put(w, s.rx + dx * (s.len - 1), s.rz + dz * (s.len - 1));
+    expect([side, front]).toEqual([0, 1]);
     w.player.x = s.rx + dx * (s.len + 0.5); w.player.z = s.rz + dz * (s.len + 0.5);
     w.player.hp = 100;
     s.t = SPEC.press.warn;
-    const holdFront = pinned(w, front), holdSide = pinned(w, side);
+    const stay = (i: number): (() => void) => { const x = w.enemies.x[i]!, z = w.enemies.z[i]!; return () => { w.enemies.x[i] = x; w.enemies.z[i] = z; }; };
+    const holdFront = stay(front), holdSide = stay(side);
     run(w, SPEC.press.thrust + 0.1, () => { holdFront(); holdSide(); });
     expect(w.kills).toBe(1);
     expect(w.enemies.n).toBe(1);
