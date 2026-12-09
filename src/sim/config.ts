@@ -48,7 +48,7 @@ export const BACTERIA_REFORM_DELAY = 6;
 export const REFORM_SPAWN_HP_FACTOR = 0.5;
 
 /** Weapon slots: the strong weapons from life decisions sit outside it, so a full set of base weapons never shuts them out. */
-export const MAX_WEAPONS = 4;
+export const MAX_WEAPONS = 5;
 export const MAX_WEAPON_LEVEL = 5;
 export const MAX_PERK_LEVEL = 3;
 

@@ -1,6 +1,7 @@
 import { BACTERIA_REFORM_DELAY, BOSS_KNOCK, COLONY_CELLS, CORTEX_GUARD, ENEMY_DAMP, ER_XP_BONUS, MAX_GEMS, MAX_REFORMS, PLAYER_HURT_INVULN, REFORM_CAPACITY } from './config.ts';
 import { CHAPERONE_REFOLD, CHARACTER_DEFS, COUNTER, ENEMY_DEFS, EnemyType, hasDutyMod, IRON_LOCK_DAMAGE, OVERDRIVE_DAMAGE, SURGE_XP, type WeaponId } from './data.ts';
 import { REGION, regionAt } from './geometry.ts';
+import { synergyHitMul, synOn, wrapNet } from './synergy.ts';
 import { hpMax, type SimEvent, type World } from './world.ts';
 
 const MAX_EVENTS = 2048;
@@ -50,6 +51,7 @@ export function damageEnemy(w: World, i: number, amount: number, opts: HitOpts):
     dealt = base * (COUNTER[e.type[i]!]?.[opts.src] ?? 1) * (1 - w.adapt[opts.src]);
     w.recent[opts.src] += base;
   }
+  dealt *= synergyHitMul(w, i, opts.src);
   if (e.type[i] === EnemyType.Collector) dealt *= 1 + w.adv.aggDamage;
   if (e.type[i] === EnemyType.Opportunist && w.timers.cloak > 0) dealt *= IRON_LOCK_DAMAGE;
   e.hp[i] = e.hp[i]! - dealt;
@@ -60,7 +62,11 @@ export function damageEnemy(w: World, i: number, amount: number, opts: HitOpts):
     e.vz[i] = e.vz[i]! + (opts.kz ?? 0) * k;
   }
   pushEvent(w, { t: 'hit', x: e.x[i]!, z: e.z[i]!, marked, immune: false });
-  if (e.hp[i]! <= 0) killEnemy(w, i, !!opts.area);
+  if (e.hp[i]! <= 0) {
+    const x = e.x[i]!, z = e.z[i]!, wrap = opts.src === 'gbp' && marked && synOn(w, 'xeno');
+    killEnemy(w, i, !!opts.area);
+    if (wrap) wrapNet(w, x, z);
+  }
 }
 
 function killEnemy(w: World, i: number, byArea: boolean): void {

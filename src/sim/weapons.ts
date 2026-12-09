@@ -11,6 +11,8 @@ import {
   stepsOf, type BaseWeaponId, type DutyModId, type ModId, type StrongWeaponId, type Steps,
 } from './data.ts';
 import { damageEnemy, hurtPlayer, pushEvent } from './combat.ts';
+import { calciumRing, chainPulse, fusionBurst } from './combos.ts';
+import { acidPool, pumpBeat, SYN, showSynergy, synOn } from './synergy.ts';
 import { barrelAngle, isOrbit, orbitDamage, orbitHit, orbitKnock, orbitRings, orbitSlows, orbitSpin } from './orbit.ts';
 import { queryGrid } from './spatial.ts';
 import type { DutyState, WeaponState, World } from './world.ts';
@@ -69,6 +71,7 @@ function fire(w: World, wp: BaseWeapon): boolean {
           if (shove && e.alive[i]) e.slow[i] = Math.max(e.slow[i]!, MACROPHAGE_SHOVE.slow);
         });
       }
+      if (synOn(w, 'acidify')) acidPool(w, e.x[t]!, e.z[t]!);
       return true;
     }
     case 'complement': {
@@ -101,6 +104,7 @@ function fire(w: World, wp: BaseWeapon): boolean {
           if (lull && e.alive[i]) e.slow[i] = Math.max(e.slow[i]!, 2);
         }
       }
+      calciumRing(w);
       return true;
     }
     case 'nets': {
@@ -481,12 +485,27 @@ function updateOrbit(w: World, wp: WeaponState, dt: number): void {
         const reach = hit + ENEMY_DEFS[e.type[i]!]!.radius;
         if (Math.hypot(e.x[i]! - x1, e.z[i]! - z1) >= reach || Math.hypot(e.px[i]! - x0, e.pz[i]! - z0) < reach) continue;
         const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z, d = Math.hypot(dx, dz) || 1;
-        damageEnemy(w, i, dmg * (live && e.mark[i]! > 0 ? PROTEASOME_MARKED : 1), { src: wp.id, knock, kx: dx / d, kz: dz / d });
+        const carried = e.mark[i]! > 0, hurt = dmg * (live && carried ? PROTEASOME_MARKED : 1);
+        damageEnemy(w, i, hurt, { src: wp.id, knock, kx: dx / d, kz: dz / d });
         if (slows && e.alive[i]) e.slow[i] = Math.max(e.slow[i]!, slowFor);
+        if (wp.id === 'proteasome' && carried) chainPulse(w, i, hurt);
+        if (wp.id === 'clathrin' && e.alive[i] && synOn(w, 'endo')) {
+          e.acid[i] = SYN.endo.time;
+          showSynergy(w, 'endo', e.x[i]!, e.z[i]!, 1.0, 0.15);
+        }
       }
     }
   }
   wp.aux = next;
+  if (wp.id === 'clathrin' && synOn(w, 'endo')) {
+    let outer = 0;
+    for (const ring of orbitRings(w, wp)) outer = Math.max(outer, ring.radius);
+    const cnt = queryGrid(w.grid, e.x, e.z, p.x, p.z, outer, w.scratch);
+    for (let c = 0; c < cnt; c++) {
+      const i = w.scratch[c]!;
+      if (e.alive[i]) e.acid[i] = Math.max(e.acid[i]!, SYN.endo.inside);
+    }
+  }
 }
 
 export function updateWeapons(w: World, dt: number): void {
@@ -551,7 +570,13 @@ export function updateProjectiles(w: World, dt: number): void {
         }
         if (e.uid[i] === pr.lastUid[k]) continue;
         const src = pr.kind[k]! >= 3 ? 'gbp' : 'antibody';
-        damageEnemy(w, i, pr.dmg[k]!, { src, mark: pr.mark[k]!, knock: 0.15, kx: pr.vx[k]! * 0.1, kz: pr.vz[k]! * 0.1 });
+        const carried = e.mark[i]! > 0, leashed = e.pin[i]! > 0;
+        let dmg = pr.dmg[k]!, mark = pr.mark[k]!;
+        if (src === 'antibody' && leashed && synOn(w, 'tether')) { dmg *= SYN.tether.mul; showSynergy(w, 'tether', e.x[i]!, e.z[i]!, 1.1, 0.2); }
+        if (src === 'gbp' && synOn(w, 'xeno')) mark = Math.max(mark, SYN.xeno.mark);
+        damageEnemy(w, i, dmg, { src, mark, knock: 0.15, kx: pr.vx[k]! * 0.1, kz: pr.vz[k]! * 0.1 });
+        if (src === 'gbp' && e.alive[i] && synOn(w, 'xeno')) e.slow[i] = Math.max(e.slow[i]!, SYN.xeno.slow);
+        if (src === 'antibody' && carried) chainPulse(w, i, dmg);
         pr.lastUid[k] = e.uid[i]!;
         if (pr.kind[k] === 2 || pr.kind[k] === 4) {
           const hx = e.x[i]!, hz = e.z[i]!, near = queryGrid(w.grid, e.x, e.z, hx, hz, SPLASH_RADIUS, w.scratch);
@@ -583,7 +608,7 @@ const leashable = (type: number): boolean => ENEMY_DEFS[type]!.group === 'viral'
 /** What one beat of a leash deals: the weapon's own numbers, since a zone carries none. */
 function leashDamage(w: World): number {
   const wp = w.weapons.find((x) => x.id === 'tetherin');
-  return tetherin(wp ? stepsOf(wp) : 1).dmg * (wp && hasMod(wp, 'tetherin.heavy') ? 1.6 : 1);
+  return tetherin(wp ? stepsOf(wp) : 1).dmg * (wp && hasMod(wp, 'tetherin.heavy') ? 1.6 : 1) * (synOn(w, 'tether') ? SYN.tether.leash : 1);
 }
 
 /** What one beat of a net deals: the weapon's own numbers, since a zone carries none. */
@@ -604,6 +629,7 @@ export function updateZones(w: World, dt: number): void {
       const plugged = z.kind[k] === 1;
       const bile = z.kind[k] === 2;
       const leash = z.kind[k] === 4;
+      const pool = z.kind[k] === 5;
       if (strike) z.tick[k] = bile ? BILE_TICK : 0.5;
       if (bile && strike) {
         const dx = w.player.x - z.x[k]!, dz = w.player.z - z.z[k]!;
@@ -620,10 +646,15 @@ export function updateZones(w: World, dt: number): void {
           }
           continue;
         }
+        if (pool) {
+          if (strike) damageEnemy(w, i, pumpBeat(w) * SYN.acidify.pool.dmg, { src: 'protonpump', area: true });
+          continue;
+        }
         if (leash) {
           if (ENEMY_DEFS[e.type[i]!]!.group !== 'viral') continue;
           if (e.type[i] !== EnemyType.Boss) e.pin[i] = Math.max(e.pin[i]!, TETHER.pin);
           if (strike) damageEnemy(w, i, leashDamage(w), { src: 'tetherin', area: true });
+          if (strike && e.alive[i] && synOn(w, 'tether')) e.mark[i] = Math.max(e.mark[i]!, SYN.tether.mark * w.stats.markDuration);
           continue;
         }
         if (plugged) {
@@ -643,6 +674,7 @@ export function updateZones(w: World, dt: number): void {
       pushEvent(w, { t: 'plugBreak', x: z.x[k]!, z: z.z[k]!, radius: z.r[k]! });
     }
     if (z.life[k]! <= 0) {
+      if ((z.kind[k] === 0 || z.kind[k] === 3) && z.delay[k]! <= 0) fusionBurst(w, z.x[k]!, z.z[k]!, z.r[k]!, netDamage(w));
       const last = --z.n;
       if (k !== last) {
         z.kind[k] = z.kind[last]!;

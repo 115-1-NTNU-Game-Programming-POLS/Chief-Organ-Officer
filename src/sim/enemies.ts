@@ -31,7 +31,7 @@ export function spawnEnemy(w: World, type: number, x: number, z: number, hpFacto
   e.type[i] = type;
   e.uid[i] = w.nextUid++;
   e.alive[i] = 1;
-  e.mark[i] = 0; e.slow[i] = 0; e.flash[i] = 0; e.pin[i] = 0;
+  e.mark[i] = 0; e.slow[i] = 0; e.flash[i] = 0; e.pin[i] = 0; e.acid[i] = 0;
   e.reformed[i] = reformed ? 1 : 0;
   e.cd[i] = type === EnemyType.Sneezer ? w.rng.range(1, SNEEZER_EVERY) : type === EnemyType.Listeria ? w.rng.range(1, LISTERIA_EVERY) : type === EnemyType.Salmonella ? w.rng.range(1, SALMONELLA_EVERY) : 0;
   return true;
@@ -132,6 +132,7 @@ export function moveEnemies(w: World, dt: number): void {
     if (e.flash[i]! > 0) e.flash[i] = e.flash[i]! - dt;
     if (e.mark[i]! > 0) e.mark[i] = e.mark[i]! - dt;
     if (e.slow[i]! > 0) e.slow[i] = e.slow[i]! - dt;
+    if (e.acid[i]! > 0) e.acid[i] = e.acid[i]! - dt;
     const pinned = e.pin[i]! > 0;
     if (pinned) e.pin[i] = e.pin[i]! - dt;
     const def = ENEMY_DEFS[e.type[i]!]!;
@@ -236,6 +237,6 @@ export function compactEnemies(w: World): void {
     e.x[i] = e.x[last]!; e.z[i] = e.z[last]!; e.px[i] = e.px[last]!; e.pz[i] = e.pz[last]!;
     e.vx[i] = e.vx[last]!; e.vz[i] = e.vz[last]!; e.hp[i] = e.hp[last]!; e.type[i] = e.type[last]!;
     e.uid[i] = e.uid[last]!; e.alive[i] = e.alive[last]!; e.mark[i] = e.mark[last]!; e.slow[i] = e.slow[last]!;
-    e.flash[i] = e.flash[last]!; e.reformed[i] = e.reformed[last]!; e.cd[i] = e.cd[last]!; e.pin[i] = e.pin[last]!;
+    e.flash[i] = e.flash[last]!; e.reformed[i] = e.reformed[last]!; e.cd[i] = e.cd[last]!; e.pin[i] = e.pin[last]!; e.acid[i] = e.acid[last]!;
   }
 }

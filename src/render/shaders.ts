@@ -357,6 +357,21 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           vec2 f = fract(pc) - 0.5 - (hash22(id) - 0.5) * 0.5;
           float dots = smoothstep(0.26, 0.06, length(f)) * step(0.4, hash21(id));
           v = (dots * 1.0 + 0.06) * inside * (1.0 - r * 0.55) * (1.0 - prog) * step(r, 1.0);
+        } else if (kind > 17.5) {               // weapon combination: a rosette of petals turning one way inside a second turning the other, petal count in half
+          float steady = step(prog, -0.5);
+          float pr = clamp(prog, 0.0, 1.0);
+          float grow = mix(0.45 + 0.55 * (1.0 - (1.0 - pr) * (1.0 - pr)), 1.0, steady);
+          float fade = mix((1.0 - pr) * smoothstep(0.0, 0.06, pr), 0.6, steady);
+          float rr = r / grow;
+          float n = max(3.0, floor(vA.y + 0.5));
+          float p1 = pow(abs(cos((ang - uTime * 0.7 - vA.x) * n * 0.5)), 3.0);
+          float p2 = pow(abs(cos((ang + uTime * 1.1 + vA.x * 1.7) * n * 0.5)), 4.0);
+          float lobe1 = 0.5 + 0.38 * p1;
+          float edge1 = smoothstep(0.05, 0.0, abs(rr - lobe1));
+          float edge2 = smoothstep(0.045, 0.0, abs(rr - (0.22 + 0.2 * p2)));
+          float rim = smoothstep(0.03, 0.0, abs(rr - 0.97)) * 0.55;
+          float spark = smoothstep(0.93, 1.0, sin(ang * n * 2.0 + uTime * 3.0)) * smoothstep(0.09, 0.0, abs(rr - lobe1));
+          v = (edge1 * 0.9 + edge2 * 0.8 + rim + spark * 0.8 + (1.0 - rr) * 0.07) * step(rr, 1.0) * fade;
         } else if (kind > 16.5) {               // tetherin: a rim with short stalks that pull inward from it, and a faint fill that fades as the leash lets go
           float rimT = smoothstep(0.06, 0.0, abs(r - 0.94));
           float stalk = smoothstep(0.78, 1.0, cos(ang * 7.0 + 0.4 * sin(uTime * 2.0 + ang * 3.0)));

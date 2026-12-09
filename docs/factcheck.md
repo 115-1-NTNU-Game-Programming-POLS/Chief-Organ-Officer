@@ -155,6 +155,16 @@
 
 遊戲把生命值稱為 ATP，是配合角色形象的遊戲用語，不是醫學或生物學主張；真實的 ATP 耗盡與「受傷」不是同一件事。
 
+### 生化手冊與武器搭配
+
+2026-12-09 起，技能樹多了一個「生化手冊」分頁，收錄八則細胞內機制的知識，對應遊戲裡八組隱藏的武器搭配（見 design.md 第 6 節）。手冊的文字依功能描述，不寫出任何武器的名稱；遊戲介面的其他地方也完全不提搭配存在，玩家只能從戰鬥中的變化與手冊的內容自己對應。查證在 2026-12-09 由獨立的子代理人完成，只讀已開啟的頁面，來源編號對應本文件最後的來源清單；它的結論與本文件的處理如下。
+
+酸性的消化隔間（對應溶酶體與質子幫浦）屬於教科書等級。V 型 ATP 酶是耗用 ATP 的氫離子泵，是維持隔間酸度的主要機器，多數水解酶需要酸性環境才有活性（S1），內體也是逐步酸化後與消化隔間融合（S2）。來源沒有給出 pH 數值，手冊因此不列數字；泵的組裝受養分調控一事來源認為尚未證實，手冊只在限制中帶過。標籤、挑選與切割（泛素標記、泛素連接酶與蛋白酶體）同屬教科書：E3 連接酶決定目標的專一性，以第 48 位離胺酸相連、四個以上的泛素鏈是經典的降解訊號，19S 蓋子辨認鏈、20S 核心切割（S3）。鏈長規則是結構模型，其他接法的鏈多半不是降解訊號，手冊的限制已寫明。打包、融合、分解（自噬體與溶酶體）有扎實的證據：銜接蛋白 p62 與 NBR1 同時結合標籤與 LC3，自噬體經由 STX17、SNAP29、VAMP8 與 HOPS 與消化隔間融合（S4、S6）；不依賴標籤的受體也存在，融合的分子分工仍有爭議，限制中已寫明。貨物的內吞旅程（網格蛋白、質子幫浦與溶酶體）證據扎實但屬間接：內吞囊泡成為早期內體後被氫離子泵逐步酸化，晚期內體再與消化隔間融合（S2），但網格蛋白只是多種內吞途徑之一，泵作用在內體上而不是外被上，手冊的限制已寫明這一點。
+
+其餘四則證據較弱，手冊都以限制說明。含氧化酶的小胞器的維修與清理（過氧化物酶體與泛素連接酶）：PEX2、PEX10、PEX12 構成的 RING 型 E3 連接酶把匯入受體 PEX5 接上單一泛素以便回收（S15），氧化壓力下由 ATM 活化的路徑可使 PEX5 被標籤修飾並引發整個胞器被清除（S14）；後者只在培養細胞以 0.4 mM 過氧化氫的條件下看到，沒有動物證據。釘在膜上的病毒顆粒（Tetherin 與泛素連接酶）：Tetherin 的尾部可結合 AP-2 與 AP-1，宿主 E3 BCA2 可把被釘住的病毒顆粒送進晚期內體，KSHV 的 K5 把泛素接在 Tetherin 上使其被降解（S9）；HIV 的 Vpu 是否直接使 Tetherin 被泛素化仍未證實，被釘住的病毒顆粒最終去向也有爭議，多數實驗使用過量表現的細胞（S10、S11），限制中已寫明。胞質中的細菌與誘導型 GTP 酶（GBP、泛素標記與自噬體）：GBP 會聚集到胞質細菌與受損的液泡上、破壞膜，帶有 GBP 的液泡常被泛素化並依賴 p62（S7）；證據主要來自小鼠，另有人類 GBP1 對 A 群鏈球菌的摘要證據（只讀到摘要），GBP 同時驅動發炎體，與清除途徑有張力（S8）。鈣訊號與消化隔間的增生（鈣離子波與溶酶體）：消化隔間膜上的 TRPML1 通道釋放鈣，活化鈣調神經磷酸酶，使 TFEB 進入細胞核並啟動消化隔間與回收相關基因（S16）；證據來自培養細胞與小鼠肌肉，活化機制未明，也不是內質網的 IP3 受體所產生的鈣波，鈣波最完整的紀錄在神經元（S19）。
+
+遊戲裡的效果是抽象，不主張任何生物事實：質子幫浦區內的溶酶體傷害 ×1.8 並留下酸液、帶標籤的敵人被打中時把標籤與部分傷害傳給 2 單位內的鄰居、網在存續結束時以 24 倍傷害炸開、GBP 命中的敵人被標記並減速而死後留下一張網、網格蛋白命中或籠內的敵人在 3 秒內被溶酶體與酸液多傷 2.2 倍、鈣離子波同時引發溶酶體的環形攻擊、被拴住的敵人持續被標記且連接酶對其傷害 ×6、被過氧化物酶體擋下的顆粒變成一發連接酶射出，這些都只是借用機制的主題。唯一對照的是方向：酸化使分解變強、標籤使目標被處理、融合使內容物被分解、內吞使貨物通往酸性隔間、鈣訊號連到消化隔間、被拴住的病毒被標籤處理、胞質細菌被標籤並交給自噬、受體回收與標籤有關。
+
 ## 需要負責人決定的項目
 
 下列幾項不是已確認的錯誤，而是取捨或查證缺口，處理方式請負責人決定。
@@ -257,4 +267,21 @@
 - 人類 NAIP 與沙門氏菌（Reyes Ruiz 等人 2017）：https://pmc.ncbi.nlm.nih.gov/articles/PMC5740664
 - Tetherin 拴住病毒（Perez-Caballero 等人 2009）：https://pmc.ncbi.nlm.nih.gov/articles/PMC2844890
 - Tetherin 綜述（Evans 等人 2010）：https://pmc.ncbi.nlm.nih.gov/articles/PMC2956607
-
+- V 型 ATP 酶（Collins 與 Forgac 2020）（S1）：https://pmc.ncbi.nlm.nih.gov/articles/PMC7508768
+- 內體成熟（Huotari 與 Helenius 2011）（S2）：https://pmc.ncbi.nlm.nih.gov/articles/PMC3181477
+- 泛素與蛋白酶體（Kleiger 與 Mayor 2014）（S3）：https://pmc.ncbi.nlm.nih.gov/articles/PMC4037451
+- p62 與 LC3（Johansen 與 Lamark 2011）（S4）：https://pmc.ncbi.nlm.nih.gov/articles/PMC3060413
+- 自噬體與消化隔間的融合（Ke 2024）（S6）：https://pmc.ncbi.nlm.nih.gov/articles/PMC10968809
+- 干擾素誘導的 GTP 酶（Rafeld 等人 2021）（S7）：https://pmc.ncbi.nlm.nih.gov/articles/PMC8286824
+- GBP 與胞質細菌（Mitchell 與 Isberg 2017）（S8）：https://pmc.ncbi.nlm.nih.gov/articles/PMC5562164
+- BST-2 綜述（Evans 等人 2010）（S9）：https://pmc.ncbi.nlm.nih.gov/articles/PMC2956607
+- Tetherin 與內吞（Lau 等人 2011）（S10）：https://pmc.ncbi.nlm.nih.gov/articles/PMC3196438
+- Vpu 與 Tetherin（Mitchell 等人 2009）（S11）：https://pmc.ncbi.nlm.nih.gov/articles/PMC2679223
+- 過氧化物酶體的鈣（Sargsyan 等人 2022，未採用，只作為排除鈣與過氧化物酶體搭配的依據）（S12）：https://www.frontiersin.org/journals/cell-and-developmental-biology/articles/10.3389/fcell.2022.992235/full
+- 鈣與活性氧（Gorlach 等人 2015，同上）（S13）：https://pmc.ncbi.nlm.nih.gov/articles/PMC4556774
+- ATM 與過氧化物酶體自噬（Zhang 等人 2015）（S14）：https://pmc.ncbi.nlm.nih.gov/articles/PMC4589490
+- 過氧化物酶體匯入（Skowyra 等人 2023）（S15）：https://pmc.ncbi.nlm.nih.gov/articles/PMC10957506
+- TRPML1、鈣調神經磷酸酶與 TFEB（Medina 與 Ballabio 2015）（S16）：https://pmc.ncbi.nlm.nih.gov/articles/PMC4502748
+- TBC1D9 與鈣（Nozawa 等人 2020，未採用）（S17）：https://pmc.ncbi.nlm.nih.gov/articles/PMC7005872
+- 果蠅 V 型 ATP 酶缺失與融合（Mauvezin 等人 2015，作為限制）（S18）：https://pmc.ncbi.nlm.nih.gov/articles/PMC4428688
+- 鈣波（Ross 2012）（S19）：https://pmc.ncbi.nlm.nih.gov/articles/PMC4501263

@@ -3,11 +3,12 @@ import {
   MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, MOD_MIN_LEVEL, modCount, MODS, PERK_IDS, STRONG_WEAPON_IDS, stepsOf,
   UPGRADES_PER_DECISION, weaponSlotsUsed, WEAPON_TRACKS, type BaseWeaponId, type DutyId, type Steps, type TrackDef, type WeaponId, type World,
 } from '../sim/index.ts';
+import { MANUAL, MANUAL_ORDER } from './manual.ts';
 import {
   ADVANCE_TEXT, characterView, DECISION_TEXT, decisionCost, DUTIES, DUTY_MOD_TEXT, ICONS, MOD_AXIS, MOD_TEXT, PERKS, routeRange, TIER_NAMES, trackName, WEAPONS,
 } from './text.ts';
 
-export type TabId = 'overview' | 'weapons' | 'duties' | 'perks' | 'advance' | 'decisions';
+export type TabId = 'overview' | 'weapons' | 'duties' | 'perks' | 'advance' | 'decisions' | 'manual';
 
 export interface TreeNode {
   title: string;
@@ -30,6 +31,8 @@ export interface TreeRoot {
   body: string;
   /** How the numbers grow from the first level to the last. */
   growth?: string;
+  /** Where the evidence stops, for the handbook. */
+  note?: string;
   badge: string;
   state: 'owned' | 'open' | 'locked';
   /** The character that owns this advancement path. */
@@ -37,7 +40,8 @@ export interface TreeRoot {
   branches: TreeBranch[];
 }
 
-export interface TreeTab { id: TabId; label: string; intro: string; lines: string[]; roots: TreeRoot[] }
+/** `plain` tabs are read, not earned: no taken, open or locked marks. */
+export interface TreeTab { id: TabId; label: string; intro: string; lines: string[]; roots: TreeRoot[]; plain?: boolean }
 
 const n = (x: number, digits = 1): string => String(Math.round(x * 10 ** digits) / 10 ** digits);
 
@@ -258,12 +262,27 @@ function overviewTab(): TreeTab {
       `勤務欄 ${MAX_DUTIES} 格，每項有 1 到 4 條升級路線，升一級後（Lv ${DUTY_MOD_MIN_LEVEL} 起）可選改造，每項最多 ${MAX_MODS_PER_DUTY} 項。被動能力 ${PERK_IDS.length} 種，每種最高 Lv ${MAX_PERK_LEVEL}。`,
       `角色在 Lv ${ADVANCE_AT[0]} 轉職、Lv ${ADVANCE_AT[1]} 進階，選定後不能更改。`,
       `同一種武器打得越多，敵人對它的抵抗力越高，所以混搭不同的武器通常比只練一把更穩。`,
+      `生化手冊整理細胞內各種機制的背景知識，可隨時翻閱。`,
     ],
     roots: [],
   };
 }
 
 /** Every upgrade direction in the game, with what the walker already carries marked; a pure function of the world, so the screen cannot drift from the rules. */
+/** The handbook reads the same whatever the walker carries, so it cannot show which chapters matter to the current build. */
+function manualTab(): TreeTab {
+  return {
+    id: 'manual',
+    label: '生化手冊',
+    intro: '細胞裡的構造很少單獨運作。這裡整理幾組常被一起討論的機制，內容依據文獻，證據的強弱與限制寫在每一則的末尾。',
+    lines: [],
+    plain: true,
+    roots: MANUAL_ORDER.map((id): TreeRoot => ({
+      key: id, icon: '', title: MANUAL[id].title, tag: MANUAL[id].tag, body: MANUAL[id].body, note: MANUAL[id].limits, badge: '', state: 'open', branches: [],
+    })),
+  };
+}
+
 export function buildTree(w: World): TreeTab[] {
-  return [overviewTab(), weaponTab(w), dutyTab(w), perkTab(w), advanceTab(w), decisionTab(w)];
+  return [overviewTab(), weaponTab(w), dutyTab(w), perkTab(w), advanceTab(w), decisionTab(w), manualTab()];
 }

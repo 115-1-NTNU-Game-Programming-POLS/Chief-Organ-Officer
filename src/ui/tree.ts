@@ -21,7 +21,7 @@ type Diagram = { root: Point; leaves: Point[]; links: Link[]; height: number; tr
 const STATE = { taken: '已取得', open: '可取得', locked: '未解鎖' } as const;
 const TAB_ICONS: Record<TabId, string> = {
   overview: ICONS.advance!, weapons: ICONS.macrophage!, duties: ICONS.summon!,
-  perks: ICONS.speed!, advance: ICONS.advance!, decisions: ICONS.heal!,
+  perks: ICONS.speed!, advance: ICONS.advance!, decisions: ICONS.heal!, manual: ICONS.present!,
 };
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -32,10 +32,10 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, css = '', label?
   return el;
 }
 
-function fromRoot(r: TreeRoot): Skill {
+function fromRoot(r: TreeRoot, plain = false): Skill {
   return {
-    key: r.key, title: r.title, tag: r.badge || undefined, icon: r.icon,
-    state: r.state === 'owned' ? 'taken' : r.state, detail: r,
+    key: r.key, title: r.title, tag: r.badge || (plain ? r.tag : undefined), icon: r.icon || undefined,
+    state: plain ? undefined : r.state === 'owned' ? 'taken' : r.state, detail: r,
   };
 }
 
@@ -300,12 +300,12 @@ export class TreeView {
       const character = roots[0]!.character!;
       diagram = progress({ key: character.key, title: character.title, icon: character.icon, detail: { title: character.title, body: tab.intro } }, roots);
     } else {
-      diagram = canopy(stem, tab.roots.map(fromRoot));
+      diagram = canopy(stem, tab.roots.map((r) => fromRoot(r, tab.plain)));
     }
 
     if (tools.childElementCount) stage.append(tools);
     stage.append(viewport);
-    if (tab.id !== 'overview') {
+    if (tab.id !== 'overview' && !tab.plain) {
       const legend = element('div', 'tlegend');
       for (const state of ['taken', 'open', 'locked'] as const) legend.append(element('span', state, STATE[state]));
       stage.append(legend);

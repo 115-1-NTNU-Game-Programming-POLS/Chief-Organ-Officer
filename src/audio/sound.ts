@@ -188,6 +188,9 @@ export class Sound {
         case 'ring':
           if (this.ready_('ring', 100)) { this.tone('sine', 150, 55, 0.45, 0.16); this.burst('lowpass', 900, 150, 0.35, 0.08); }
           break;
+        case 'synergy':
+          if (this.ready_('synergy', 140)) for (const [i, f] of [660 + e.id * 40, 990 + e.id * 60].entries()) this.tone('sine', f, f * 1.02, 0.28, 0.05, i * 0.06);
+          break;
         case 'plugBreak':
           if (this.ready_('plugBreak', 120)) { this.burst('highpass', 1400, 600, 0.22, 0.12); this.tone('triangle', 330, 90, 0.2, 0.08); }
           break;

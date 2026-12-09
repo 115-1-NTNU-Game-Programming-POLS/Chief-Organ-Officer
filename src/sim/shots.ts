@@ -2,6 +2,7 @@ import { PLAYER_RADIUS, SHOT_DAMAGE, SHOT_LIFE, SHOT_RADIUS, SHOT_SPEED } from '
 import { hurtPlayer } from './combat.ts';
 import { CAUSE, PEROXISOME_HEAL, hasMod } from './data.ts';
 import { barrelAngle, orbitHit, shieldRings } from './orbit.ts';
+import { reflectShot } from './combos.ts';
 import { contactScale } from './difficulty.ts';
 import { hpMax, type World } from './world.ts';
 
@@ -60,6 +61,7 @@ export function updateShots(w: World, dt: number): void {
     if (blocked) {
       gone = true;
       if (catalase) p.hp = Math.min(hpMax(w), p.hp + PEROXISOME_HEAL);
+      reflectShot(w, s.x[i]!, s.z[i]!);
       w.events.push({ t: 'hit', x: s.x[i]!, z: s.z[i]!, marked: false, immune: false });
     } else if (dx * dx + dz * dz < touch * touch) {
       // A droplet that lands during the hit protection window is spent, not saved for later.

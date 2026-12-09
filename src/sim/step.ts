@@ -7,6 +7,7 @@ import { updateBlasts, updateBoss } from './boss.ts';
 import { hpMax, updateLoan, updateRest, updateTimers } from './loan.ts';
 import { compactEnemies, moveEnemies, updateReforms, updateSpawner } from './enemies.ts';
 import { updateAdaptation, updateGems } from './progression.ts';
+import { activeSynergies } from './synergy.ts';
 import { updateShots } from './shots.ts';
 import { updateLandmarks } from './landmarks.ts';
 import { updateTerrain } from './terrain.ts';
@@ -56,6 +57,8 @@ export function stepWorld(w: World, input: Input): void {
   if (w.stats.regen > 0) p.hp = Math.min(hpMax(w), p.hp + w.stats.regen * DT);
 
   updateTimers(w, DT);
+  w.syn = activeSynergies(w) & ~w.synOff;
+  for (let k = 0; k < w.synCd.length; k++) if (w.synCd[k]! > 0) w.synCd[k] = w.synCd[k]! - DT;
   updateLoan(w, DT);
   updateRest(w, DT);
   updateTerrain(w);

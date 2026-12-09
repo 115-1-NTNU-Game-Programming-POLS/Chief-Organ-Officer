@@ -3,14 +3,14 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import {
-  ADVANCE_DEF, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, DT, EnemyType, HELPER_RADIUS, hasMod, LANDMARK_LIFE, LANDMARK_MAX, LANDMARK_RADIUS, LANES, protonpump, REST_STAND, stepsOf, type CharacterId, type SimEvent, type World,
+  ADVANCE_DEF, SYNERGY_IDS, CELL_RADIUS, CHARACTER_DEFS, CHARACTER_IDS, DT, EnemyType, HELPER_RADIUS, hasMod, LANDMARK_LIFE, LANDMARK_MAX, LANDMARK_RADIUS, LANES, protonpump, REST_STAND, stepsOf, type CharacterId, type SimEvent, type World,
 } from '../sim/index.ts';
 import { barrelAngle, isOrbit, orbitBaseHit, orbitHit, orbitRings, orbitSpin } from '../sim/orbit.ts';
 import { createMitochondrion, STATION_MODELS } from './organelle.ts';
 import { createAvatar, type Avatar } from './avatar.ts';
 import { createContactShadow, createMembrane } from './cellscape.ts';
 import { DualBloomPass } from './dualbloom.ts';
-import { Fx, LANDMARK_COLORS, skinColor } from './fx.ts';
+import { Fx, LANDMARK_COLORS, SYNERGY_LOOK, skinColor } from './fx.ts';
 import { createHazardLayer } from './hazard.ts';
 import { createInstancedLayer, type InstancedLayer } from './instanced.ts';
 import {
@@ -467,6 +467,7 @@ export class GameRenderer {
       const life = z.life[i]!;
       const prog = life > 0.8 ? 0.2 : 0.2 + 0.8 * (1 - life / 0.8);
       if (z.kind[i] === 2) continue;
+      if (z.kind[i] === 5) { put(9, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, 0, Math.min(1, life / 0.7) * (z.delay[i]! > 0 ? 0.4 : 0.85), [0.85, 1.0, 0.25]); continue; }
       if (z.kind[i] === 4) put(17, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, life < 0.6 ? 1 - life / 0.6 : 0, z.delay[i]! > 0 ? 0.5 : 1.0, leashColor);
       else if (z.kind[i] === 1) put(6, z.x[i]!, z.z[i]!, z.r[i]!, z.hpMax[i]! > 0 ? 1 - Math.max(0, z.hp[i]!) / z.hpMax[i]! : 0, 0, life < 0.6 ? 1 - life / 0.6 : 0, 1.0, [1.0, 0.28, 0.4]);
       else put(3, z.x[i]!, z.z[i]!, z.r[i]!, 0, 0, prog, z.delay[i]! > 0 ? 0.5 : 1.0, netColor);
@@ -475,6 +476,13 @@ export class GameRenderer {
       if (wp.id !== 'protonpump' || w.timers.disarm > 0) continue;
       const radius = protonpump(stepsOf(wp)).radius * w.stats.area * (hasMod(wp, 'protonpump.wide') ? 1.35 : 1);
       put(9, px, pz, radius, 0, 0, 0, 1.0, skinColor(wp.skin, [1.0, 0.55, 0.25]));
+    }
+    let ring = 0;
+    for (const [k] of SYNERGY_IDS.entries()) {
+      if ((w.syn & (1 << k)) === 0) continue;
+      const look = SYNERGY_LOOK[k]!;
+      put(18, px, pz, 1.25 + 0.3 * ring, k * 0.8, look.petals, -1, this.fx.reduceFlash ? 0.3 : 0.55, look.color);
+      ring++;
     }
     if (CHARACTER_DEFS[w.character].run && w.player.run > 0.01) put(11, px, pz, 1.4, 0, 0, w.player.run, 1.0, w.character === 'dnap' ? [0.5, 0.75, 1.0] : [1.0, 0.62, 0.3]);
     if (w.ward > 0) put(10, w.player.x, w.player.z, 1.9, 0, 0, 0, 1.0, [0.45, 0.9, 1.0]);

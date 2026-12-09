@@ -6,15 +6,15 @@ function full(): World {
   const w = createGame(11);
   chooseCard(w, 0);
   w.weapons.length = 0;
-  for (const id of ['macrophage', 'inflammation', 'nets', 'proteasome'] as const) applyCard(w, { kind: 'weapon', id, isNew: true });
+  for (const id of ['macrophage', 'inflammation', 'nets', 'proteasome', 'gbp'] as const) applyCard(w, { kind: 'weapon', id, isNew: true });
   w.draws = 3;
   return w;
 }
 
 describe('the weapon slots', () => {
-  it('hold four base weapons', () => {
-    expect(MAX_WEAPONS).toBe(4);
-    expect(weaponSlotsUsed(full())).toBe(4);
+  it('hold five base weapons', () => {
+    expect(MAX_WEAPONS).toBe(5);
+    expect(weaponSlotsUsed(full())).toBe(5);
   });
 
   it('stop offering new weapons once they are full, even to find a marking weapon', () => {
@@ -45,14 +45,14 @@ describe('the weapon slots', () => {
     expect(seen.has('cytokine')).toBe(true);
     expect(seen.has('cortisol')).toBe(true);
     applyCard(w, { kind: 'decision', id: 'cytokine' });
-    expect(w.weapons.length).toBe(5);
-    expect(weaponSlotsUsed(w)).toBe(4);
+    expect(w.weapons.length).toBe(6);
+    expect(weaponSlotsUsed(w)).toBe(5);
   });
 
-  it('do not let the supplement card add a fifth base weapon', () => {
+  it('do not let the supplement card add a sixth base weapon', () => {
     const w = full();
     applyCard(w, { kind: 'decision', id: 'doctor' });
-    expect(weaponSlotsUsed(w)).toBe(4);
+    expect(weaponSlotsUsed(w)).toBe(5);
     expect(w.weapons.some((x) => x.id === 'antibody')).toBe(false);
   });
 });

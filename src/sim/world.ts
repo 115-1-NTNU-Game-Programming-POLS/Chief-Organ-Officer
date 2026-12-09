@@ -29,6 +29,7 @@ export type SimEvent =
   | { t: 'bossDown'; x: number; z: number }
   | { t: 'blast'; x: number; z: number; radius: number }
   | { t: 'plugBreak'; x: number; z: number; radius: number }
+  | { t: 'synergy'; id: number; x: number; z: number; radius: number }
   | { t: 'pulse'; x: number; z: number; radius: number; tone: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7; skin?: number }
   | { t: 'advance'; x: number; z: number; skin: number }
   | { t: 'summon'; x: number; z: number }
@@ -86,6 +87,8 @@ export interface Enemies {
   cd: Float32Array;
   /** Seconds a leash still holds the enemy where it is. */
   pin: Float32Array;
+  /** Seconds the enemy stays acidified after a cage closed on it (only with the matching weapon combination). */
+  acid: Float32Array;
 }
 
 export interface Gems {
@@ -302,6 +305,12 @@ export interface World {
   spawnAcc: number;
   burstAcc: number;
   nextUid: number;
+  /** Bits of the weapon combinations that are complete right now, refreshed at the start of every tick; see synergy.ts. */
+  syn: number;
+  /** Combination bits held off, so a balance run or a test can set a build against itself without the combination. */
+  synOff: number;
+  /** Seconds before each combination may show or trigger its burst again, by combination index. */
+  synCd: Float32Array;
   events: SimEvent[];
   scratch: Int32Array;
 }
@@ -320,7 +329,7 @@ function createEnemies(): Enemies {
     n: 0, x: new Float32Array(n), z: new Float32Array(n), px: new Float32Array(n), pz: new Float32Array(n),
     vx: new Float32Array(n), vz: new Float32Array(n), hp: new Float32Array(n), type: new Uint8Array(n),
     uid: new Uint32Array(n), alive: new Uint8Array(n), mark: new Float32Array(n), slow: new Float32Array(n),
-    flash: new Float32Array(n), reformed: new Uint8Array(n), cd: new Float32Array(n), pin: new Float32Array(n),
+    flash: new Float32Array(n), reformed: new Uint8Array(n), cd: new Float32Array(n), pin: new Float32Array(n), acid: new Float32Array(n),
   };
 }
 
@@ -402,6 +411,9 @@ export function createWorld(seed: number): World {
     spawnAcc: 0,
     burstAcc: 20,
     nextUid: 1,
+    syn: 0,
+    synOff: 0,
+    synCd: new Float32Array(16),
     events: [],
     scratch: new Int32Array(160),
   };

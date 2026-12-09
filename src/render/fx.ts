@@ -20,6 +20,18 @@ const SKIN_COLORS: readonly Rgb[] = [
   [1, 1, 1], [0.3, 1.0, 0.6], [1.0, 0.8, 0.3], [1.0, 0.35, 0.8], [0.4, 0.75, 1.0], [0.7, 0.5, 1.0], [1.0, 0.3, 0.3], [0.7, 1.0, 0.3], [1.0, 1.0, 1.0],
 ];
 /** Landmark colours in the order of LANDMARK_KINDS: Golgi, lysosome, ER chaperone. */
+/** How each weapon combination looks, in the order of SYNERGY_IDS: the colour and petal count of its rosette. */
+export const SYNERGY_LOOK: ReadonlyArray<{ color: Rgb; petals: number }> = [
+  { color: [0.85, 1.0, 0.25], petals: 6 },
+  { color: [0.7, 0.45, 1.0], petals: 5 },
+  { color: [0.3, 1.0, 0.65], petals: 8 },
+  { color: [1.0, 0.55, 0.85], petals: 7 },
+  { color: [1.0, 0.7, 0.2], petals: 6 },
+  { color: [0.35, 0.85, 1.0], petals: 9 },
+  { color: [1.0, 0.85, 0.35], petals: 5 },
+  { color: [1.0, 0.45, 0.4], petals: 7 },
+];
+
 export const LANDMARK_COLORS: readonly Rgb[] = [[1.0, 0.4, 0.8], [1.0, 0.8, 0.3], [0.4, 0.75, 1.0]];
 export const skinColor = (skin: number, fallback: Rgb): Rgb => (skin > 0 ? SKIN_COLORS[skin] ?? fallback : fallback);
 
@@ -225,6 +237,14 @@ export class Fx {
         case 'loan':
           this.flashLight(this.playerX, this.playerZ, e.phase === 'pulse' ? [0.35, 1.0, 0.8] : [1.0, 0.8, 0.3], e.phase === 'pulse' ? 14 : 10, 0.4);
           break;
+        case 'synergy': {
+          const look = SYNERGY_LOOK[e.id];
+          if (!look) break;
+          this.emit(e.x, 0.5, e.z, Math.round(18 * rf), 5, 0.6, 0.25, look.color, 1.1, 1);
+          this.addTransient({ kind: 18, x: e.x, z: e.z, radius: Math.max(1.2, e.radius), dir: e.id * 0.8, half: look.petals, t: 0, dur: 0.75, follow: false, color: look.color });
+          this.flashLight(e.x, e.z, look.color, 8, 0.25);
+          break;
+        }
         case 'plugBreak': {
           const c: Rgb = [1.0, 0.36, 0.45];
           this.emit(e.x, 0.6, e.z, 34, 6, 0.7, 0.3, c, 1.2, 2);
