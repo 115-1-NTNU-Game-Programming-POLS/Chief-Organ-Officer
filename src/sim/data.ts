@@ -561,6 +561,8 @@ export const PUMP_BURST = { every: 4, radius: 1.7, damage: 2.5 } as const;
 export const PUMP_SLOW = 0.6;
 /** The shove mod of the lysosome throws enemies this many times as far and leaves them slowed for this many seconds. */
 export const MACROPHAGE_SHOVE = { knock: 2.2, slow: 1 } as const;
+/** The ring mod of the lysosome is a nova hugging the cell: every direction at full damage, but this much of the reach and this much more of the knock. */
+export const MACROPHAGE_NOVA = { range: 0.7, knock: 1.6 } as const;
 /** The counter-rotating ring of the proteasome sits this much further out and turns this much slower. */
 export const PROTEASOME_OUTER = { radius: 1.6, spin: 0.75 } as const;
 

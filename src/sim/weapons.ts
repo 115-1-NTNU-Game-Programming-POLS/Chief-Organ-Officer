@@ -6,7 +6,7 @@ const PLUG_SLOW = 0.6;
 const PLUG_DAMAGE = 1;
 import { contactScale, hpScale } from './difficulty.ts';
 import {
-  ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, chaperone, CLATHRIN_COAT_SLOW, complement, cortisol, cough, cytokine, ENEMY_DEFS, fever, hasDutyMod, hasMod, inflammation, isStrong, macrophage, MACROPHAGE_SHOVE, nets, ORBIT_SHOVE, plug, present,
+  ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, chaperone, CLATHRIN_COAT_SLOW, complement, cortisol, cough, cytokine, ENEMY_DEFS, fever, hasDutyMod, hasMod, inflammation, isStrong, macrophage, MACROPHAGE_NOVA, MACROPHAGE_SHOVE, nets, ORBIT_SHOVE, plug, present,
   PLUG_WALL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, summon, gbp, GBP_PIERCE, GBP_REACH, TETHER, tetherin, EnemyType,
   stepsOf, type BaseWeaponId, type DutyModId, type ModId, type StrongWeaponId, type Steps,
 } from './data.ts';
@@ -55,11 +55,12 @@ function fire(w: World, wp: BaseWeapon): boolean {
   const p = w.player, e = w.enemies, s = w.stats, lv = stepsOf(wp), skin = wp.skin;
   switch (wp.id) {
     case 'macrophage': {
-      const b = macrophage(lv), range = b.range * s.area * (hasMod(wp, 'macrophage.reach') ? 1.35 : 1);
       const ring = hasMod(wp, 'macrophage.ring');
+      const b = macrophage(lv), range = b.range * s.area * (hasMod(wp, 'macrophage.reach') ? 1.35 : 1) * (ring ? MACROPHAGE_NOVA.range : 1);
       const shove = hasMod(wp, 'macrophage.shove');
       const half = ring ? Math.PI : b.half;
-      const dmg = b.dmg * (hasMod(wp, 'macrophage.acid') ? 1.4 : 1) * (ring ? 0.85 : 1);
+      const dmg = b.dmg * (hasMod(wp, 'macrophage.acid') ? 1.4 : 1);
+      const knock = b.knock * (shove ? MACROPHAGE_SHOVE.knock : 1) * (ring ? MACROPHAGE_NOVA.knock : 1);
       const t = nearestEnemy(w, p.x, p.z, range + 1.5);
       if (t < 0) return false;
       const dir = Math.atan2(e.z[t]! - p.z, e.x[t]! - p.x);
@@ -67,7 +68,7 @@ function fire(w: World, wp: BaseWeapon): boolean {
       for (const d of swings) {
         pushEvent(w, { t: 'swing', x: p.x, z: p.z, dir: d, range, half, skin });
         hitCone(w, d, range, half, (i, nx, nz) => {
-          damageEnemy(w, i, dmg, { src: 'macrophage', knock: b.knock * (shove ? MACROPHAGE_SHOVE.knock : 1), kx: nx, kz: nz });
+          damageEnemy(w, i, dmg, { src: 'macrophage', knock, kx: nx, kz: nz });
           if (shove && e.alive[i]) e.slow[i] = Math.max(e.slow[i]!, MACROPHAGE_SHOVE.slow);
         });
       }

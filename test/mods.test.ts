@@ -66,12 +66,12 @@ function probe(id: BaseWeaponId, mods: readonly ModId[]): Probe {
   switch (id) {
     case 'macrophage': {
       const w = armed(id, mods, 3);
-      const spots = [polar(1.5, 0), polar(4.4, 0), polar(2, 180)];
+      const spots = [polar(1.5, 0), polar(4.4, 0), polar(2, 180), polar(3.4, 0)];
       const ids = spots.map(([x, z]) => put(w, x!, z!));
       const hp0 = ids.map((i) => w.enemies.hp[i]!);
       tick(w);
       const hit = ids.map((i, k) => hp0[k]! - w.enemies.hp[i]!);
-      return { near: hit[0]!, far: hit[1]!, behind: hit[2]!, swings: count(w, 'swing'), cd: w.weapons[0]!.cd, push: w.enemies.vx[ids[0]!]!, slow: w.enemies.slow[ids[0]!]! };
+      return { near: hit[0]!, far: hit[1]!, behind: hit[2]!, mid: hit[3]!, swings: count(w, 'swing'), cd: w.weapons[0]!.cd, push: w.enemies.vx[ids[0]!]!, slow: w.enemies.slow[ids[0]!]! };
     }
     case 'complement': {
       const w = armed(id, mods, 3);
@@ -187,7 +187,7 @@ const base: Record<BaseWeaponId, Probe> = Object.fromEntries(BASE_WEAPON_IDS.map
 const EXPECT: Record<ModId, (m: Probe, b: Probe) => boolean> = {
   'macrophage.acid': (m, b) => m.near > b.near * 1.3,
   'macrophage.reach': (m, b) => m.far > 0 && b.far === 0,
-  'macrophage.ring': (m, b) => m.behind > 0 && b.behind === 0 && m.near < b.near,
+  'macrophage.ring': (m, b) => m.behind > 0 && b.behind === 0 && b.mid > 0 && m.mid === 0 && m.near >= b.near && m.push > b.push * 1.4,
   'macrophage.twin': (m, b) => m.behind > 0 && b.behind === 0 && m.swings === 2 && m.near >= b.near,
   'macrophage.rapid': (m, b) => m.cd < b.cd * 0.8,
   'complement.fan': (m, b) => m.beams === 3 && b.beams === 1 && m.side38 > 0 && b.side38 === 0,
