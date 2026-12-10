@@ -43,20 +43,27 @@ interface Stored {
   crystals: number;
   levels: MetaLevels;
   mastery: MasteryLevels;
+  /** Seconds of the longest run survived. A record only ever goes up, so it is merged by taking the larger, never replaced. */
+  best: number;
 }
 
+type Raw = { crystals?: unknown; levels?: unknown; mastery?: unknown; best?: unknown };
+
+const count = (v: unknown): number => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(0, n) : 0;
+};
+
 /** Whatever was stored, or came from the cloud, as valid state. */
-export function normalise(raw: { crystals?: unknown; levels?: unknown; mastery?: unknown } | null | undefined): Stored {
-  const crystals = Number(raw?.crystals);
-  return { crystals: Number.isFinite(crystals) ? Math.max(0, Math.floor(crystals)) : 0, levels: sanitizeMeta(raw?.levels), mastery: sanitizeMastery(raw?.mastery) };
+export function normalise(raw: Raw | null | undefined): Stored {
+  return { crystals: Math.floor(count(raw?.crystals)), levels: sanitizeMeta(raw?.levels), mastery: sanitizeMastery(raw?.mastery), best: count(raw?.best) };
 }
 
 function read(): Stored {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { crystals?: unknown; levels?: unknown; mastery?: unknown } | null;
-    return normalise(raw);
+    return normalise(JSON.parse(localStorage.getItem(KEY) ?? 'null') as Raw | null);
   } catch {
-    return { crystals: 0, levels: emptyMeta(), mastery: emptyMastery() };
+    return { crystals: 0, levels: emptyMeta(), mastery: emptyMastery(), best: 0 };
   }
 }
 
@@ -77,6 +84,11 @@ export class MetaStore {
     return { ...this.state.mastery };
   }
 
+  /** Seconds of the longest run survived, from this browser or any save it has loaded. */
+  get best(): number {
+    return this.state.best;
+  }
+
   /** Levels bought so far, across every upgrade. */
   get owned(): number {
     return META_DEFS.reduce((sum, d) => sum + this.state.levels[d.id], 0);
@@ -84,13 +96,24 @@ export class MetaStore {
 
   /** What is stored, as the cloud keeps it. */
   snapshot(): Stored {
-    return { crystals: this.state.crystals, levels: { ...this.state.levels }, mastery: { ...this.state.mastery } };
+    return { crystals: this.state.crystals, levels: { ...this.state.levels }, mastery: { ...this.state.mastery }, best: this.state.best };
   }
 
-  /** Replaces what is stored with a save from the cloud. */
+  /** Replaces what is stored with a save from the cloud, except the record: the longest run survives on either side. */
   restore(saved: Stored): void {
+    const mine = this.state.best;
     this.state = normalise(saved);
+    this.state.best = Math.max(this.state.best, mine);
     this.save();
+  }
+
+  /** Remembers a run's length when it beats the record, and says whether it did. */
+  noteBest(seconds: number): boolean {
+    this.state = read();
+    if (!(seconds > this.state.best)) return false;
+    this.state.best = seconds;
+    this.save();
+    return true;
   }
 
   /** Returns false when the mastery is maxed out or too expensive. */

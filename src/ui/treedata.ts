@@ -78,7 +78,7 @@ function growth(rows: Row[], last: number): string {
   return `Lv 1 → Lv ${last}：${parts.join('，')}`;
 }
 
-function weaponTab(w: World, m: MasteryLevels): TreeTab {
+function weaponTab(w: World, m: MasteryLevels, ref: boolean): TreeTab {
   const full = weaponSlotsUsed(w) >= MAX_WEAPONS;
   const roots: TreeRoot[] = [];
   for (const id of [...BASE_WEAPON_IDS, ...STRONG_WEAPON_IDS] as WeaponId[]) {
@@ -113,7 +113,7 @@ function weaponTab(w: World, m: MasteryLevels): TreeTab {
       body: t.body,
       growth: strong ? growth(STRONG_ROWS[id as 'cytokine' | 'cortisol'], MAX_WEAPON_LEVEL + masteryRoom(m[id], id)) : undefined,
       mastery: id,
-      badge: own ? `Lv ${own.level}` : strong ? '決策卡' : full ? '欄位已滿' : '未取得',
+      badge: ref ? (strong ? '決策卡' : '武器') : own ? `Lv ${own.level}` : strong ? '決策卡' : full ? '欄位已滿' : '未取得',
       state: own ? 'owned' : !strong && full ? 'locked' : 'open',
       branches,
     });
@@ -121,13 +121,13 @@ function weaponTab(w: World, m: MasteryLevels): TreeTab {
   return {
     id: 'weapons',
     label: '武器',
-    intro: `武器欄 ${weaponSlotsUsed(w)} / ${MAX_WEAPONS}。每把武器有幾條升級路線（威力、冷卻、範圍、數量等），升級卡每次指定一條路線升一級；取得第一次升級後（Lv ${MOD_MIN_LEVEL} 起）可在改造卡出現時選到對應改造。點選節點查看條件。`,
+    intro: `${ref ? `武器欄 ${MAX_WEAPONS} 格` : `武器欄 ${weaponSlotsUsed(w)} / ${MAX_WEAPONS}`}。每把武器有幾條升級路線（威力、冷卻、範圍、數量等），升級卡每次指定一條路線升一級；取得第一次升級後（Lv ${MOD_MIN_LEVEL} 起）可在改造卡出現時選到對應改造。點選節點查看條件。`,
     lines: [],
     roots,
   };
 }
 
-function dutyTab(w: World, m: MasteryLevels): TreeTab {
+function dutyTab(w: World, m: MasteryLevels, ref: boolean): TreeTab {
   const full = w.duties.length >= MAX_DUTIES;
   const roots: TreeRoot[] = DUTY_IDS.map((id) => {
     const own = w.duties.find((x) => x.id === id);
@@ -141,7 +141,7 @@ function dutyTab(w: World, m: MasteryLevels): TreeTab {
       tag: '勤務：定時自動施放，占 1 個勤務欄',
       fact: t.fact,
       body: t.body,
-      badge: own ? `Lv ${own.level}` : full ? '欄位已滿' : '未取得',
+      badge: ref ? '勤務' : own ? `Lv ${own.level}` : full ? '欄位已滿' : '未取得',
       state: own ? 'owned' : full ? 'locked' : 'open',
       mastery: id,
       branches: [routeBranch(id, DUTY_TRACKS[id], own, '項勤務', masteryRoom(m[id], id)), {
@@ -162,13 +162,13 @@ function dutyTab(w: World, m: MasteryLevels): TreeTab {
   return {
     id: 'duties',
     label: '勤務',
-    intro: `勤務欄 ${w.duties.length} / ${MAX_DUTIES}。勤務不占武器欄，由系統定時自動施放；和武器一樣分成幾條升級路線，每張升級卡指定一條路線升一級。`,
+    intro: `${ref ? `勤務欄 ${MAX_DUTIES} 格` : `勤務欄 ${w.duties.length} / ${MAX_DUTIES}`}。勤務不占武器欄，由系統定時自動施放；和武器一樣分成幾條升級路線，每張升級卡指定一條路線升一級。`,
     lines: [],
     roots,
   };
 }
 
-function perkTab(w: World, m: MasteryLevels): TreeTab {
+function perkTab(w: World, m: MasteryLevels, ref: boolean): TreeTab {
   return {
     id: 'perks',
     label: '被動',
@@ -182,7 +182,7 @@ function perkTab(w: World, m: MasteryLevels): TreeTab {
         title: PERKS[id].title,
         tag: '被動能力',
         body: `每級：${PERKS[id].body}`,
-        badge: lv > 0 ? `Lv ${lv} / ${cap}` : '未取得',
+        badge: ref ? `最高 Lv ${cap}` : lv > 0 ? `Lv ${lv} / ${cap}` : '未取得',
         mastery: id,
         state: lv > 0 ? 'owned' : 'open',
         branches: [],
@@ -289,7 +289,11 @@ function manualTab(): TreeTab {
   };
 }
 
-/** `mastery` is what the tree shows as the ceiling of each route; a run's own levels by default. */
-export function buildTree(w: World, mastery: MasteryLevels = w.mastery): TreeTab[] {
-  return [overviewTab(), weaponTab(w, mastery), dutyTab(w, mastery), perkTab(w, mastery), advanceTab(w), decisionTab(w), manualTab()];
+/**
+ * `mastery` is what the tree shows as the ceiling of each route; a run's own levels by default. With `reference` set no run is under way,
+ * so nothing is carried: the tabs become plain, with no taken, open or locked marks and no slot counts, instead of a build that is all "not taken".
+ */
+export function buildTree(w: World, mastery: MasteryLevels = w.mastery, reference = false): TreeTab[] {
+  const tabs = [overviewTab(), weaponTab(w, mastery, reference), dutyTab(w, mastery, reference), perkTab(w, mastery, reference), advanceTab(w), decisionTab(w), manualTab()];
+  return reference ? tabs.map((t) => ({ ...t, plain: t.id !== 'overview' })) : tabs;
 }

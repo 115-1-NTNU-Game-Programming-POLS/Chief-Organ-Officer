@@ -42,8 +42,8 @@ function fromRoot(r: TreeRoot, plain = false): Skill {
   };
 }
 
-function fromNode(key: string, n: TreeNode): Skill {
-  return { key, title: n.title, tag: n.tag, state: n.state, detail: n };
+function fromNode(key: string, n: TreeNode, plain = false): Skill {
+  return { key, title: n.title, tag: n.tag, state: plain ? undefined : n.state, detail: n };
 }
 
 function tabRoot(tab: TreeTab): Skill {
@@ -80,7 +80,7 @@ function canopy(stem: Skill, skills: Skill[]): Diagram {
   return { root, leaves, links, height: root.y + 60, trunk: rows ? trunk : undefined };
 }
 
-function progress(stem: Skill, roots: TreeRoot[]): Diagram {
+function progress(stem: Skill, roots: TreeRoot[], plain: boolean): Diagram {
   const root = { skill: stem, x: 500, y: 240 };
   const leaves: Point[] = [];
   const links: Link[] = [];
@@ -89,9 +89,9 @@ function progress(stem: Skill, roots: TreeRoot[]): Diagram {
     const x = ((index + 0.5) / roots.length) * 1000;
     const branch = fromRoot(r);
     branch.tag = first.tag;
-    branch.state = first.state;
+    branch.state = plain ? undefined : first.state;
     branch.detail = { ...r, note: first.note };
-    const final = fromNode(r.key + '-final', last);
+    const final = fromNode(r.key + '-final', last, plain);
     final.detail = { ...last, title: r.title + '・完全體' };
     leaves.push({ skill: branch, x, y: 142 }, { skill: final, x, y: 50 });
     links.push(
@@ -224,7 +224,7 @@ export class TreeView {
 
   render(w: World, tab?: TabId): void {
     this.world = w;
-    this.tabs = buildTree(w, this.mastering().inRun ? w.mastery : this.mastering().store.mastery);
+    this.tabs = this.build(w);
     if (tab) this.tab = tab;
     this.picked.set('advance', w.character);
     this.tabBar.replaceChildren(...this.tabs.map((tab, index) => {
@@ -252,7 +252,13 @@ export class TreeView {
 
   /** A purchase changes the ceilings the diagram shows, so its text is built again; what is selected stays. */
   private refresh(): void {
-    if (this.world) this.tabs = buildTree(this.world, this.mastering().inRun ? this.world.mastery : this.mastering().store.mastery);
+    if (this.world) this.tabs = this.build(this.world);
+  }
+
+  /** Between runs the tree is a reference showing what the stored masteries allow; during one it shows the build under way. */
+  private build(w: World): TreeTab[] {
+    const { store, inRun } = this.mastering();
+    return buildTree(w, inRun ? w.mastery : store.mastery, !inRun);
   }
 
   private switchTo(id: TabId, focus = false): void {
@@ -308,16 +314,16 @@ export class TreeView {
       const branches = this.tabs.filter((t) => t.id !== 'overview').map((t) => ({ ...tabRoot(t), tab: t.id }));
       diagram = canopy(stem, branches);
     } else if (focusRoots && selected?.key === 'all') {
-      diagram = canopy(stem, tab.roots.map((r) => ({ ...fromRoot(r), focusRoot: r.key })));
+      diagram = canopy(stem, tab.roots.map((r) => ({ ...fromRoot(r, tab.plain), focusRoot: r.key })));
     } else if (focusRoots && selected) {
       const r = tab.roots.find((item) => item.key === selected.key)!;
-      const skills = r.branches.flatMap((branch, b) => branch.nodes.map((n, i) => fromNode(r.key + '-' + b + '-' + i, n)));
-      diagram = canopy(fromRoot(r), skills);
+      const skills = r.branches.flatMap((branch, b) => branch.nodes.map((n, i) => fromNode(r.key + '-' + b + '-' + i, n, tab.plain)));
+      diagram = canopy(fromRoot(r, tab.plain), skills);
       if (r.branches.length > 0) tools.append(element('span', 'tstage-condition', r.branches.map((b) => b.label).join('　｜　')));
     } else if (advance && selected) {
       const roots = tab.roots.filter((r) => r.character!.key === selected.key);
       const character = roots[0]!.character!;
-      diagram = progress({ key: character.key, title: character.title, icon: character.icon, detail: { title: character.title, body: tab.intro } }, roots);
+      diagram = progress({ key: character.key, title: character.title, icon: character.icon, detail: { title: character.title, body: tab.intro } }, roots, tab.plain === true);
     } else {
       diagram = canopy(stem, tab.roots.map((r) => fromRoot(r, tab.plain)));
     }

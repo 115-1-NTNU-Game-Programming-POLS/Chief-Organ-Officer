@@ -77,8 +77,6 @@ const store = {
   },
 };
 
-const storedBest = Number(store.get('coo.best') ?? 0);
-let best = Number.isFinite(storedBest) && storedBest > 0 ? storedBest : 0;
 const reduceBox = $<HTMLInputElement>('reduce');
 const storedReduce = store.get('coo.reduce');
 reduceBox.checked = storedReduce !== null ? storedReduce === '1' : matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -114,6 +112,8 @@ function newSeed(): number {
 }
 
 const meta = new MetaStore();
+// The longest run used to live under its own key; it now travels with the rest of the progress.
+meta.noteBest(Number(store.get('coo.best') ?? 0));
 
 /** A run's infection comes from its seed; `?infection=` forces one for testing. */
 function newGame(who: CharacterId): World {
@@ -132,7 +132,7 @@ let alpha = 1;
 const show = (id: string, visible: boolean): void => { $(id).hidden = !visible; };
 
 function refreshBest(): void {
-  $('best').textContent = best > 0 ? formatTime(best) : '尚無紀錄';
+  $('best').textContent = meta.best > 0 ? formatTime(meta.best) : '尚無紀錄';
   $('crystals').textContent = String(meta.crystals);
 }
 refreshBest();
@@ -390,17 +390,13 @@ async function upload(): Promise<void> {
 function finish(): void {
   phase = 'over';
   hud.clearTint();
-  const hadBest = best > 0;
-  const isNew = world.time > best;
-  if (isNew) {
-    best = world.time;
-    store.set('coo.best', String(best));
-  }
+  const hadBest = meta.best > 0;
+  const isNew = meta.noteBest(world.time);
   $('oTime').textContent = formatTime(world.time);
   $('oValue').textContent = String(Math.round(world.killValue));
   $('oLevel').textContent = String(world.level);
   $('oBoss').textContent = String(world.boss.defeated);
-  $('oBest').textContent = formatTime(best);
+  $('oBest').textContent = formatTime(meta.best);
   $('oWho').textContent = characterView(world.character).name;
   $('oWeapons').textContent = [...world.weapons.map((x) => `${WEAPON_NAMES[x.id]} Lv${x.level}`), ...world.duties.map((x) => `${DUTY_NAMES[x.id]} Lv${x.level}`)].join('　');
   const found = investigate(world);

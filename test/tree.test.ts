@@ -16,6 +16,32 @@ const tab = (tabs: TreeTab[], id: string): TreeTab => tabs.find((t) => t.id === 
 const modsOf = (r: TreeRoot): TreeNode[] => r.branches.filter((b) => b.label.startsWith('改造')).flatMap((b) => b.nodes);
 const routesOf = (r: TreeRoot): TreeNode[] => r.branches.filter((b) => b.label.startsWith('升級路線')).flatMap((b) => b.nodes);
 
+describe('the skill tree between runs', () => {
+  const idle = (): TreeTab[] => buildTree(createGame(9), undefined, true);
+  const everything = (tabs: TreeTab[]): string[] => tabs.flatMap((t) => [t.intro, ...t.roots.flatMap((r) => [r.badge, r.tag, ...r.branches.flatMap((b) => b.nodes.map((n) => n.tag))])]);
+
+  it('says nothing is not taken or open or locked, because no run carries anything', () => {
+    const tabs = idle();
+    for (const t of tabs.filter((x) => x.id !== 'overview')) expect(t.plain, t.id).toBe(true);
+    for (const text of everything(tabs)) expect(text).not.toContain('未取得');
+    expect(tab(tabs, 'weapons').intro).not.toMatch(/\d+ \/ \d+/);
+    expect(tab(tabs, 'duties').intro).not.toMatch(/\d+ \/ \d+/);
+  });
+
+  it('still labels every weapon, duty and perk, so a node is never an empty box', () => {
+    const tabs = idle();
+    for (const id of ['weapons', 'duties', 'perks']) for (const r of tab(tabs, id).roots) expect(r.badge.length, `${id} ${r.key}`).toBeGreaterThan(0);
+    expect(tab(tabs, 'perks').roots[0]!.badge).toMatch(/^最高 Lv \d+$/);
+  });
+
+  it('keeps the marks during a run, where what is carried matters', () => {
+    const tabs = buildTree(started());
+    expect(tab(tabs, 'weapons').plain).toBeFalsy();
+    expect(tab(tabs, 'weapons').roots.some((r) => r.badge === '未取得')).toBe(true);
+    expect(tab(tabs, 'perks').roots.some((r) => r.badge === '未取得')).toBe(true);
+  });
+});
+
 describe('the skill tree', () => {
   it('lists every weapon, duty, perk, advance branch and life decision exactly once', () => {
     const tabs = buildTree(started());

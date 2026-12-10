@@ -171,6 +171,64 @@ describe('cloud save', () => {
     expect(worthOf(a.meta.snapshot())).toBe(0);
   });
 
+  it('writes a save once: the same progress is not posted again, and a new longest run alone is worth a row', async () => {
+    const web = sheetOnTheWeb();
+    const a = device(web);
+    const ada = await ID('Ada', 'secret');
+    a.meta.award(100);
+    expect((await a.sync.save(ada)).kind).toBe('ok');
+    const again = await a.sync.save(ada);
+    expect(again.kind).toBe('ok');
+    expect(again.message).toContain('沒有重複');
+    expect((await a.sync.save(ada, true)).message).toContain('沒有重複');
+    expect(web.rows).toHaveLength(1);
+
+    a.meta.noteBest(1883.4);
+    expect((await a.sync.save(ada)).kind).toBe('ok');
+    expect(web.rows).toHaveLength(2);
+  });
+
+  it('writes once when two saves start together, as a run ending and an upload do', async () => {
+    const web = sheetOnTheWeb();
+    const a = device(web);
+    const ada = await ID('Ada', 'secret');
+    a.meta.award(100);
+    const results = await Promise.all([a.sync.save(ada), a.sync.save(ada), a.sync.save(ada)]);
+    expect(results.every((r) => r.kind === 'ok')).toBe(true);
+    expect(web.rows).toHaveLength(1);
+  });
+
+  it('keeps one queue for loads and saves, so a load never reads half way through a save', async () => {
+    const web = sheetOnTheWeb();
+    const a = device(web);
+    const ada = await ID('Ada', 'secret');
+    a.meta.award(100);
+    const [saved, loaded] = await Promise.all([a.sync.save(ada), a.sync.load(ada)]);
+    expect(saved.kind).toBe('ok');
+    expect(loaded.kind).toBe('ok');
+    expect(a.meta.crystals).toBe(100);
+  });
+
+  it('carries the longest run to another browser without ever lowering a record held there', async () => {
+    const web = sheetOnTheWeb();
+    const a = device(web);
+    const ada = await ID('Ada', 'secret');
+    a.meta.noteBest(1883.4);
+    await a.sync.save(ada);
+
+    const b = device(web);
+    b.use();
+    b.meta.noteBest(1010.9);
+    expect((await b.sync.load(ada)).kind).toBe('ok');
+    expect(b.meta.best).toBeCloseTo(1883, 0);
+
+    const c = device(web);
+    c.use();
+    c.meta.noteBest(5000);
+    expect((await c.sync.load(ada, true)).kind).toBe('ok');
+    expect(c.meta.best).toBe(5000);
+  });
+
   it('keeps nicknames apart by their folded form', () => {
     expect(nameKey('ＡDA')).toBe(nameKey('ada'));
   });
