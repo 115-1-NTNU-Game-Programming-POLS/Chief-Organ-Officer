@@ -9,7 +9,10 @@ import { TreeView } from './ui/tree.ts';
 import type { TabId } from './ui/treedata.ts';
 import { BestiaryView } from './ui/bestiary.ts';
 import { MetaStore } from './ui/meta.ts';
-import { BOSS_LINES, characterView, familyView, DUTY_NAMES, formatTime, investigate, LANDMARKS, trackLine, WEAPON_NAMES } from './ui/text.ts';
+import { BoardView } from './ui/board.ts';
+import { BOARD_CONFIG } from './net/config.ts';
+import { boardEnabled, byRank, cleanName, NAME_MAX, nameKey, submitRun, type Run } from './net/leaderboard.ts';
+import { BOSS_LINES, characterView, familyView, DUTY_NAMES, formatTime, INFECTION_TEXT, investigate, LANDMARKS, trackLine, WEAPON_NAMES } from './ui/text.ts';
 
 type Phase = 'title' | 'playing' | 'paused' | 'over';
 
@@ -180,6 +183,7 @@ for (const id of CHARACTER_IDS) {
 chooseCharacter(character);
 
 function begin(): void {
+  reportSerial++;
   world = newGame(character);
   acc = 0;
   alpha = 1;
@@ -212,6 +216,70 @@ function resume(): void {
   sound.setPaused(false);
 }
 
+let myName = cleanName(store.get('coo.name') ?? '');
+/** Counts reports, so an answer that arrives after the player moved on does not write over the next one. */
+let reportSerial = 0;
+const nameInput = $<HTMLInputElement>('oName');
+nameInput.maxLength = NAME_MAX;
+const uploadNote = (text: string): void => { $('oBoardNote').textContent = text; };
+const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+
+function refreshBoardButton(): void {
+  $('boardOpen').hidden = !boardEnabled();
+}
+refreshBoardButton();
+
+function prepareUpload(): void {
+  reportSerial++;
+  const on = boardEnabled();
+  $('oBoard').hidden = !on;
+  if (!on) return;
+  nameInput.value = myName;
+  $<HTMLButtonElement>('oSubmit').disabled = false;
+  uploadNote('');
+}
+
+async function upload(): Promise<void> {
+  const name = cleanName(nameInput.value);
+  if (name === '') {
+    uploadNote('請先輸入暱稱。');
+    nameInput.focus();
+    return;
+  }
+  const serial = reportSerial;
+  const run: Run = { name, value: Math.round(world.killValue), time: Math.round(world.time * 10) / 10, level: world.level, mode: INFECTION_TEXT[world.infection].label };
+  const button = $<HTMLButtonElement>('oSubmit');
+  button.disabled = true;
+  uploadNote('上傳中…');
+  try {
+    await submitRun(run);
+  } catch {
+    if (serial === reportSerial) {
+      uploadNote('送出失敗，請檢查網路後再試。');
+      button.disabled = false;
+    }
+    return;
+  }
+  myName = name;
+  store.set('coo.name', name);
+  nameInput.value = name;
+  uploadNote('已送出，正在確認榜單…');
+  // The form answers nothing this page may read, so the board itself says whether the run arrived.
+  for (const delay of [1500, 3500, 6000]) {
+    await wait(delay);
+    if (serial !== reportSerial) return;
+    let rows: Run[];
+    try { rows = await boardView.load(true); } catch { continue; }
+    const at = rows.findIndex((r) => nameKey(r.name) === nameKey(name));
+    const order = at < 0 ? 1 : byRank(rows[at]!, run);
+    if (order <= 0) {
+      uploadNote(order === 0 ? `已上榜，第 ${at + 1} 名（共 ${rows.length} 位）` : `已送出。你的最佳紀錄目前排第 ${at + 1} 名（共 ${rows.length} 位）`);
+      return;
+    }
+  }
+  if (serial === reportSerial) uploadNote('已送出，但榜單還沒出現這筆紀錄，稍後可到排行榜查看。');
+}
+
 function finish(): void {
   phase = 'over';
   hud.clearTint();
@@ -222,7 +290,7 @@ function finish(): void {
     store.set('coo.best', String(best));
   }
   $('oTime').textContent = formatTime(world.time);
-  $('oKills').textContent = String(world.kills);
+  $('oValue').textContent = String(Math.round(world.killValue));
   $('oLevel').textContent = String(world.level);
   $('oBoss').textContent = String(world.boss.defeated);
   $('oBest').textContent = formatTime(best);
@@ -239,6 +307,7 @@ function finish(): void {
   hud.show(false);
   sound.cue('over');
   show('over', true);
+  prepareUpload();
   $('again').focus();
 }
 
@@ -265,13 +334,15 @@ function closeMeta(): void {
 
 const tree = new TreeView($('treeTabs'), $('treeBody'));
 const bestiary = new BestiaryView($('enemyList'), $('enemyPanel'));
-const referenceBackground = [title, $('pause'), $('cards')];
-type ReferencePanel = 'tree' | 'bestiary';
+const boardView = new BoardView($('boardRows'), $('boardNote'));
+const referenceBackground = [title, $('pause'), $('cards'), $('over')];
+type ReferencePanel = 'tree' | 'bestiary' | 'board';
 let referenceOpen: ReferencePanel | null = null;
 let referenceReturnFocus: HTMLElement | null = null;
 
 function openReference(id: ReferencePanel, tab?: TabId): void {
-  if (referenceOpen || phase === 'over') return;
+  // The report stays open under the leaderboard so a run can be looked up right after it ends; the other panels are not for it.
+  if (referenceOpen || (phase === 'over' && id !== 'board')) return;
   // Keep an open card choice underneath; stop a moving run before showing a reference panel.
   if (phase === 'playing' && !hud.cardsOpen) pause();
   referenceReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -281,6 +352,9 @@ function openReference(id: ReferencePanel, tab?: TabId): void {
   if (id === 'tree') {
     tree.render(world, tab);
     $('treeTabs').querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  } else if (id === 'board') {
+    void boardView.show(myName);
+    $('boardClose').focus();
   } else bestiary.show();
 }
 
@@ -310,7 +384,12 @@ $('resume').addEventListener('click', resume);
 for (const id of ['treeOpen', 'pauseTree', 'cardsTree']) $(id).addEventListener('click', () => openReference('tree'));
 $('manualOpen').addEventListener('click', () => openReference('tree', 'manual'));
 for (const id of ['bestiaryOpen', 'pauseBestiary']) $(id).addEventListener('click', () => openReference('bestiary'));
-for (const id of ['treeClose', 'bestiaryClose']) $(id).addEventListener('click', closeReference);
+for (const id of ['treeClose', 'bestiaryClose', 'boardClose']) $(id).addEventListener('click', closeReference);
+for (const id of ['boardOpen', 'oBoardOpen']) $(id).addEventListener('click', () => openReference('board'));
+$('oBoard').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  void upload();
+});
 
 const keys = new Set<string>();
 const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
@@ -372,7 +451,7 @@ function exposeDebug(): void {
       spawnEnemy(world, type, world.player.x + Math.cos(a) * (9 + (i % 7)), world.player.z + Math.sin(a) * (7 + (i % 5)));
     }
   };
-  (window as unknown as { __coo: unknown }).__coo = { world, renderer, hud, sound, spawn, pick: pickCard, setPhase: (p: Phase) => { phase = p; }, spec: (kind: number) => startSpectacle(world, kind) };
+  (window as unknown as { __coo: unknown }).__coo = { world, renderer, hud, sound, board: { config: BOARD_CONFIG, refresh: refreshBoardButton }, spawn, pick: pickCard, setPhase: (p: Phase) => { phase = p; }, spec: (kind: number) => startSpectacle(world, kind) };
 }
 if (debug) exposeDebug();
 

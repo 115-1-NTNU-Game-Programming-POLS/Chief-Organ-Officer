@@ -43,6 +43,7 @@ src/sim/      純 TypeScript：實體（typed array）、空間雜湊碰撞、�
 src/render/   Three.js：相機、燈池、實例化敵人、角色幾何體、粒子、後製
 src/ui/       HTML 與 CSS：選卡、HUD、選單、能力養成
 src/audio/    Web Audio：程序化合成的音效與背景音墊
+src/net/      全球排行榜：送出到 Google 表單、讀取 Google 試算表，不含畫面
 tools/sim/    在 Node 中以種子重複跑整局的無頭平衡模擬
 ```
 

@@ -16,7 +16,7 @@ export class Hud {
   private readonly time = el('time');
   private readonly overtime = el('overtime');
   private readonly level = el('level');
-  private readonly kills = el('kills');
+  private readonly value = el('value');
   private readonly chips = el('weapons');
   private readonly debug = el('debug');
   private readonly cards = el('cards');
@@ -182,7 +182,7 @@ export class Hud {
     this.time.textContent = formatTime(w.time);
     this.overtime.hidden = w.time < OVERTIME_AT;
     this.level.textContent = String(w.level);
-    this.kills.textContent = String(w.kills);
+    this.value.textContent = String(Math.round(w.killValue));
     this.xp.style.width = `${Math.min(100, (w.xp / xpNeeded(w.level)) * 100)}%`;
     let worst = 0;
     let worstId: WeaponId = 'macrophage';

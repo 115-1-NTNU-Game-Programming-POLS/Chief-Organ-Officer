@@ -355,6 +355,8 @@ export interface World {
   recent: Record<WeaponId, number>;
   adapt: Record<WeaponId, number>;
   kills: number;
+  /** What the run's kills were worth: each enemy's base experience times its power, before any bonus the walker earns on it. The leaderboard ranks on this. */
+  killValue: number;
   spawnAcc: number;
   burstAcc: number;
   nextUid: number;
@@ -463,6 +465,7 @@ export function createWorld(seed: number): World {
     recent: zeroByWeapon(),
     adapt: zeroByWeapon(),
     kills: 0,
+    killValue: 0,
     spawnAcc: 0,
     burstAcc: 20,
     nextUid: 1,

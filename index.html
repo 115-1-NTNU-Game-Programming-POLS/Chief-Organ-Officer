@@ -32,7 +32,7 @@
         <div id="infection" hidden></div>
       </div>
       <div id="hudRight">
-        <div id="stats"><span>Lv <b id="level">1</b></span><span>擊退 <b id="kills">0</b></span><span>技能樹 <b>T</b></span></div>
+        <div id="stats"><span>Lv <b id="level">1</b></span><span>價值 <b id="value">0</b></span><span>技能樹 <b>T</b></span></div>
         <div id="restHint" hidden><i id="restArrow" aria-hidden="true">➤</i><span id="restText"></span></div>
         <div id="lmHint" hidden><i id="lmArrow" aria-hidden="true">➤</i><span id="lmIcon" aria-hidden="true"></span><span id="lmText"></span></div>
       </div>
@@ -67,7 +67,7 @@
         <div class="selection">
           <div id="fams" class="fams" role="radiogroup" aria-label="選擇家族"></div>
           <div id="chars" class="chars" role="radiogroup" aria-label="選擇角色"></div>
-          <div class="actions"><button id="start" class="primary">開始運輸</button> <button id="metaOpen" class="ghost">能力養成</button> <button id="treeOpen" class="ghost">技能樹</button> <button id="bestiaryOpen" class="ghost">敵人圖鑑</button> <button id="manualOpen" class="ghost">生化手冊</button></div>
+          <div class="actions"><button id="start" class="primary">開始運輸</button> <button id="metaOpen" class="ghost">能力養成</button> <button id="treeOpen" class="ghost">技能樹</button> <button id="bestiaryOpen" class="ghost">敵人圖鑑</button> <button id="manualOpen" class="ghost">生化手冊</button> <button id="boardOpen" class="ghost" hidden>排行榜</button></div>
         </div>
       </div>
       <p class="keys">選角：← → 換家族，1 2 選型號　移動：W A S D 或方向鍵　暫停：Esc　技能樹：T</p>
@@ -125,7 +125,7 @@
       <p class="kicker">倒下調查報告</p>
       <h2>撐過了 <span id="oTime">00:00</span></h2>
       <dl>
-        <div><dt>擊退</dt><dd id="oKills">0</dd></div>
+        <div><dt>擊殺價值</dt><dd id="oValue">0</dd></div>
         <div><dt>職等</dt><dd id="oLevel">1</dd></div>
         <div><dt>擊退 Boss</dt><dd id="oBoss">0</dd></div>
         <div><dt>最佳紀錄</dt><dd id="oBest">00:00</dd></div>
@@ -136,7 +136,31 @@
       <p id="oTip" class="weaponsLine"></p>
       <p id="oNew" class="newbest" hidden>刷新個人最佳紀錄</p>
       <p id="oCrystals" class="weaponsLine"></p>
+      <form id="oBoard" class="submit" autocomplete="off" hidden>
+        <label for="oName">暱稱</label>
+        <input id="oName" type="text" spellcheck="false" />
+        <button id="oSubmit" type="submit" class="ghost">上傳成績</button>
+        <button id="oBoardOpen" type="button" class="ghost">排行榜</button>
+        <p id="oBoardNote" class="weaponsLine" role="status" aria-live="polite"></p>
+      </form>
       <div class="actions"><button id="again" class="primary">再值一班</button></div>
+    </div>
+  </section>
+
+  <section id="board" class="overlay" role="dialog" aria-modal="true" aria-labelledby="boardTitle" hidden>
+    <div class="titlebox board-box">
+      <header class="board-header">
+        <h2 id="boardTitle">全球排行榜</h2>
+        <button id="boardClose" class="ghost">返回 <kbd>Esc</kbd></button>
+      </header>
+      <p class="hint">依擊殺總價值排名，同分時遊玩時間較短者在前。每個暱稱只列出最佳的一局。</p>
+      <p id="boardNote" class="weaponsLine" role="status"></p>
+      <div class="board-scroll">
+        <table class="board">
+          <thead><tr><th>#</th><th>暱稱</th><th>擊殺價值</th><th>時間</th><th>職等</th><th>開局模式</th></tr></thead>
+          <tbody id="boardRows"></tbody>
+        </table>
+      </div>
     </div>
   </section>
 

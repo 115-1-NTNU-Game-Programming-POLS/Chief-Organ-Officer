@@ -21,7 +21,7 @@ import { addXp, applyCard, drawCards, drawDecisions, updateAdaptation, xpNeeded 
 import { createGrid, queryGrid, rebuildGrid } from '../src/sim/spatial.ts';
 import { ADAPT, COUNTER } from '../src/sim/data.ts';
 import {
-  chooseCard, createGame, createWorld, crystalsFor, discScale, emptyMeta, META_DEFS, metaCost, onTrack, LANES, laneAt, laneHeading, lanePoint, rerollChoices, sanitizeMeta, stepWorld,
+  chooseCard, createGame, createWorld, crystalsFor, discScale, ENEMY_DEFS, emptyMeta, META_DEFS, metaCost, onTrack, LANES, laneAt, laneHeading, lanePoint, rerollChoices, sanitizeMeta, stepWorld,
 } from '../src/sim/index.ts';
 
 function started(seed: number) {
@@ -1164,6 +1164,46 @@ describe('fall report', () => {
     stepWorld(w, idle);
     expect(w.hurtBy[CAUSE.Bomb]).toBeGreaterThan(0);
     expect(w.lastCause).toBe(CAUSE.Bomb);
+  });
+});
+
+describe('kill value', () => {
+  const quiet = () => {
+    const w = running(43);
+    w.weapons.length = 0;
+    w.spawnAcc = -1e9; w.burstAcc = 1e9;
+    w.player.x = -40;
+    return w;
+  };
+
+  it('adds the base experience times the power of each enemy killed, and nothing for a hit that does not kill', () => {
+    const w = quiet();
+    spawnEnemy(w, EnemyType.Collector, 10, 10);
+    spawnEnemy(w, EnemyType.Salesman, 12, 10);
+    w.enemies.power[0] = 1.5;
+    damageEnemy(w, 0, 1, {});
+    expect(w.killValue).toBe(0);
+    damageEnemy(w, 0, 1e6, {});
+    expect(w.killValue).toBeCloseTo(ENEMY_DEFS[EnemyType.Collector]!.xp * 1.5, 6);
+    damageEnemy(w, 1, 1e6, { area: true });
+    expect(w.killValue).toBeCloseTo(ENEMY_DEFS[EnemyType.Collector]!.xp * 1.5 + ENEMY_DEFS[EnemyType.Salesman]!.xp, 6);
+    expect(w.kills).toBe(2);
+  });
+
+  it('does not move with the experience bonuses, so a build cannot buy score', () => {
+    const plain = quiet(), boosted = quiet();
+    boosted.stats.xpGain = 3;
+    boosted.player.x = plain.player.x;
+    for (const w of [plain, boosted]) {
+      spawnEnemy(w, EnemyType.Collector, 10, 10);
+      damageEnemy(w, 0, 1e6, {});
+    }
+    expect(boosted.killValue).toBe(plain.killValue);
+    expect(plain.killValue).toBe(ENEMY_DEFS[EnemyType.Collector]!.xp);
+  });
+
+  it('weighs a boss far above the small enemies around it', () => {
+    expect(ENEMY_DEFS[EnemyType.Boss]!.xp).toBeGreaterThan(10 * ENEMY_DEFS[EnemyType.Salesman]!.xp);
   });
 });
 

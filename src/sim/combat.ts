@@ -77,6 +77,7 @@ function killEnemy(w: World, i: number, byArea: boolean): void {
   const def = ENEMY_DEFS[type]!;
   const x = e.x[i]!, z = e.z[i]!;
   const xp = def.xp * e.power[i]!;
+  w.killValue += xp;
   pushEvent(w, { t: 'kill', x, z, type });
   const g = w.gems;
   if (g.n < MAX_GEMS) {

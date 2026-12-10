@@ -178,8 +178,8 @@ button.ghost:hover, button.ghost:focus-visible { background: rgba(51, 255, 224, 
 #build .item span { display: block; font-size: 12px; line-height: 1.5; color: var(--dim); }
 #build .item span.rule { margin-top: 3px; padding: 3px 8px; border-left: 3px solid var(--bar); border-radius: 5px; color: var(--rule-ink); }
 #build .item em { font-style: normal; font-size: 13px; color: var(--gold); }
-#tree, #bestiary { background: rgba(3, 8, 16, 0.82); backdrop-filter: blur(8px); }
-.treebox, .bestiary-box {
+#tree, #bestiary, #board { background: rgba(3, 8, 16, 0.82); backdrop-filter: blur(8px); }
+.treebox, .bestiary-box, .board-box {
   width: min(1160px, 96vw);
   height: min(755px, 94dvh);
   max-width: none;
@@ -194,10 +194,10 @@ button.ghost:hover, button.ghost:focus-visible { background: rgba(51, 255, 224, 
   text-align: left;
   box-shadow: 0 24px 85px #02060db3;
 }
-.treebox-header, .bestiary-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.treebox-header h2, .bestiary-header h2 { font-size: 25px; letter-spacing: 0.1em; }
-.treebox-header .ghost, .bestiary-header .ghost { padding: 6px 13px; font-size: 13px; letter-spacing: 0.06em; }
-.treebox-header kbd, .bestiary-header kbd { margin-left: 4px; padding: 1px 4px; border: 1px solid #41696b; border-radius: 4px; color: #accccd; }
+.treebox-header, .bestiary-header, .board-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.treebox-header h2, .bestiary-header h2, .board-header h2 { font-size: 25px; letter-spacing: 0.1em; }
+.treebox-header .ghost, .bestiary-header .ghost, .board-header .ghost { padding: 6px 13px; font-size: 13px; letter-spacing: 0.06em; }
+.treebox-header kbd, .bestiary-header kbd, .board-header kbd { margin-left: 4px; padding: 1px 4px; border: 1px solid #41696b; border-radius: 4px; color: #accccd; }
 .ttabs { display: flex; flex: none; gap: 5px; padding-bottom: 7px; overflow-x: auto; scrollbar-color: var(--edge) transparent; border-bottom: 1px solid #29434d; }
 .ttab {
   flex: none; padding: 7px 14px; border: 1px solid transparent; border-radius: 7px;
@@ -388,7 +388,7 @@ button.ghost:hover, button.ghost:focus-visible { background: rgba(51, 255, 224, 
 #bestiary :focus-visible { outline: 2px solid #c0ffe8; outline-offset: -2px; }
 
 @media (max-width: 820px) {
-  .treebox, .bestiary-box { padding: 11px; gap: 9px; }
+  .treebox, .bestiary-box, .board-box { padding: 11px; gap: 9px; }
   #treeBody { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(105px, 2fr) minmax(88px, 1fr); gap: 9px; }
   .tinspector { padding: 12px; }
   .tmap-node { gap: 6px; padding: 6px; }
@@ -418,12 +418,30 @@ button.primary:hover, button.primary:focus-visible { filter: brightness(1.12); o
 .opt { color: var(--dim); font-size: 13px; cursor: pointer; }
 .best { color: var(--gold); font-size: 14px; min-height: 20px; }
 
-.report dl { display: flex; gap: 30px; justify-content: center; margin: 18px 0 10px; }
+.report dl { display: flex; flex-wrap: wrap; gap: 8px 30px; justify-content: center; margin: 18px 0 10px; }
 .report dt { font-size: 12px; letter-spacing: 0.2em; color: var(--dim); }
 .report dd { margin: 4px 0 0; font-size: 28px; font-weight: 600; }
 .cause { margin: 6px 0 2px; font-size: 15px; color: var(--ink); }
 .weaponsLine { color: var(--dim); font-size: 14px; margin: 0 0 8px; }
 .newbest { color: var(--gold); letter-spacing: 0.2em; margin: 0; }
+
+.submit { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; margin: 6px 0 14px; }
+.submit label { color: var(--dim); font-size: 13px; letter-spacing: 0.15em; }
+.submit input { width: 11em; padding: 8px 10px; font: inherit; font-size: 15px; color: var(--ink); background: rgba(8, 28, 32, 0.8); border: 1px solid var(--edge); border-radius: 10px; }
+.submit input:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.submit button { padding: 8px 18px; font-size: 14px; letter-spacing: 0.1em; }
+.submit button:disabled { opacity: 0.45; cursor: default; }
+.submit .weaponsLine { flex: 1 0 100%; margin: 0; min-height: 20px; }
+
+.board-box { height: min(720px, 94dvh); width: min(820px, 96vw); }
+.board-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; scrollbar-color: #3c656a transparent; border: 1px solid #1d3340; border-radius: 12px; }
+table.board { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.board th { position: sticky; top: 0; padding: 8px 10px; text-align: left; font-size: 12px; font-weight: 600; letter-spacing: 0.12em; color: var(--dim); background: #0d1c29; }
+table.board td { padding: 7px 10px; border-top: 1px solid #14262f; overflow-wrap: anywhere; }
+table.board th:nth-child(1), table.board td:nth-child(1) { width: 3.2em; color: var(--dim); }
+table.board th:nth-child(3), table.board td:nth-child(3) { color: var(--gold); font-variant-numeric: tabular-nums; }
+table.board tr.mine td { background: rgba(51, 255, 224, 0.12); color: var(--ink); }
+table.board tr.mine td:nth-child(1) { color: var(--teal); }
 
 .fams { display: flex; gap: 12px; justify-content: center; margin: 0 0 12px; }
 .fam { flex: 1 1 0; max-width: 300px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; text-align: left; color: var(--ink); font: inherit; cursor: pointer; background: rgba(8, 28, 32, 0.6); border: 1px solid rgba(80, 200, 190, 0.3); border-radius: 12px; }
