@@ -68,7 +68,7 @@ export class CharacterPreview {
       this.width = width;
       this.height = height;
       this.renderer.setSize(width, height, false);
-      const half = Math.max(1.78, 2.52 * height / width);
+      const half = Math.max(2.05, 2.52 * height / width);
       this.camera.left = -half * width / height;
       this.camera.right = -this.camera.left;
       this.camera.top = half;

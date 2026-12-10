@@ -132,8 +132,8 @@ let alpha = 1;
 const show = (id: string, visible: boolean): void => { $(id).hidden = !visible; };
 
 function refreshBest(): void {
-  $('best').textContent = best > 0 ? `最佳紀錄：${formatTime(best)}` : '';
-  $('crystals').textContent = meta.crystals > 0 ? `養成點數：${meta.crystals}` : '';
+  $('best').textContent = best > 0 ? formatTime(best) : '尚無紀錄';
+  $('crystals').textContent = String(meta.crystals);
 }
 refreshBest();
 
@@ -180,7 +180,7 @@ for (const id of CHARACTER_IDS) {
   b.className = 'char';
   b.dataset.id = id;
   b.setAttribute('role', 'radio');
-  b.innerHTML = `<span class="cicon">${v.icon}</span><b>${v.name}</b><em>${v.latin}</em><p>${v.blurb}</p><small>${v.traits.filter((t) => t !== '').join('<br />')}</small>`;
+  b.innerHTML = `<span class="cicon">${v.icon}</span><b>${v.name}</b><em>${v.latin}</em><p>${v.blurb}</p><small class="traits">${v.traits.filter((t) => t !== '').map((t) => `<span>${t}</span>`).join('')}</small>`;
   b.addEventListener('click', () => chooseCharacter(id));
   charBox.append(b);
 }
@@ -233,7 +233,11 @@ const uploadNote = (text: string): void => { $('oBoardNote').textContent = text;
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
 function refreshBoardButton(): void {
-  $('boardOpen').hidden = !boardEnabled();
+  const on = boardEnabled();
+  $('boardOpen').hidden = !on;
+  $('cloud').hidden = !on;
+  $('cState').hidden = !on;
+  $('saveHelp').hidden = !on;
 }
 refreshBoardButton();
 
@@ -249,9 +253,24 @@ function prepareUpload(): void {
   $('oCloudNote').textContent = '';
 }
 
+const cloudName = $<HTMLInputElement>('cName');
+const cloudPass = $<HTMLInputElement>('cPass');
+cloudName.maxLength = NAME_MAX;
+cloudName.value = myName;
+
 /** Who this page has signed in as. Kept in memory only: the passphrase is never stored, so a reload asks for it again. */
 let session: Identity | null = null;
 const passInput = $<HTMLInputElement>('oPass');
+
+function setSession(next: Identity | null): void {
+  session = next;
+  const state = $('cState');
+  state.textContent = next ? `已登入：${next.name}` : '尚未登入';
+  state.dataset.in = String(next !== null);
+  $('cOut').hidden = next === null;
+  cloudPass.placeholder = next ? '已登入，可留空' : '';
+}
+setSession(null);
 
 /** Turns a nickname and passphrase into the player's key, or says on `note` why it cannot. An empty passphrase reuses the one already signed in for that nickname. */
 async function signIn(rawName: string, pass: string, note: (text: string) => void): Promise<Identity | null> {
@@ -269,8 +288,9 @@ async function signIn(rawName: string, pass: string, note: (text: string) => voi
     note('這個瀏覽器不支援簽章，請改用較新的 Chrome、Edge、Firefox 或 Safari，並用 https 開啟。');
     return null;
   }
-  session = await deriveIdentity(name, pass);
-  return session;
+  const identity = await deriveIdentity(name, pass);
+  setSession(identity);
+  return identity;
 }
 
 const revStore = {
@@ -306,7 +326,7 @@ async function upload(): Promise<void> {
   const name = id.name;
   try {
     if ((await nameStatus(id)) === 'taken') {
-      session = null;
+      setSession(null);
       uploadNote(TAKEN);
       if (serial === reportSerial) button.disabled = false;
       return;
@@ -387,9 +407,6 @@ function pickCard(index: number): void {
   hud.hideCards();
 }
 
-const cloudName = $<HTMLInputElement>('cName');
-const cloudPass = $<HTMLInputElement>('cPass');
-cloudName.maxLength = NAME_MAX;
 /** Which cloud button has asked for a second press, so a warning is only ever confirmed by the same button. */
 let cloudArmed: 'load' | 'save' | null = null;
 
@@ -408,7 +425,11 @@ async function cloudAction(which: 'load' | 'save'): Promise<void> {
   let result: Outcome;
   try {
     const id = await signIn(cloudName.value, cloudPass.value, cloudNote);
-    if (!id) { for (const b of buttons) b.disabled = false; return; }
+    if (!id) {
+      for (const b of buttons) b.disabled = false;
+      (cloudName.value.trim() === '' ? cloudName : cloudPass).focus();
+      return;
+    }
     cloudNote(which === 'load' ? '讀取中…' : '儲存中…');
     result = await (which === 'load' ? cloud.load(id, force) : cloud.save(id, force));
     if (result.kind === 'ok') {
@@ -421,10 +442,18 @@ async function cloudAction(which: 'load' | 'save'): Promise<void> {
     result = { kind: 'fail', message: '無法產生簽章，請再試一次。' };
   }
   for (const b of buttons) b.disabled = false;
-  if (result.taken) session = null;
+  if (result.taken) setSession(null);
   if (result.kind === 'confirm') setArmed(which);
   cloudNote(result.message);
-  if (which === 'load' && result.kind === 'ok') drawMeta();
+  if (which === 'load' && result.kind === 'ok') refreshBest();
+}
+
+function signOut(): void {
+  setSession(null);
+  synced = null;
+  setArmed(null);
+  cloudPass.value = '';
+  cloudNote('已登出。這台瀏覽器裡的進度還在，下次存檔需要再輸入密語。');
 }
 
 function drawMeta(): void {
@@ -436,19 +465,17 @@ function drawMeta(): void {
 function openMeta(): void {
   show('title', false);
   show('meta', true);
-  $('cloud').hidden = !boardEnabled();
-  cloudName.value = session?.name ?? myName;
-  cloudPass.value = '';
-  setArmed(null);
-  cloudNote('');
   drawMeta();
 }
 
 function closeMeta(): void {
+  setArmed(null);
+  cloudNote('');
   void autoSave(cloudNote);
   show('meta', false);
   show('title', true);
   refreshBest();
+  $('metaOpen').focus({ preventScroll: true });
 }
 
 const tree = new TreeView($('treeTabs'), $('treeBody'), () => ({ store: meta, inRun: phase !== 'title' }));
@@ -508,9 +535,13 @@ function rerollCards(): void {
 
 $('metaOpen').addEventListener('click', openMeta);
 $('metaClose').addEventListener('click', closeMeta);
-$('cLoad').addEventListener('click', () => void cloudAction('load'));
 $('cSave').addEventListener('click', () => void cloudAction('save'));
-$('cloud').addEventListener('submit', (ev) => ev.preventDefault());
+$('cOut').addEventListener('click', signOut);
+// Enter in either field submits the form, which reads the cloud save: the one action that cannot overwrite the cloud.
+$('cloud').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  void cloudAction('load');
+});
 for (const input of [cloudName, cloudPass]) input.addEventListener('input', () => setArmed(null));
 $('start').addEventListener('click', begin);
 $('again').addEventListener('click', begin);
@@ -528,8 +559,12 @@ $('oBoard').addEventListener('submit', (ev) => {
 
 const keys = new Set<string>();
 const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
+/** Fields that take typed text, where the game's single-letter shortcuts must not fire. */
+const typing = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement && target.matches('input:not([type="checkbox"], [type="radio"]), textarea, select');
+
 addEventListener('keydown', (ev) => {
-  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || typing(ev.target)) return;
   const k = ev.key.toLowerCase();
   if (referenceOpen) {
     if ((k === 'escape' || (k === 't' && referenceOpen === 'tree') || (k === 'g' && referenceOpen === 'forge')) && !ev.repeat) {

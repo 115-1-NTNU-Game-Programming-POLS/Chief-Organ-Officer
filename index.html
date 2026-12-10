@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Chief Organ Officer</title>
-  <meta name="description" content="一款以人體器官為背景的自動戰鬥生存遊戲：你只負責移動，撐得越久越好。" />
+  <meta name="description" content="一款以細胞為背景的自動戰鬥生存遊戲：你只負責移動，在倒下之前擊殺的價值越高越好。" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%2305222a' stroke='%2333ffe0' stroke-width='3'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -54,11 +54,14 @@
     <div class="actions"><button id="reroll" class="ghost" hidden>重抽</button> <button id="cardsTree" class="ghost">技能樹（T）</button></div>
   </section>
 
-  <section id="title" class="overlay">
-    <div class="titlebox">
-      <p class="kicker">人體股份有限公司 外傳</p>
-      <h1>Chief Organ Officer</h1>
-      <p class="sub">你是細胞裡的分子機器。你只負責移動，所有武器（你帶著的細胞成分）都會自動出擊。<br />撐得越久越好。</p>
+  <section id="title" class="overlay" aria-labelledby="homeTitle">
+    <div class="titlebox home">
+      <header class="home-head">
+        <p class="kicker">人體股份有限公司 外傳</p>
+        <h1 id="homeTitle">Chief Organ Officer</h1>
+        <p class="sub">你是細胞裡的分子機器，只負責移動，帶著的細胞成分會自動出擊。在倒下之前，擊殺的價值越高越好。</p>
+      </header>
+
       <div class="loadout">
         <figure id="specimen">
           <canvas id="characterPreview" aria-hidden="true"></canvas>
@@ -67,14 +70,66 @@
         <div class="selection">
           <div id="fams" class="fams" role="radiogroup" aria-label="選擇家族"></div>
           <div id="chars" class="chars" role="radiogroup" aria-label="選擇角色"></div>
-          <div class="actions"><button id="start" class="primary">開始運輸</button> <button id="metaOpen" class="ghost">能力養成</button> <button id="treeOpen" class="ghost">技能樹</button> <button id="bestiaryOpen" class="ghost">敵人圖鑑</button> <button id="manualOpen" class="ghost">生化手冊</button> <button id="boardOpen" class="ghost" hidden>排行榜</button></div>
+          <button id="start" type="button" class="primary">開始運輸</button>
+          <nav class="home-nav" aria-label="養成與資料">
+            <button id="metaOpen" type="button" class="ghost">能力養成</button>
+            <button id="treeOpen" type="button" class="ghost">技能樹</button>
+            <button id="bestiaryOpen" type="button" class="ghost">敵人圖鑑</button>
+            <button id="manualOpen" type="button" class="ghost">生化手冊</button>
+            <button id="boardOpen" type="button" class="ghost" hidden>排行榜</button>
+          </nav>
         </div>
       </div>
-      <p class="keys">選角：← → 換家族，1 2 選型號　移動：W A S D 或方向鍵　暫停：Esc　技能樹：T</p>
-      <label class="opt"><input type="checkbox" id="reduce" /> 減少閃光與震動</label>
-      <label class="opt"><input type="checkbox" id="mute" /> 靜音（遊戲中按 M 切換）</label>
-      <p id="best" class="best"></p>
-      <p id="crystals" class="best"></p>
+
+      <section class="home-save" aria-labelledby="saveTitle">
+        <div class="save-head">
+          <h2 id="saveTitle">我的進度</h2>
+          <p class="save-stats">
+            <span>養成點數 <b id="crystals">0</b></span>
+            <span>最長存活 <b id="best">尚無紀錄</b></span>
+          </p>
+          <button id="saveHelp" type="button" class="textbtn" popovertarget="saveWhy" hidden>存檔怎麼運作？</button>
+          <p id="cState" class="save-state" hidden></p>
+        </div>
+        <form id="cloud" class="save-form" aria-label="雲端存檔" hidden>
+          <div class="save-fields">
+            <div class="field">
+              <label for="cName">暱稱</label>
+              <input id="cName" name="nickname" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" />
+            </div>
+            <div class="field">
+              <label for="cPass">密語</label>
+              <input id="cPass" name="passphrase" type="password" autocomplete="current-password" enterkeyhint="done" />
+            </div>
+            <div class="save-actions">
+              <button id="cLoad" type="submit" class="ghost">讀取存檔</button>
+              <button id="cSave" type="button" class="ghost">儲存存檔</button>
+              <button id="cOut" type="button" class="textbtn" hidden>登出</button>
+            </div>
+          </div>
+          <p id="cNote" class="save-note" role="status" aria-live="polite"></p>
+        </form>
+        <div id="saveWhy" class="save-why" popover>
+          <h3>雲端存檔怎麼運作</h3>
+          <p>養成點數、能力養成與技能精通可以存到雲端，換瀏覽器或電腦也能接著玩。</p>
+          <p>密語只用來在你的瀏覽器裡產生簽章，不會送出；沒有簽章的人無法覆寫你的暱稱與存檔。</p>
+          <p>存檔內容是公開的。密語忘記了沒有人能幫你找回，請取一個別人猜不到的。</p>
+          <p>登入之後，每局結束與關閉能力養成、技能樹時會自動存檔。</p>
+        </div>
+      </section>
+
+      <footer class="home-foot">
+        <p class="keys">
+          <span>選角 <kbd>←</kbd><kbd>→</kbd> <kbd>1</kbd><kbd>2</kbd></span>
+          <span>移動 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向鍵</span>
+          <span>暫停 <kbd>Esc</kbd></span>
+          <span>技能樹 <kbd>T</kbd></span>
+        </p>
+        <div class="opts">
+          <label class="opt"><input type="checkbox" id="reduce" /> 減少閃光與震動</label>
+          <label class="opt"><input type="checkbox" id="mute" /> 靜音（遊戲中按 M 切換）</label>
+        </div>
+      </footer>
     </div>
   </section>
 
@@ -88,17 +143,6 @@
         <span>養成點數</span>
         <small id="metaTally"></small>
       </div>
-      <form id="cloud" class="submit cloud" autocomplete="off" hidden>
-        <h3>雲端存檔</h3>
-        <label for="cName">暱稱</label>
-        <input id="cName" type="text" spellcheck="false" />
-        <label for="cPass">密語</label>
-        <input id="cPass" type="password" autocomplete="off" />
-        <button id="cLoad" type="button" class="ghost">讀取存檔</button>
-        <button id="cSave" type="button" class="ghost">儲存存檔</button>
-        <p id="cNote" class="weaponsLine" role="status" aria-live="polite"></p>
-        <p class="hint">養成點數、能力養成與技能精通可以存到雲端，換瀏覽器或電腦也能接著玩。密語只用來在你的瀏覽器裡產生簽章，不會送出；沒有簽章的人無法覆寫你的暱稱與存檔。存檔內容是公開的，密語忘記了沒有人能幫你找回，請取一個別人猜不到的。</p>
-      </form>
       <div id="metaRows"></div>
       <div class="actions"><button id="metaClose" class="primary">返回</button></div>
     </div>
