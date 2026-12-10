@@ -3,6 +3,7 @@ import {
   REST_FIRST_AT, LANDMARK_FIRST_AT,
 } from './config.ts';
 import { CAUSE_COUNT, NO_ADVANCE, PERK_IDS, WEAPON_IDS, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type InfectionId, type PerkId, type ResolvedAdvance, type Stats, type Steps, type WeaponId } from './data.ts';
+import { emptyMastery, type MasteryLevels } from './mastery.ts';
 import { emptyMeta, type MetaLevels } from './meta.ts';
 import { emptySpectacle } from './spectacle.ts';
 import { createRng, type Rng } from './rng.ts';
@@ -27,7 +28,7 @@ export type SimEvent =
   | { t: 'pickup'; x: number; z: number }
   | { t: 'hurt'; x: number; z: number }
   | { t: 'boss'; variant: number }
-  | { t: 'bossDown'; x: number; z: number }
+  | { t: 'bossDown'; x: number; z: number; summoned?: boolean }
   | { t: 'blast'; x: number; z: number; radius: number }
   | { t: 'bossLaser'; x: number; z: number; stage: 'charge' | 'fire' }
   | { t: 'plugBreak'; x: number; z: number; radius: number }
@@ -198,12 +199,11 @@ export interface BossLaser {
   time: number; damage: number; hitPlayer: boolean; swept: Set<number>;
 }
 
-export interface BossState {
-  active: boolean;
+/** One boss fight: the scheduled boss and every boss summoned from the forge each carry their own. */
+export interface BossFight {
   uid: number;
-  /** How many bosses have appeared so far; the next one is stronger. */
+  /** How strong this boss is; for the scheduled boss it is also the count of bosses that came before it. */
   variant: number;
-  defeated: number;
   maxHp: number;
   hp: number;
   /** 0 vesicle bombardment, 1 latent-virus bodyguards, 2 virus army; each presses harder than the one before (see `bossVolleySize`). */
@@ -212,6 +212,14 @@ export interface BossState {
   attack: number;
   laser: BossLaser | null;
   summonClock: number;
+  /** Kill value added when a boss called from the forge goes down; the scheduled boss has none. */
+  bounty?: number;
+}
+
+/** The scheduled boss: a fight plus the clock that brings the next one. */
+export interface BossState extends BossFight {
+  active: boolean;
+  defeated: number;
   nextAt: number;
 }
 
@@ -242,6 +250,8 @@ export interface WeaponState {
   mods: number;
   /** Colour skin of the latest mod taken, 0 for the default look. */
   skin: number;
+  /** Experience the cards behind this weapon cost, the base of what dismantling it returns. Hand-built states may omit it. */
+  spent?: number;
 }
 
 /** Seconds left on each temporary effect; the magnitude of an effect lives next to its timer. */
@@ -313,6 +323,8 @@ export interface World {
   reforms: Reforms;
   blasts: Blasts;
   boss: BossState;
+  /** Bosses called from the forge, fighting at the same time as each other and as the scheduled boss. */
+  summoned: BossFight[];
   grid: Grid;
   weapons: WeaponState[];
   duties: DutyState[];
@@ -352,6 +364,12 @@ export interface World {
   spec: Spectacle;
   choices: Card[];
   choiceKind: ChoiceKind;
+  /** Permanent masteries the run started with, see `mastery.ts`. */
+  mastery: MasteryLevels;
+  /** Experience gathered past the level cap, spent in the forge. */
+  bank: number;
+  /** Forge refinements bought per weapon; each adds a share of damage in `damageEnemy`. */
+  refine: Record<WeaponId, number>;
   recent: Record<WeaponId, number>;
   adapt: Record<WeaponId, number>;
   kills: number;
@@ -462,6 +480,10 @@ export function createWorld(seed: number): World {
     spec: emptySpectacle(),
     choices: [],
     choiceKind: 'opening',
+    mastery: emptyMastery(),
+    bank: 0,
+    refine: zeroByWeapon(),
+    summoned: [],
     recent: zeroByWeapon(),
     adapt: zeroByWeapon(),
     kills: 0,

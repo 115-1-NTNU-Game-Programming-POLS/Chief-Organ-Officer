@@ -73,6 +73,18 @@ export const REST_RADIUS = 2.4;
 export const REST_STAND = 4;
 
 export const MAX_BLASTS = 24;
+/**
+ * The level at which experience stops buying levels. What is gathered after it goes into the bank instead and is spent in
+ * the forge (see `endgame.ts`), so a long run keeps a use for every crystal.
+ */
+export const LEVEL_CAP = 75;
+
+/**
+ * Forge tuning. Prices are multiples of one level's experience at the cap. A refinement adds `refineStep` of damage to one
+ * weapon, costs `refineGrowth` more each time, and stops at `refineMax`. Dismantling returns `refund` of what a weapon's cards cost.
+ * Each summoned boss carries a `bounty` that is added to the kill value, never to the bank, so calling bosses pays in score and not in power.
+ */
+export const FORGE = { refineStep: 0.08, refineMax: 8, refineGrowth: 0.25, summonCost: 1.5, healCost: 0.6, healShare: 0.5, redrawCost: 1, refund: 0.8, bounty: 1.5 } as const;
 export const BOSS_FIRST_AT = 600;
 export const BOSS_EVERY = 300;
 export const BOSS_PHASE_HP = [0.66, 0.33] as const;

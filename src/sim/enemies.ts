@@ -6,6 +6,7 @@ import {
 import { ENEMY_DEFS, EnemyType, type EnemyTypeId } from './data.ts';
 import { burstSize, contactScale, hpScale, spawnRate, speedScale } from './difficulty.ts';
 import { hurtPlayer } from './combat.ts';
+import { fightOf } from './fights.ts';
 import { discScale } from './geometry.ts';
 import { infectionHp, infectionRate, pickFromWeights, spawnWeights } from './spawnmix.ts';
 import { spawnShot } from './shots.ts';
@@ -202,7 +203,7 @@ export function moveEnemies(w: World, dt: number): void {
         spawnShot(w, e.x[i]!, e.z[i]!, power);
       }
     }
-    if (pinned || (e.uid[i] === w.boss.uid && w.boss.laser)) { sp = 0; e.vx[i] = 0; e.vz[i] = 0; }
+    if (pinned || (e.type[i] === EnemyType.Boss && fightOf(w, e.uid[i]!)?.laser)) { sp = 0; e.vx[i] = 0; e.vz[i] = 0; }
     place(e, i, e.x[i]! + (dx * sp + e.vx[i]!) * dt, e.z[i]! + (dz * sp + e.vz[i]!) * dt, false);
     e.vx[i] = e.vx[i]! * damp; e.vz[i] = e.vz[i]! * damp;
     const touch = def.radius * power + PLAYER_RADIUS;

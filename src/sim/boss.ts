@@ -4,7 +4,7 @@ import { CAUSE, ENEMY_DEFS, EnemyType } from './data.ts';
 import { pushEvent, hurtPlayer } from './combat.ts';
 import { spawnEnemy } from './enemies.ts';
 import { hpMax } from './loan.ts';
-import type { World } from './world.ts';
+import type { BossFight, World } from './world.ts';
 
 /**
  * Multiplier on the boss's base hit points, on top of the time scaling every enemy gets. Time scaling alone would put
@@ -40,16 +40,16 @@ export function bossAttackWait(phase: number, power = 1): number {
   return Math.max(WAIT_FLOOR, PHASE_WAIT[phase]! / power);
 }
 
-function ringPosition(w: World, r: number): [number, number] {
-  const a = w.rng.next() * Math.PI * 2;
+function ringPosition(w: World, r: number, angle = w.rng.next() * Math.PI * 2): [number, number] {
+  const a = angle;
   const x = w.player.x + Math.cos(a) * r, z = w.player.z + Math.sin(a) * r;
   const s = discScale(x, z, CELL_RADIUS);
   return [x * s, z * s];
 }
 
-function findBoss(w: World): number {
+function findFight(w: World, f: BossFight): number {
   const e = w.enemies;
-  for (let i = 0; i < e.n; i++) if (e.alive[i] && e.uid[i] === w.boss.uid) return i;
+  for (let i = 0; i < e.n; i++) if (e.alive[i] && e.uid[i] === f.uid) return i;
   return -1;
 }
 
@@ -87,23 +87,28 @@ function dropBlasts(w: World, boss: number, count: number, variant: number, powe
   }
 }
 
-function chargeLaser(w: World, i: number, power: number): void {
+function chargeLaser(w: World, f: BossFight, i: number, power: number): void {
   const e = w.enemies, x = e.x[i]!, z = e.z[i]!;
   const a = Math.atan2(w.player.z - z, w.player.x - x);
   const dx = Math.cos(a), dz = Math.sin(a), along = x * dx + z * dz;
   const length = Math.max(1, -along + Math.sqrt(Math.max(0, along * along + CELL_RADIUS ** 2 - x * x - z * z)));
-  w.boss.laser = { x, z, dx, dz, length, radius: Math.min(1.8, 0.92 * power), time: BOSS_LASER_WARNING,
-    damage: Math.max(26, 29 + 4 * w.boss.variant) * power, hitPlayer: false, swept: new Set() };
+  f.laser = { x, z, dx, dz, length, radius: Math.min(1.8, 0.92 * power), time: BOSS_LASER_WARNING,
+    damage: Math.max(26, 29 + 4 * f.variant) * power, hitPlayer: false, swept: new Set() };
   pushEvent(w, { t: 'bossLaser', x, z, stage: 'charge' });
 }
 
 export function updateBossLaser(w: World, dt: number): void {
-  const beam = w.boss.laser;
+  if (w.boss.active) stepLaser(w, w.boss, dt);
+  for (const f of w.summoned) stepLaser(w, f, dt);
+}
+
+function stepLaser(w: World, f: BossFight, dt: number): void {
+  const beam = f.laser;
   if (!beam) return;
   const before = beam.time;
   beam.time -= dt;
   if (beam.time > 0) return;
-  if (beam.time <= -BOSS_LASER_LIFE) { w.boss.laser = null; return; }
+  if (beam.time <= -BOSS_LASER_LIFE) { f.laser = null; return; }
   if (before > 0) pushEvent(w, { t: 'bossLaser', x: beam.x, z: beam.z, stage: 'fire' });
   const { x, z, dx, dz, length, radius } = beam;
   const distance = (px: number, pz: number): number => {
@@ -118,7 +123,7 @@ export function updateBossLaser(w: World, dt: number): void {
   const e = w.enemies;
   for (let i = 0; i < e.n; i++) {
     const uid = e.uid[i]!;
-    if (!e.alive[i] || uid === w.boss.uid || beam.swept.has(uid)) continue;
+    if (!e.alive[i] || e.type[i] === EnemyType.Boss || beam.swept.has(uid)) continue;
     const ex = e.x[i]!, ez = e.z[i]!;
     if (distance(ex, ez) > radius + ENEMY_DEFS[e.type[i]!]!.radius * e.power[i]!) continue;
     beam.swept.add(uid);
@@ -140,26 +145,29 @@ function summon(w: World, at: number, type: number, count: number, hpFactor: num
   }
 }
 
+function resetFight(f: BossFight, uid: number, hp: number): void {
+  f.uid = uid;
+  f.maxHp = f.hp = hp;
+  f.phase = 0;
+  f.blastClock = 3;
+  f.attack = 0;
+  f.laser = null;
+  f.summonClock = 6;
+}
+
 export function updateBoss(w: World, dt: number): void {
   const s = w.boss;
   if (!s.active) {
-    if (w.time < s.nextAt) return;
-    const [x, z] = ringPosition(w, 27);
-    if (!spawnEnemy(w, EnemyType.Boss, x, z, bossHpFactor(s.variant))) return;
-    const e = w.enemies;
-    s.active = true;
-    s.uid = e.uid[e.n - 1]!;
-    s.maxHp = s.hp = e.hp[e.n - 1]!;
-    s.phase = 0;
-    s.blastClock = 3;
-    s.attack = 0;
-    s.laser = null;
-    s.summonClock = 6;
-    pushEvent(w, { t: 'boss', variant: s.variant });
-    return;
-  }
-  const i = findBoss(w);
-  if (i < 0) {
+    if (w.time >= s.nextAt) {
+      const [x, z] = ringPosition(w, 27);
+      if (spawnEnemy(w, EnemyType.Boss, x, z, bossHpFactor(s.variant))) {
+        const e = w.enemies;
+        s.active = true;
+        resetFight(s, e.uid[e.n - 1]!, e.hp[e.n - 1]!);
+        pushEvent(w, { t: 'boss', variant: s.variant });
+      }
+    }
+  } else if (!stepFight(w, s, dt)) {
     s.active = false;
     s.laser = null;
     s.defeated++;
@@ -167,8 +175,39 @@ export function updateBoss(w: World, dt: number): void {
     s.nextAt = Math.max(w.time + 30, s.nextAt + BOSS_EVERY);
     w.player.hp = Math.min(hpMax(w), w.player.hp + w.stats.maxHp * BOSS_VICTORY_HEAL);
     pushEvent(w, { t: 'bossDown', x: w.player.x, z: w.player.z });
-    return;
   }
+  for (let k = w.summoned.length - 1; k >= 0; k--) {
+    const f = w.summoned[k]!;
+    if (stepFight(w, f, dt)) continue;
+    w.killValue += f.bounty ?? 0;
+    w.summoned.splice(k, 1);
+    pushEvent(w, { t: 'bossDown', x: w.player.x, z: w.player.z, summoned: true });
+  }
+}
+
+/** Calls two or three bosses at once, spread evenly round the walker, each worth `bounty` when it goes down. Returns how many arrived. */
+export function summonBosses(w: World, bounty = 0): number {
+  const count = 2 + w.rng.int(2);
+  const start = w.rng.next() * Math.PI * 2;
+  let made = 0;
+  for (let k = 0; k < count; k++) {
+    const [x, z] = ringPosition(w, 27, start + (k * Math.PI * 2) / count);
+    if (!spawnEnemy(w, EnemyType.Boss, x, z, bossHpFactor(w.boss.variant))) break;
+    const e = w.enemies;
+    const f: BossFight = { uid: 0, variant: w.boss.variant, maxHp: 1, hp: 1, phase: 0, blastClock: 0, attack: 0, laser: null, summonClock: 0, bounty };
+    resetFight(f, e.uid[e.n - 1]!, e.hp[e.n - 1]!);
+    f.blastClock += k * 1.3;
+    w.summoned.push(f);
+    pushEvent(w, { t: 'boss', variant: f.variant });
+    made++;
+  }
+  return made;
+}
+
+/** Advances one fight by a tick. Returns false once its boss is gone. */
+function stepFight(w: World, s: BossFight, dt: number): boolean {
+  const i = findFight(w, s);
+  if (i < 0) return false;
   const e = w.enemies;
   const power = e.power[i]!;
   s.hp = e.hp[i]!;
@@ -179,7 +218,7 @@ export function updateBoss(w: World, dt: number): void {
     const pattern = s.phase === 2 ? [0, 2, 1, 2][s.attack % 4]! : s.attack % 3;
     s.attack++;
     s.blastClock = bossAttackWait(s.phase, power);
-    if (pattern === 2) chargeLaser(w, i, power);
+    if (pattern === 2) chargeLaser(w, s, i, power);
     else dropBlasts(w, i, bossVolleySize(s.variant, s.phase, power), s.variant, power, pattern === 1);
   }
   if (s.phase > 0) {
@@ -194,6 +233,7 @@ export function updateBoss(w: World, dt: number): void {
       }
     }
   }
+  return true;
 }
 
 export function updateBlasts(w: World, dt: number): void {

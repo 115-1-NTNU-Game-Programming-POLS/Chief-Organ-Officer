@@ -1,4 +1,4 @@
-import { BACKLASH_WARNING, backlashCount, hpMax, LOAN_EXTEND, META_STEP, LOAN_REFUND, LOAN_SIZES, MAX_DUTIES, MAX_WEAPONS, OVERTIME_AT, REGION, regionAt, REST_RADIUS, REST_STAND, weaponSlotsUsed, xpNeeded, type World } from '../sim/index.ts';
+import { activeFights, BACKLASH_WARNING, backlashCount, hpMax, LEVEL_CAP, LOAN_EXTEND, META_STEP, LOAN_REFUND, LOAN_SIZES, MAX_DUTIES, MAX_WEAPONS, OVERTIME_AT, REGION, regionAt, REST_RADIUS, REST_STAND, weaponSlotsUsed, xpNeeded, type World } from '../sim/index.ts';
 import { ADVANCE_TEXT, BOSS_LINES, BOSS_PHASES, buildSummary, cardMarkup, decisionTitle, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, infectionView, LANDMARK_ICONS, LANDMARKS, REGION_TEXT, TERRAIN_LINES, WEAPON_NAMES, type Line } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
@@ -51,6 +51,9 @@ export class Hud {
   private readonly bossName = el('bossName');
   private readonly bossPhase = el('bossPhase');
   private readonly bossFill = el('bossFill');
+  private readonly bankStat = el('bankStat');
+  private readonly bank = el('bank');
+  private readonly forgeKey = el('forgeKey');
   private readonly tint = el('tint');
   private readonly line = el('line');
   private lineUntil = 0;
@@ -181,9 +184,13 @@ export class Hud {
     this.hpText.textContent = held > 0 ? `${Math.ceil(hp)} / ${hpMax(w)}（借出 ${held}）` : `${Math.ceil(hp)} / ${w.stats.maxHp}`;
     this.time.textContent = formatTime(w.time);
     this.overtime.hidden = w.time < OVERTIME_AT;
-    this.level.textContent = String(w.level);
+    const capped = w.level >= LEVEL_CAP;
+    this.level.textContent = capped ? `${w.level} MAX` : String(w.level);
     this.value.textContent = String(Math.round(w.killValue));
-    this.xp.style.width = `${Math.min(100, (w.xp / xpNeeded(w.level)) * 100)}%`;
+    this.xp.style.width = capped ? '100%' : `${Math.min(100, (w.xp / xpNeeded(w.level)) * 100)}%`;
+    this.xp.parentElement?.classList.toggle('capped', capped);
+    this.bankStat.hidden = this.forgeKey.hidden = !capped;
+    if (capped) this.bank.textContent = String(Math.floor(w.bank));
     let worst = 0;
     let worstId: WeaponId = 'macrophage';
     for (const id of WEAPON_IDS) if (w.adapt[id] > worst) { worst = w.adapt[id]; worstId = id; }
@@ -204,18 +211,21 @@ export class Hud {
   }
 
   private updateBoss(w: World): void {
-    const b = w.boss;
-    this.bossBox.hidden = !b.active;
-    if (!b.active) { this.phaseShown = -1; return; }
+    const fights = activeFights(w);
+    const b = fights[0];
+    this.bossBox.hidden = b === undefined;
+    if (!b) { this.phaseShown = -1; return; }
     if (b.phase !== this.phaseShown) {
       this.phaseShown = b.phase;
       this.bossBox.dataset.phase = String(b.phase);
       if (b.phase === 0 && b.variant === 0) this.say(w, BOSS_LINES.intro);
       else if (b.phase === 1 && b.variant === 0) this.say(w, BOSS_LINES.guards);
     }
-    this.bossName.textContent = `巨型病毒${b.variant > 0 ? `　變異 ${b.variant + 1} 號` : ''}`;
+    let hp = 0, max = 0;
+    for (const f of fights) { hp += f.hp; max += f.maxHp; }
+    this.bossName.textContent = fights.length > 1 ? `巨型病毒　×${fights.length}` : `巨型病毒${b.variant > 0 ? `　變異 ${b.variant + 1} 號` : ''}`;
     this.bossPhase.textContent = BOSS_PHASES[b.phase] ?? '';
-    this.bossFill.style.width = `${Math.max(0, Math.min(100, (b.hp / b.maxHp) * 100))}%`;
+    this.bossFill.style.width = `${Math.max(0, Math.min(100, (hp / max) * 100))}%`;
   }
 
   private updateDebt(w: World): void {

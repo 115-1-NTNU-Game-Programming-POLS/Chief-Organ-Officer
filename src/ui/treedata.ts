@@ -1,7 +1,7 @@
 import {
   ADVANCE_AT, ADVANCE_DEFS, BASE_WEAPON_IDS, CHARACTER_IDS, cortisol, cytokine, DECISIONS, DUTY_IDS, DUTY_MODS, DUTY_MOD_MIN_LEVEL, DUTY_TRACKS, hasDutyMod, hasMod, MAX_DUTIES,
   MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, MOD_MIN_LEVEL, modCount, MODS, PERK_IDS, STRONG_WEAPON_IDS, stepsOf,
-  UPGRADES_PER_DECISION, weaponSlotsUsed, WEAPON_TRACKS, type BaseWeaponId, type DutyId, type Steps, type TrackDef, type WeaponId, type World,
+  FORGE, LEVEL_CAP, masteryRoom, UPGRADES_PER_DECISION, weaponSlotsUsed, WEAPON_TRACKS, type BaseWeaponId, type DutyId, type MasteryId, type MasteryLevels, type Steps, type TrackDef, type WeaponId, type World,
 } from '../sim/index.ts';
 import { MANUAL, MANUAL_ORDER } from './manual.ts';
 import {
@@ -35,6 +35,8 @@ export interface TreeRoot {
   note?: string;
   badge: string;
   state: 'owned' | 'open' | 'locked';
+  /** Set when the skill can be mastered for good, see `mastery.ts`. */
+  mastery?: MasteryId;
   /** The character that owns this advancement path. */
   character?: { key: string; title: string; icon: string };
   branches: TreeBranch[];
@@ -54,18 +56,18 @@ const STRONG_ROWS: Record<'cytokine' | 'cortisol', Row[]> = {
 };
 
 /** One node per upgrade route: what it moves, how far it has been taken, and how far it can go. */
-function routeBranch(id: BaseWeaponId | DutyId, tracks: readonly TrackDef[], own: { level: number; steps?: Steps } | undefined, what: string): TreeBranch {
+function routeBranch(id: BaseWeaponId | DutyId, tracks: readonly TrackDef[], own: { level: number; steps?: Steps } | undefined, what: string, room: number): TreeBranch {
   const steps = own ? stepsOf(own) : undefined;
   return {
     label: `升級路線（每張升級卡選一條路線升一級，各條上限不同）`,
     nodes: tracks.map((t): TreeNode => {
-      const at = steps ? steps[t.key] : 0;
+      const at = steps ? steps[t.key] : 0, max = t.max + room;
       return {
         title: trackName(id, t.key),
-        tag: `${at} / ${t.max} 級`,
-        body: routeRange(id, t.key, t.max),
-        state: !own ? 'locked' : at >= t.max ? 'taken' : 'open',
-        note: own ? (at >= t.max ? '這條路線已經升滿' : undefined) : `需要先取得這${what}`,
+        tag: `${at} / ${max} 級`,
+        body: routeRange(id, t.key, max),
+        state: !own ? 'locked' : at >= max ? 'taken' : 'open',
+        note: own ? (at >= max ? '這條路線已經升滿' : undefined) : `需要先取得這${what}`,
       };
     }),
   };
@@ -76,7 +78,7 @@ function growth(rows: Row[], last: number): string {
   return `Lv 1 → Lv ${last}：${parts.join('，')}`;
 }
 
-function weaponTab(w: World): TreeTab {
+function weaponTab(w: World, m: MasteryLevels): TreeTab {
   const full = weaponSlotsUsed(w) >= MAX_WEAPONS;
   const roots: TreeRoot[] = [];
   for (const id of [...BASE_WEAPON_IDS, ...STRONG_WEAPON_IDS] as WeaponId[]) {
@@ -86,7 +88,7 @@ function weaponTab(w: World): TreeTab {
     const mods = MODS.filter((m) => m.weapon === id);
     const open = own !== undefined && own.level >= MOD_MIN_LEVEL && modCount(own) < MAX_MODS_PER_WEAPON;
     const branches: TreeBranch[] = [];
-    if (!strong) branches.push(routeBranch(id as BaseWeaponId, WEAPON_TRACKS[id as BaseWeaponId], own, '把武器'));
+    if (!strong) branches.push(routeBranch(id as BaseWeaponId, WEAPON_TRACKS[id as BaseWeaponId], own, '把武器', masteryRoom(m[id], id)));
     if (mods.length > 0) {
       branches.push({
         label: `改造（Lv ${MOD_MIN_LEVEL} 起，最多 ${MAX_MODS_PER_WEAPON} 項）`,
@@ -109,7 +111,8 @@ function weaponTab(w: World): TreeTab {
       tag: strong ? '強力武器：只能由細胞決策取得，不占武器欄' : `武器：占 1 個武器欄`,
       fact: t.fact,
       body: t.body,
-      growth: strong ? growth(STRONG_ROWS[id as 'cytokine' | 'cortisol'], MAX_WEAPON_LEVEL) : undefined,
+      growth: strong ? growth(STRONG_ROWS[id as 'cytokine' | 'cortisol'], MAX_WEAPON_LEVEL + masteryRoom(m[id], id)) : undefined,
+      mastery: id,
       badge: own ? `Lv ${own.level}` : strong ? '決策卡' : full ? '欄位已滿' : '未取得',
       state: own ? 'owned' : !strong && full ? 'locked' : 'open',
       branches,
@@ -124,7 +127,7 @@ function weaponTab(w: World): TreeTab {
   };
 }
 
-function dutyTab(w: World): TreeTab {
+function dutyTab(w: World, m: MasteryLevels): TreeTab {
   const full = w.duties.length >= MAX_DUTIES;
   const roots: TreeRoot[] = DUTY_IDS.map((id) => {
     const own = w.duties.find((x) => x.id === id);
@@ -140,7 +143,8 @@ function dutyTab(w: World): TreeTab {
       body: t.body,
       badge: own ? `Lv ${own.level}` : full ? '欄位已滿' : '未取得',
       state: own ? 'owned' : full ? 'locked' : 'open',
-      branches: [routeBranch(id, DUTY_TRACKS[id], own, '項勤務'), {
+      mastery: id,
+      branches: [routeBranch(id, DUTY_TRACKS[id], own, '項勤務', masteryRoom(m[id], id)), {
         label: `改造（Lv ${DUTY_MOD_MIN_LEVEL} 起，最多 ${MAX_MODS_PER_DUTY} 項）`,
         nodes: mods.map((m): TreeNode => {
           const taken = own !== undefined && hasDutyMod(own, m.id);
@@ -164,21 +168,22 @@ function dutyTab(w: World): TreeTab {
   };
 }
 
-function perkTab(w: World): TreeTab {
+function perkTab(w: World, m: MasteryLevels): TreeTab {
   return {
     id: 'perks',
     label: '被動',
-    intro: `被動能力不占欄位，每種最高 Lv ${MAX_PERK_LEVEL}，效果逐級累加。`,
+    intro: `被動能力不占欄位，每種最高 Lv ${MAX_PERK_LEVEL}（精通可再多開放幾級），效果逐級累加。`,
     lines: [],
     roots: PERK_IDS.map((id): TreeRoot => {
-      const lv = w.perkLevels[id];
+      const lv = w.perkLevels[id], cap = MAX_PERK_LEVEL + masteryRoom(m[id], id);
       return {
         key: id,
         icon: ICONS[id] ?? '',
         title: PERKS[id].title,
         tag: '被動能力',
         body: `每級：${PERKS[id].body}`,
-        badge: lv > 0 ? `Lv ${lv} / ${MAX_PERK_LEVEL}` : '未取得',
+        badge: lv > 0 ? `Lv ${lv} / ${cap}` : '未取得',
+        mastery: id,
         state: lv > 0 ? 'owned' : 'open',
         branches: [],
       };
@@ -261,6 +266,7 @@ function overviewTab(): TreeTab {
       `武器欄 ${MAX_WEAPONS} 格，每把有 3 到 4 條升級路線，升級卡每次指定一條路線升一級；取得第一次升級後可選改造，每把最多 ${MAX_MODS_PER_WEAPON} 項。欄位滿了以後，新武器的卡就不再出現，所以要在 ${MAX_WEAPONS} 把裡取捨。強力武器不占欄位，仍然整體升級，最高 Lv ${MAX_WEAPON_LEVEL}。`,
       `勤務欄 ${MAX_DUTIES} 格，每項有 1 到 4 條升級路線，升一級後（Lv ${DUTY_MOD_MIN_LEVEL} 起）可選改造，每項最多 ${MAX_MODS_PER_DUTY} 項。被動能力 ${PERK_IDS.length} 種，每種最高 Lv ${MAX_PERK_LEVEL}。`,
       `角色在 Lv ${ADVANCE_AT[0]} 轉職、Lv ${ADVANCE_AT[1]} 進階，選定後不能更改。`,
+      `等級上限是 Lv ${LEVEL_CAP}。之後吸收的經驗存進經驗庫，按 G 開啟終局工坊：淬鍊單一武器的傷害、拆除武器並返還約 ${Math.round(FORGE.refund * 100)}% 經驗、同時召喚 2 到 3 隻 Boss（每隻額外加擊殺價值），或回復 ATP、重新選擇升級卡。`,
       `同一種武器打得越多，敵人對它的抵抗力越高，所以混搭不同的武器通常比只練一把更穩。`,
       `生化手冊整理細胞內各種機制的背景知識，可隨時翻閱。`,
     ],
@@ -283,6 +289,7 @@ function manualTab(): TreeTab {
   };
 }
 
-export function buildTree(w: World): TreeTab[] {
-  return [overviewTab(), weaponTab(w), dutyTab(w), perkTab(w), advanceTab(w), decisionTab(w), manualTab()];
+/** `mastery` is what the tree shows as the ceiling of each route; a run's own levels by default. */
+export function buildTree(w: World, mastery: MasteryLevels = w.mastery): TreeTab[] {
+  return [overviewTab(), weaponTab(w, mastery), dutyTab(w, mastery), perkTab(w, mastery), advanceTab(w), decisionTab(w), manualTab()];
 }

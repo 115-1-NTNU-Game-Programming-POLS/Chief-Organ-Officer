@@ -1,17 +1,21 @@
 import './ui/style.css';
 import { GameRenderer } from './render/renderer.ts';
 import { CharacterPreview } from './render/character-preview.ts';
-import { CHARACTER_DEFS, CHARACTER_IDS, chooseCard, createGame, crystalsFor, DT, infectionFor, isCharacter, isInfection, rerollChoices, startSpectacle, stepWorld, FAMILY_IDS, type CharacterId, type FamilyId, type World } from './sim/index.ts';
+import { CHARACTER_DEFS, CHARACTER_IDS, chooseCard, createGame, crystalsFor, DT, forgeReady, LEVEL_CAP, infectionFor, isCharacter, isInfection, rerollChoices, startSpectacle, stepWorld, FAMILY_IDS, type CharacterId, type FamilyId, type World } from './sim/index.ts';
 import { spawnEnemy } from './sim/enemies.ts';
 import { Sound, type AudioLike } from './audio/sound.ts';
 import { Hud } from './ui/hud.ts';
+import { ForgeView } from './ui/forge.ts';
 import { TreeView } from './ui/tree.ts';
 import type { TabId } from './ui/treedata.ts';
 import { BestiaryView } from './ui/bestiary.ts';
 import { META_TOTAL, MetaStore } from './ui/meta.ts';
 import { BoardView } from './ui/board.ts';
 import { BOARD_CONFIG } from './net/config.ts';
-import { boardEnabled, byRank, cleanName, NAME_MAX, nameKey, submitRun, type Run } from './net/leaderboard.ts';
+import { deriveIdentity, signingSupported, type Identity } from './net/identity.ts';
+import { boardEnabled, byRank, cleanName, NAME_MAX, nameKey, nameStatus, submitRun, type Run } from './net/leaderboard.ts';
+import { encodeSave } from './net/save.ts';
+import { CloudSync, TAKEN, type Outcome } from './ui/cloud.ts';
 import { BOSS_LINES, characterView, familyView, DUTY_NAMES, formatTime, INFECTION_TEXT, investigate, LANDMARKS, trackLine, WEAPON_NAMES } from './ui/text.ts';
 
 type Phase = 'title' | 'playing' | 'paused' | 'over';
@@ -115,7 +119,7 @@ const meta = new MetaStore();
 function newGame(who: CharacterId): World {
   const seed = newSeed();
   const forced = params.get('infection');
-  return createGame(seed, meta.levels, who, isInfection(forced) ? forced : infectionFor(seed));
+  return createGame(seed, meta.levels, who, isInfection(forced) ? forced : infectionFor(seed), meta.mastery);
 }
 const storedCharacter = store.get('coo.character');
 let character: CharacterId = isCharacter(storedCharacter) ? storedCharacter : 'kinesin';
@@ -182,8 +186,11 @@ for (const id of CHARACTER_IDS) {
 }
 chooseCharacter(character);
 
+let capSaid = false;
+
 function begin(): void {
   reportSerial++;
+  capSaid = false;
   world = newGame(character);
   acc = 0;
   alpha = 1;
@@ -205,6 +212,7 @@ function pause(): void {
   if (phase !== 'playing' || hud.cardsOpen) return;
   phase = 'paused';
   hud.showBuild(world);
+  $('pauseForge').hidden = !forgeReady(world);
   show('pause', true);
   sound.setPaused(true);
 }
@@ -235,24 +243,83 @@ function prepareUpload(): void {
   $('oBoard').hidden = !on;
   if (!on) return;
   nameInput.value = myName;
+  passInput.value = '';
   $<HTMLButtonElement>('oSubmit').disabled = false;
-  uploadNote('');
+  uploadNote(session ? '' : '密語只用來產生簽章，不會送出；暱稱第一次上傳後就屬於這組密語。');
+  $('oCloudNote').textContent = '';
+}
+
+/** Who this page has signed in as. Kept in memory only: the passphrase is never stored, so a reload asks for it again. */
+let session: Identity | null = null;
+const passInput = $<HTMLInputElement>('oPass');
+
+/** Turns a nickname and passphrase into the player's key, or says on `note` why it cannot. An empty passphrase reuses the one already signed in for that nickname. */
+async function signIn(rawName: string, pass: string, note: (text: string) => void): Promise<Identity | null> {
+  const name = cleanName(rawName);
+  if (name === '') {
+    note('請先輸入暱稱。');
+    return null;
+  }
+  if (pass === '' && session && nameKey(session.name) === nameKey(name)) return session;
+  if (pass === '') {
+    note('請輸入密語。');
+    return null;
+  }
+  if (!(await signingSupported())) {
+    note('這個瀏覽器不支援簽章，請改用較新的 Chrome、Edge、Firefox 或 Safari，並用 https 開啟。');
+    return null;
+  }
+  session = await deriveIdentity(name, pass);
+  return session;
+}
+
+const revStore = {
+  get: (name: string): number => Number(store.get('coo.rev.' + name) ?? 0) || 0,
+  set: (name: string, rev: number): void => store.set('coo.rev.' + name, String(rev)),
+};
+const cloud = new CloudSync(meta, revStore);
+/** What this browser held when it last agreed with the cloud, to tell whether a sync is worth making. */
+let synced: string | null = null;
+const cloudNote = (text: string): void => { $('cNote').textContent = text; };
+
+/** Writes the progress to the cloud when someone is signed in and it has changed; never asks, and says so when it skips. */
+async function autoSave(note: (text: string) => void): Promise<void> {
+  if (!session || !boardEnabled()) return;
+  const now = encodeSave(meta.snapshot());
+  if (now === synced) return;
+  const result = await cloud.save(session);
+  if (result.kind === 'ok') synced = now;
+  note(result.kind === 'confirm' ? '雲端有比這台更新的存檔，沒有自動上傳；到「能力養成」讀取後再繼續。' : result.kind === 'ok' ? `進度已同步。${result.message}` : result.message);
 }
 
 async function upload(): Promise<void> {
-  const name = cleanName(nameInput.value);
-  if (name === '') {
-    uploadNote('請先輸入暱稱。');
-    nameInput.focus();
-    return;
-  }
   const serial = reportSerial;
-  const run: Run = { name, value: Math.round(world.killValue), time: Math.round(world.time * 10) / 10, level: world.level, mode: INFECTION_TEXT[world.infection].label };
   const button = $<HTMLButtonElement>('oSubmit');
   button.disabled = true;
+  uploadNote('確認暱稱與密語…');
+  let id: Identity | null;
+  try { id = await signIn(nameInput.value, passInput.value, uploadNote); } catch { id = null; uploadNote('無法產生簽章，請再試一次。'); }
+  if (!id) {
+    if (serial === reportSerial) button.disabled = false;
+    return;
+  }
+  const name = id.name;
+  try {
+    if ((await nameStatus(id)) === 'taken') {
+      session = null;
+      uploadNote(TAKEN);
+      if (serial === reportSerial) button.disabled = false;
+      return;
+    }
+  } catch {
+    uploadNote('讀不到榜單，請稍後再試。');
+    if (serial === reportSerial) button.disabled = false;
+    return;
+  }
+  const run: Run = { name, value: Math.round(world.killValue), time: Math.round(world.time * 10) / 10, level: world.level, mode: INFECTION_TEXT[world.infection].label };
   uploadNote('上傳中…');
   try {
-    await submitRun(run);
+    await submitRun(run, id);
   } catch {
     if (serial === reportSerial) {
       uploadNote('送出失敗，請檢查網路後再試。');
@@ -263,7 +330,9 @@ async function upload(): Promise<void> {
   myName = name;
   store.set('coo.name', name);
   nameInput.value = name;
+  passInput.value = '';
   uploadNote('已送出，正在確認榜單…');
+  void autoSave((text) => { if (serial === reportSerial) $('oCloudNote').textContent = text; });
   // The form answers nothing this page may read, so the board itself says whether the run arrived.
   for (const delay of [1500, 3500, 6000]) {
     await wait(delay);
@@ -277,7 +346,7 @@ async function upload(): Promise<void> {
       return;
     }
   }
-  if (serial === reportSerial) uploadNote('已送出，但榜單還沒出現這筆紀錄，稍後可到排行榜查看。');
+  if (serial === reportSerial) uploadNote('已送出，但榜單還沒出現這筆紀錄。若暱稱已被別人用密語註冊過，這筆紀錄不會被採計。');
 }
 
 function finish(): void {
@@ -302,6 +371,8 @@ function finish(): void {
   $('oNew').hidden = !(isNew && hadBest);
   const earned = crystalsFor(world);
   meta.award(earned);
+  const reportAt = reportSerial + 1;
+  void autoSave((text) => { if (reportSerial === reportAt) $('oCloudNote').textContent = text; });
   $('oCrystals').textContent = `獲得 ${earned} 養成點數（累計 ${meta.crystals}）`;
   refreshBest();
   hud.show(false);
@@ -316,28 +387,76 @@ function pickCard(index: number): void {
   hud.hideCards();
 }
 
+const cloudName = $<HTMLInputElement>('cName');
+const cloudPass = $<HTMLInputElement>('cPass');
+cloudName.maxLength = NAME_MAX;
+/** Which cloud button has asked for a second press, so a warning is only ever confirmed by the same button. */
+let cloudArmed: 'load' | 'save' | null = null;
+
+function setArmed(which: 'load' | 'save' | null): void {
+  cloudArmed = which;
+  $('cLoad').classList.toggle('armed', which === 'load');
+  $('cSave').classList.toggle('armed', which === 'save');
+}
+
+async function cloudAction(which: 'load' | 'save'): Promise<void> {
+  const force = cloudArmed === which;
+  setArmed(null);
+  const buttons = [$<HTMLButtonElement>('cLoad'), $<HTMLButtonElement>('cSave')];
+  for (const b of buttons) b.disabled = true;
+  cloudNote('確認暱稱與密語…');
+  let result: Outcome;
+  try {
+    const id = await signIn(cloudName.value, cloudPass.value, cloudNote);
+    if (!id) { for (const b of buttons) b.disabled = false; return; }
+    cloudNote(which === 'load' ? '讀取中…' : '儲存中…');
+    result = await (which === 'load' ? cloud.load(id, force) : cloud.save(id, force));
+    if (result.kind === 'ok') {
+      synced = encodeSave(meta.snapshot());
+      myName = id.name;
+      store.set('coo.name', id.name);
+      cloudPass.value = '';
+    }
+  } catch {
+    result = { kind: 'fail', message: '無法產生簽章，請再試一次。' };
+  }
+  for (const b of buttons) b.disabled = false;
+  if (result.taken) session = null;
+  if (result.kind === 'confirm') setArmed(which);
+  cloudNote(result.message);
+  if (which === 'load' && result.kind === 'ok') drawMeta();
+}
+
+function drawMeta(): void {
+  $('metaCrystals').textContent = String(meta.crystals);
+  $('metaTally').textContent = `已強化 ${meta.owned} / ${META_TOTAL} 級`;
+  meta.render($('metaRows'), drawMeta);
+}
+
 function openMeta(): void {
   show('title', false);
   show('meta', true);
-  const draw = (): void => {
-    $('metaCrystals').textContent = String(meta.crystals);
-    $('metaTally').textContent = `已強化 ${meta.owned} / ${META_TOTAL} 級`;
-    meta.render($('metaRows'), draw);
-  };
-  draw();
+  $('cloud').hidden = !boardEnabled();
+  cloudName.value = session?.name ?? myName;
+  cloudPass.value = '';
+  setArmed(null);
+  cloudNote('');
+  drawMeta();
 }
 
 function closeMeta(): void {
+  void autoSave(cloudNote);
   show('meta', false);
   show('title', true);
   refreshBest();
 }
 
-const tree = new TreeView($('treeTabs'), $('treeBody'));
+const tree = new TreeView($('treeTabs'), $('treeBody'), () => ({ store: meta, inRun: phase !== 'title' }));
 const bestiary = new BestiaryView($('enemyList'), $('enemyPanel'));
 const boardView = new BoardView($('boardRows'), $('boardNote'));
+const forgeView = new ForgeView($('forgeRows'), $('forgeBank'), $('forgeUnit'));
 const referenceBackground = [title, $('pause'), $('cards'), $('over')];
-type ReferencePanel = 'tree' | 'bestiary' | 'board';
+type ReferencePanel = 'tree' | 'bestiary' | 'board' | 'forge';
 let referenceOpen: ReferencePanel | null = null;
 let referenceReturnFocus: HTMLElement | null = null;
 
@@ -356,11 +475,21 @@ function openReference(id: ReferencePanel, tab?: TabId): void {
   } else if (id === 'board') {
     void boardView.show(myName);
     $('boardClose').focus();
+  } else if (id === 'forge') {
+    forgeView.render(world, redrawFromForge);
+    $('forgeClose').focus();
   } else bestiary.show();
+}
+
+/** A redraw bought in the forge opens a card choice, so the panel closes and the run carries on to it. */
+function redrawFromForge(): void {
+  closeReference();
+  resume();
 }
 
 function closeReference(): void {
   if (!referenceOpen) return;
+  if (referenceOpen === 'tree') void autoSave(() => {});
   show(referenceOpen, false);
   referenceOpen = null;
   for (const panel of referenceBackground) panel.inert = false;
@@ -379,13 +508,18 @@ function rerollCards(): void {
 
 $('metaOpen').addEventListener('click', openMeta);
 $('metaClose').addEventListener('click', closeMeta);
+$('cLoad').addEventListener('click', () => void cloudAction('load'));
+$('cSave').addEventListener('click', () => void cloudAction('save'));
+$('cloud').addEventListener('submit', (ev) => ev.preventDefault());
+for (const input of [cloudName, cloudPass]) input.addEventListener('input', () => setArmed(null));
 $('start').addEventListener('click', begin);
 $('again').addEventListener('click', begin);
 $('resume').addEventListener('click', resume);
 for (const id of ['treeOpen', 'pauseTree', 'cardsTree']) $(id).addEventListener('click', () => openReference('tree'));
 $('manualOpen').addEventListener('click', () => openReference('tree', 'manual'));
 for (const id of ['bestiaryOpen', 'pauseBestiary']) $(id).addEventListener('click', () => openReference('bestiary'));
-for (const id of ['treeClose', 'bestiaryClose', 'boardClose']) $(id).addEventListener('click', closeReference);
+for (const id of ['treeClose', 'bestiaryClose', 'boardClose', 'forgeClose']) $(id).addEventListener('click', closeReference);
+$('pauseForge').addEventListener('click', () => openReference('forge'));
 for (const id of ['boardOpen', 'oBoardOpen']) $(id).addEventListener('click', () => openReference('board'));
 $('oBoard').addEventListener('submit', (ev) => {
   ev.preventDefault();
@@ -398,7 +532,7 @@ addEventListener('keydown', (ev) => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const k = ev.key.toLowerCase();
   if (referenceOpen) {
-    if ((k === 'escape' || (k === 't' && referenceOpen === 'tree')) && !ev.repeat) {
+    if ((k === 'escape' || (k === 't' && referenceOpen === 'tree') || (k === 'g' && referenceOpen === 'forge')) && !ev.repeat) {
       ev.preventDefault();
       closeReference();
     }
@@ -406,6 +540,8 @@ addEventListener('keydown', (ev) => {
   }
   if (k === 't' && !ev.repeat && (phase === 'playing' || phase === 'paused' || (phase === 'title' && $('meta').hidden))) {
     openReference('tree');
+  } else if (k === 'g' && !ev.repeat && forgeReady(world) && ((phase === 'playing' && world.status === 'running') || phase === 'paused')) {
+    openReference('forge');
   } else if (phase === 'title' && $('meta').hidden && $('tree').hidden && (k === 'arrowleft' || k === 'arrowright')) {
     const at = FAMILY_IDS.indexOf(familyOf(character));
     chooseFamily(FAMILY_IDS[(at + (k === 'arrowright' ? 1 : FAMILY_IDS.length - 1)) % FAMILY_IDS.length]!);
@@ -481,7 +617,7 @@ function frame(now: number): void {
         if (world.events.length > 0) {
           for (const e of world.events) {
             if (e.t === 'hurt' && !reduceBox.checked) hud.flashHurt();
-            else if (e.t === 'bossDown' && world.boss.defeated === 1) hud.say(world, BOSS_LINES.down, 9);
+            else if (e.t === 'bossDown' && !e.summoned && world.boss.defeated === 1) hud.say(world, BOSS_LINES.down, 9);
             else if (e.t === 'terrain') hud.sayTerrain(world, e.kind);
             else if (e.t === 'landmark' && LANDMARKS[e.kind]) hud.say(world, LANDMARKS[e.kind]!.line, 8);
           }
@@ -503,6 +639,10 @@ function frame(now: number): void {
     }
     hudClock -= realDt;
     if (hudClock <= 0) { hudClock = 0.05; hud.update(world); }
+    if (!capSaid && forgeReady(world) && world.status === 'running') {
+      capSaid = true;
+      hud.say(world, { rule: `已達等級上限 Lv ${LEVEL_CAP}。之後的經驗存進經驗庫，按 G 開啟終局工坊，可以淬鍊、拆除武器、召喚 Boss 或回復 ATP。` }, 12);
+    }
   } else if (phase === 'title') {
     alpha = 1;
   }

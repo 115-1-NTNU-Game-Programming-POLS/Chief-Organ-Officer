@@ -8,12 +8,13 @@ import { contactScale, hpScale } from './difficulty.ts';
 import {
   ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, chaperone, CLATHRIN_COAT_SLOW, complement, cortisol, cough, cytokine, ENEMY_DEFS, fever, hasDutyMod, hasMod, inflammation, isStrong, macrophage, MACROPHAGE_NOVA, MACROPHAGE_SHOVE, nets, ORBIT_SHOVE, plug, present,
   PLUG_WALL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, summon, gbp, GBP_PIERCE, GBP_REACH, TETHER, tetherin, EnemyType,
-  stepsOf, type BaseWeaponId, type DutyModId, type ModId, type StrongWeaponId, type Steps,
+  stepsOf, type BaseWeaponId, type DutyId, type DutyModId, type ModId, type StrongWeaponId, type Steps,
 } from './data.ts';
 import { damageEnemy, hurtPlayer, pushEvent } from './combat.ts';
 import { calciumRing, chainPulse, fusionBurst } from './combos.ts';
 import { acidPool, pumpBeat, SYN, showSynergy, synOn } from './synergy.ts';
 import { barrelAngle, isOrbit, orbitDamage, orbitHit, orbitKnock, orbitRings, orbitSlows, orbitSpin } from './orbit.ts';
+import { MASTERY_STEP } from './mastery.ts';
 import { queryGrid } from './spatial.ts';
 import type { DutyState, WeaponState, World } from './world.ts';
 
@@ -325,8 +326,8 @@ function updateStrong(w: World, wp: WeaponState, dt: number): void {
   t.suppress = c.suppress; t.suppressCd = c.cdMul;
 }
 
-function dutyCooldownMul(w: World): number {
-  return w.timers.suppress > 0 ? w.timers.suppressCd : 1;
+function dutyCooldownMul(w: World, id: DutyId): number {
+  return (w.timers.suppress > 0 ? w.timers.suppressCd : 1) * (1 - MASTERY_STEP.duty * w.mastery[id]);
 }
 
 const mod = (d: DutyState, id: DutyModId): boolean => hasDutyMod(d, id);
@@ -336,7 +337,7 @@ export function updateDuties(w: World, dt: number): void {
   const p = w.player, e = w.enemies;
   for (const d of w.duties) {
     if (d.id === 'chaperone' && w.ward >= (mod(d, 'chaperone.double') ? 2 : 1)) {
-      d.cd = chaperone(stepsOf(d)).cd * (mod(d, 'chaperone.rapid') ? 0.75 : 1) * w.stats.cooldown * dutyCooldownMul(w);
+      d.cd = chaperone(stepsOf(d)).cd * (mod(d, 'chaperone.rapid') ? 0.75 : 1) * w.stats.cooldown * dutyCooldownMul(w, d.id);
       continue;
     }
     d.cd -= dt;
@@ -458,7 +459,7 @@ export function updateDuties(w: World, dt: number): void {
         break;
       }
     }
-    d.cd = fired ? cd * w.stats.cooldown * dutyCooldownMul(w) : 0.5;
+    d.cd = fired ? cd * w.stats.cooldown * dutyCooldownMul(w, d.id) : 0.5;
   }
 }
 

@@ -139,10 +139,10 @@ export const totalSteps = (s: Steps): number => s.dmg + s.rate + s.reach + s.cou
  * the two agree; a state whose level was set by hand (tests and tools do) disagrees and takes every route at `level - 1`.
  */
 export const stepsOf = (x: { level: number; steps?: Steps }): Steps => (x.steps && 1 + totalSteps(x.steps) === x.level ? x.steps : uniformSteps(x.level - 1));
-/** The routes an item can still take a step on, in the order the item lists them. */
-export const openTracks = (item: { level: number; steps?: Steps }, tracks: readonly TrackDef[]): TrackDef[] => {
+/** The routes an item can still take a step on, in the order the item lists them. `room` is how many steps past the usual end each route allows. */
+export const openTracks = (item: { level: number; steps?: Steps }, tracks: readonly TrackDef[], room = 0): TrackDef[] => {
   const st = stepsOf(item);
-  return tracks.filter((t) => st[t.key] < t.max);
+  return tracks.filter((t) => st[t.key] < t.max + room);
 };
 
 export interface TrackDef { key: TrackKey; max: number }

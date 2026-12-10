@@ -1,10 +1,11 @@
-import { DECLINE_HEAL, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, UPGRADES_PER_DECISION } from './config.ts';
+import { DECLINE_HEAL, LEVEL_CAP, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, UPGRADES_PER_DECISION } from './config.ts';
 import {
   ADAPT, ADVANCE_AT, ADVANCE_DEF, ADVANCE_DEFS, BASE_WEAPON_IDS, CHARACTER_DEFS, resolveAdvance, cortisol, DUTY_MOD_BIT, DUTY_MOD_MIN_LEVEL, DUTY_MODS, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MOD_BIT, MOD_MIN_LEVEL, modCount, MODS, DECISION_DEF, LOAN_EXTEND, DECISION_TIER_WEIGHT, DECISIONS, DUTY_IDS, EnemyType, isCharacter, isStrong, MARK_WEAPONS,
   INFECTION_IDS, MAX_DUTIES, DUTY_TRACKS, WEAPON_TRACKS, emptySteps, openTracks, stepsOf, totalSteps, PERK_IDS, WEAPON_IDS, type BaseWeaponId, type Steps, type TrackDef, type TrackKey, type Card, type DecisionId, type InfectionId, type PerkId, type Stats, type WeaponId,
 } from './data.ts';
 import { damageEnemy, pushEvent, xpMul } from './combat.ts';
 import { hpMax, openLoan, repayLoan } from './loan.ts';
+import { masteryRoom, sanitizeMastery, type MasteryId, type MasteryLevels } from './mastery.ts';
 import { META_STEP, sanitizeMeta, type MetaLevels } from './meta.ts';
 import { baseStats, createWorld, type World } from './world.ts';
 
@@ -85,13 +86,16 @@ function weightedPick(w: World, pool: Array<{ card: Card; weight: number }>): Ca
   throw new Error('empty card pool');
 }
 
+/** Steps past the usual end of a route, or levels past the usual cap, that the run's masteries have opened for one item. */
+export const roomOf = (w: World, id: MasteryId): number => masteryRoom(w.mastery[id], id);
+
 export function drawCards(w: World): Card[] {
   const pool: Array<{ card: Card; weight: number }> = [];
   for (const id of WEAPON_IDS) {
     const owned = w.weapons.find((x) => x.id === id);
-    if (owned && isStrong(id) && owned.level < MAX_WEAPON_LEVEL) pool.push({ card: { kind: 'weapon', id, isNew: false }, weight: 3 });
+    if (owned && isStrong(id) && owned.level < MAX_WEAPON_LEVEL + roomOf(w, id)) pool.push({ card: { kind: 'weapon', id, isNew: false }, weight: 3 });
     if (owned && !isStrong(id)) {
-      const open = openTracks(owned, WEAPON_TRACKS[id as BaseWeaponId]);
+      const open = openTracks(owned, WEAPON_TRACKS[id as BaseWeaponId], roomOf(w, id));
       for (const t of open) pool.push({ card: { kind: 'weapon', id, isNew: false, track: t.key }, weight: UPGRADE_WEIGHT.weapon / open.length });
     }
     if (!owned && !isStrong(id) && weaponSlotsUsed(w) < MAX_WEAPONS) pool.push({ card: { kind: 'weapon', id, isNew: true }, weight: 2.5 });
@@ -109,12 +113,12 @@ export function drawCards(w: World): Card[] {
   for (const id of DUTY_IDS) {
     const owned = w.duties.find((x) => x.id === id);
     if (owned) {
-      const open = openTracks(owned, DUTY_TRACKS[id]);
+      const open = openTracks(owned, DUTY_TRACKS[id], roomOf(w, id));
       for (const t of open) pool.push({ card: { kind: 'duty', id, isNew: false, track: t.key }, weight: UPGRADE_WEIGHT.duty / open.length });
     }
     if (!owned && w.duties.length < MAX_DUTIES) pool.push({ card: { kind: 'duty', id, isNew: true }, weight: 1.6 });
   }
-  for (const id of PERK_IDS) if (w.perkLevels[id] < MAX_PERK_LEVEL) pool.push({ card: { kind: 'perk', id }, weight: 1.5 });
+  for (const id of PERK_IDS) if (w.perkLevels[id] < MAX_PERK_LEVEL + roomOf(w, id)) pool.push({ card: { kind: 'perk', id }, weight: 1.5 });
   if (pool.length < 3) {
     pool.push({ card: { kind: 'heal' }, weight: 1 });
     pool.push({ card: { kind: 'bonus' }, weight: 1 });
@@ -169,10 +173,11 @@ export function infectionFor(seed: number): InfectionId {
   return INFECTION_IDS[((h ^ (h >>> 16)) >>> 0) % INFECTION_IDS.length]!;
 }
 
-export function createGame(seed: number, meta?: MetaLevels, character?: unknown, infection?: InfectionId): World {
+export function createGame(seed: number, meta?: MetaLevels, character?: unknown, infection?: InfectionId, mastery?: MasteryLevels): World {
   const w = createWorld(seed);
   if (isCharacter(character)) w.character = character;
   if (infection) w.infection = infection;
+  if (mastery) w.mastery = sanitizeMastery(mastery);
   if (meta) {
     w.meta = sanitizeMeta(meta);
     w.rerolls = w.meta.reroll;
@@ -244,19 +249,29 @@ function heal(w: World, fraction: number): void {
 }
 
 /** Takes one step on a route: the named one, or the first still open when none is named. The level follows the steps. */
-function takeStep(item: { level: number; steps?: Steps }, tracks: readonly TrackDef[], key?: TrackKey): void {
-  const open = openTracks(item, tracks);
+function takeStep(item: { level: number; steps?: Steps }, tracks: readonly TrackDef[], room: number, key?: TrackKey): void {
+  const open = openTracks(item, tracks, room);
   const pick = open.find((t) => t.key === key) ?? open[0];
   if (!pick) return;
   const from = stepsOf(item), st = emptySteps();
-  for (const t of tracks) st[t.key] = Math.min(t.max, from[t.key]);
+  for (const t of tracks) st[t.key] = Math.min(t.max + room, from[t.key]);
   st[pick.key]++;
   item.steps = st;
   item.level = 1 + totalSteps(st);
 }
 
+/** What the card being applied cost in experience: the last level gained, which at the cap is a forge redraw. */
+function cardCost(w: World): number {
+  return w.level > 1 ? xpNeeded(Math.min(w.level, LEVEL_CAP) - 1) : 0;
+}
+
+function credit(w: World, id: WeaponId): void {
+  const wp = w.weapons.find((x) => x.id === id);
+  if (wp) wp.spent = (wp.spent ?? 0) + cardCost(w);
+}
+
 function addWeapon(w: World, id: WeaponId): void {
-  w.weapons.push({ id, level: 1, ...(isStrong(id) ? {} : { steps: emptySteps() }), cd: id === 'cortisol' ? cortisol(1).cycle - 1 : id === 'cytokine' ? 0 : 0.2, aux: 0, mods: 0, skin: 0 });
+  w.weapons.push({ id, level: 1, spent: cardCost(w), ...(isStrong(id) ? {} : { steps: emptySteps() }), cd: id === 'cortisol' ? cortisol(1).cycle - 1 : id === 'cytokine' ? 0 : 0.2, aux: 0, mods: 0, skin: 0 });
 }
 
 function applyDecision(w: World, id: DecisionId): void {
@@ -306,7 +321,7 @@ export function applyCard(w: World, card: Card): void {
       if (card.isNew) w.duties.push({ id: card.id, level: 1, steps: emptySteps(), cd: 3, mods: 0, skin: 0 });
       else {
         const d = w.duties.find((x) => x.id === card.id);
-        if (d) takeStep(d, DUTY_TRACKS[card.id], card.track);
+        if (d) takeStep(d, DUTY_TRACKS[card.id], roomOf(w, d.id), card.track);
       }
       break;
     }
@@ -314,8 +329,9 @@ export function applyCard(w: World, card: Card): void {
       if (card.isNew) addWeapon(w, card.id);
       else {
         const wp = w.weapons.find((x) => x.id === card.id);
-        if (wp && isStrong(wp.id)) wp.level = Math.min(MAX_WEAPON_LEVEL, wp.level + 1);
-        else if (wp) takeStep(wp, WEAPON_TRACKS[wp.id as BaseWeaponId], card.track);
+        if (wp && isStrong(wp.id)) wp.level = Math.min(MAX_WEAPON_LEVEL + roomOf(w, wp.id), wp.level + 1);
+        else if (wp) takeStep(wp, WEAPON_TRACKS[wp.id as BaseWeaponId], roomOf(w, wp.id), card.track);
+        credit(w, card.id);
       }
       break;
     }
@@ -328,7 +344,7 @@ export function applyCard(w: World, card: Card): void {
     case 'mod': {
       const def = MODS.find((m) => m.id === card.id)!;
       const wp = w.weapons.find((x) => x.id === def.weapon);
-      if (wp) { wp.mods |= MOD_BIT[def.id]; wp.skin = def.skin; }
+      if (wp) { wp.mods |= MOD_BIT[def.id]; wp.skin = def.skin; credit(w, def.weapon); }
       break;
     }
     case 'advance': {
@@ -368,12 +384,21 @@ function beginChoice(w: World): void {
 }
 
 export function addXp(w: World, amount: number, raw = false): void {
-  w.xp += raw ? amount : amount * xpMul(w);
-  while (w.xp >= xpNeeded(w.level)) {
+  const gained = raw ? amount : amount * xpMul(w);
+  if (w.level >= LEVEL_CAP && w.pendingLevels === 0) {
+    w.bank += gained;
+    return;
+  }
+  w.xp += gained;
+  while (w.level < LEVEL_CAP && w.xp >= xpNeeded(w.level)) {
     w.xp -= xpNeeded(w.level);
     w.level++;
     w.pendingLevels++;
     if (w.meta.levelheal > 0) w.player.hp = Math.min(hpMax(w), w.player.hp + META_STEP.levelheal * w.meta.levelheal);
+  }
+  if (w.level >= LEVEL_CAP) {
+    w.bank += w.xp;
+    w.xp = 0;
   }
   if (w.status === 'running' && w.pendingLevels > 0) {
     w.pendingLevels--;

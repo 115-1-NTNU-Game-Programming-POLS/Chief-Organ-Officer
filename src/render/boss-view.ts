@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BLAST_WARNING, BOSS_LASER_LIFE, BOSS_LASER_WARNING, MAX_BLASTS, type World } from '../sim/index.ts';
+import { activeFights, BLAST_WARNING, BOSS_LASER_LIFE, BOSS_LASER_WARNING, MAX_BLASTS, type BossLaser, type World } from '../sim/index.ts';
 
 export class BossView {
   readonly group = new THREE.Group();
@@ -9,6 +9,8 @@ export class BossView {
   private readonly trails: THREE.InstancedMesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>;
   private readonly warning: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly beam: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>;
+  /** One warning and beam per boss that can fire at once: the scheduled one and up to three summoned. */
+  private readonly lasers: Array<{ warning: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; beam: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial> }> = [];
   private readonly dummy = new THREE.Object3D();
   private readonly vertical = new THREE.Vector3(0, 1, 0);
   private readonly tangent = new THREE.Vector3();
@@ -75,6 +77,15 @@ export class BossView {
     }));
     this.beam.renderOrder = 7;
     this.group.add(this.rods, this.tips, this.trails, this.warning, this.beam);
+    this.lasers.push({ warning: this.warning, beam: this.beam });
+    for (let k = 0; k < 3; k++) {
+      const warning = this.warning.clone();
+      warning.material = this.warning.material.clone();
+      const beam = this.beam.clone();
+      beam.material = this.beam.material.clone();
+      this.group.add(warning, beam);
+      this.lasers.push({ warning, beam });
+    }
   }
 
   update(w: World, reduceFlash: boolean): void {
@@ -104,21 +115,26 @@ export class BossView {
     }
     if (b.n) this.rods.instanceMatrix.needsUpdate = this.tips.instanceMatrix.needsUpdate = this.trails.instanceMatrix.needsUpdate = true;
 
-    const laser = w.boss.laser;
-    this.warning.visible = laser !== null;
-    this.beam.visible = laser !== null && laser.time <= 0;
+    const fights = activeFights(w);
+    for (let k = 0; k < this.lasers.length; k++) this.aim(this.lasers[k]!, fights[k]?.laser ?? null, reduceFlash);
+  }
+
+  private aim(pair: BossView['lasers'][number], laser: BossLaser | null, reduceFlash: boolean): void {
+    const { warning, beam } = pair;
+    warning.visible = laser !== null;
+    beam.visible = laser !== null && laser.time <= 0;
     if (!laser) return;
     const { x, z, dx, dz, length, radius } = laser;
     const rotation = -Math.atan2(dz, dx), cx = x + dx * length * 0.5, cz = z + dz * length * 0.5;
-    this.warning.position.set(cx, 0.09, cz);
-    this.warning.rotation.y = rotation;
-    this.warning.scale.set(length + radius * 2.4, 1, radius * 2.4);
-    this.warning.material.uniforms.uRatio!.value = length / radius + 2.4;
-    this.warning.material.uniforms.uProgress!.value = THREE.MathUtils.clamp(1 - laser.time / BOSS_LASER_WARNING, 0, 1);
-    this.beam.position.set(cx, 0.84, cz);
-    this.beam.rotation.y = rotation;
-    this.beam.scale.set(length, radius * 0.64, radius * 0.97);
-    this.beam.material.uniforms.uAge!.value = -laser.time / BOSS_LASER_LIFE;
-    this.beam.material.uniforms.uSoft!.value = reduceFlash ? 0.48 : 1;
+    warning.position.set(cx, 0.09, cz);
+    warning.rotation.y = rotation;
+    warning.scale.set(length + radius * 2.4, 1, radius * 2.4);
+    warning.material.uniforms.uRatio!.value = length / radius + 2.4;
+    warning.material.uniforms.uProgress!.value = THREE.MathUtils.clamp(1 - laser.time / BOSS_LASER_WARNING, 0, 1);
+    beam.position.set(cx, 0.84, cz);
+    beam.rotation.y = rotation;
+    beam.scale.set(length, radius * 0.64, radius * 0.97);
+    beam.material.uniforms.uAge!.value = -laser.time / BOSS_LASER_LIFE;
+    beam.material.uniforms.uSoft!.value = reduceFlash ? 0.48 : 1;
   }
 }

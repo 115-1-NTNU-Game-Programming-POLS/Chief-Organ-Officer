@@ -1,7 +1,12 @@
-import { emptyMeta, META_DEFS, META_LINES, META_STEP, metaCost, sanitizeMeta, type MetaDef, type MetaId, type MetaLevels, type MetaLine } from '../sim/index.ts';
+import {
+  emptyMastery, emptyMeta, MASTERY_IDS, masteryCost, masteryMax, META_DEFS, META_LINES, META_STEP, metaCost, sanitizeMastery, sanitizeMeta,
+  type MasteryId, type MasteryLevels, type MetaDef, type MetaId, type MetaLevels, type MetaLine,
+} from '../sim/index.ts';
 import { ICONS } from './text.ts';
 
 const KEY = 'coo.meta';
+
+export type StoredMeta = Stored;
 
 /** Total levels on offer, for the progress tally. */
 export const META_TOTAL = META_DEFS.reduce((sum, d) => sum + d.max, 0);
@@ -37,15 +42,21 @@ const TEXT: Record<MetaId, { title: string; icon: string; label: string; value: 
 interface Stored {
   crystals: number;
   levels: MetaLevels;
+  mastery: MasteryLevels;
+}
+
+/** Whatever was stored, or came from the cloud, as valid state. */
+export function normalise(raw: { crystals?: unknown; levels?: unknown; mastery?: unknown } | null | undefined): Stored {
+  const crystals = Number(raw?.crystals);
+  return { crystals: Number.isFinite(crystals) ? Math.max(0, Math.floor(crystals)) : 0, levels: sanitizeMeta(raw?.levels), mastery: sanitizeMastery(raw?.mastery) };
 }
 
 function read(): Stored {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { crystals?: unknown; levels?: unknown } | null;
-    const crystals = Number(raw?.crystals);
-    return { crystals: Number.isFinite(crystals) ? Math.max(0, Math.floor(crystals)) : 0, levels: sanitizeMeta(raw?.levels) };
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { crystals?: unknown; levels?: unknown; mastery?: unknown } | null;
+    return normalise(raw);
   } catch {
-    return { crystals: 0, levels: emptyMeta() };
+    return { crystals: 0, levels: emptyMeta(), mastery: emptyMastery() };
   }
 }
 
@@ -62,9 +73,37 @@ export class MetaStore {
     return { ...this.state.levels };
   }
 
+  get mastery(): MasteryLevels {
+    return { ...this.state.mastery };
+  }
+
   /** Levels bought so far, across every upgrade. */
   get owned(): number {
     return META_DEFS.reduce((sum, d) => sum + this.state.levels[d.id], 0);
+  }
+
+  /** What is stored, as the cloud keeps it. */
+  snapshot(): Stored {
+    return { crystals: this.state.crystals, levels: { ...this.state.levels }, mastery: { ...this.state.mastery } };
+  }
+
+  /** Replaces what is stored with a save from the cloud. */
+  restore(saved: Stored): void {
+    this.state = normalise(saved);
+    this.save();
+  }
+
+  /** Returns false when the mastery is maxed out or too expensive. */
+  buyMastery(id: MasteryId): boolean {
+    if (!MASTERY_IDS.includes(id)) return false;
+    this.state = read();
+    const lv = this.state.mastery[id];
+    const cost = masteryCost(lv);
+    if (lv >= masteryMax(id) || this.state.crystals < cost) return false;
+    this.state.crystals -= cost;
+    this.state.mastery[id] = lv + 1;
+    this.save();
+    return true;
   }
 
   /** Another tab may have saved since this one loaded, so every change starts from what is stored. */

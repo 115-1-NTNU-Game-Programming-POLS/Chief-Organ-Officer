@@ -1,9 +1,16 @@
 /**
- * The global leaderboard: a run is posted to a Google Form, the form fills a Google Sheet, and the game reads the
- * sheet back as CSV. There is no server and no anti-cheat by design, so the board is for fun only.
+ * The shared sheet: a run or a save is posted to a Google Form, the form fills a Google Sheet, and the game reads the sheet
+ * back as CSV. There is no server, so every row carries the public key of its sender and a signature (see identity.ts): the
+ * first valid row for a nickname claims it, and rows for that nickname signed by any other key are ignored. Nothing stops a
+ * player from signing a made-up score, so the board is for fun only.
  * The setup steps and the rules behind the ranking are in docs/leaderboard.md.
  */
 import { BOARD_CONFIG } from './config.ts';
+import { verify, type Identity } from './identity.ts';
+import { cleanName, nameKey, NAME_MAX } from './names.ts';
+import { decodeSave, encodeSave, type SaveData } from './save.ts';
+
+export { cleanName, nameKey, NAME_MAX };
 
 /** What one finished run puts on the board. */
 export interface Run {
@@ -18,21 +25,30 @@ export interface Run {
   mode: string;
 }
 
+/** Every question on the form. A run fills the first five, a save fills `rev` and `save`, and both fill `pub` and `sig`. */
+export interface Fields extends Run {
+  pub: string;
+  sig: string;
+  rev: string;
+  save: string;
+}
+
 export interface BoardConfig {
   /** The address the form posts to, ending in `/formResponse`. Empty leaves the board off. */
   formUrl: string;
   /** The `entry.<number>` name of each question on the form. */
-  entries: Record<keyof Run, string>;
+  entries: Record<keyof Fields, string>;
   /** The id of the sheet the form fills, and the tab to read; an empty tab reads the first one. */
   sheetId: string;
   sheetTab: string;
 }
 
 /** The title each question needs on the form: the sheet's header row is how the columns are found. */
-export const QUESTIONS: Record<keyof Run, string> = { name: '暱稱', value: '擊殺總價值', time: '遊玩時間', level: '職等', mode: '開局模式' };
+export const QUESTIONS: Record<keyof Fields, string> = {
+  name: '暱稱', value: '擊殺總價值', time: '遊玩時間', level: '職等', mode: '開局模式', pub: '公鑰', sig: '簽章', rev: '存檔版次', save: '存檔內容',
+};
 
-export const NAME_MAX = 12;
-const KEYS = Object.keys(QUESTIONS) as (keyof Run)[];
+const KEYS = Object.keys(QUESTIONS) as (keyof Fields)[];
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -40,30 +56,52 @@ export function boardEnabled(cfg: BoardConfig = BOARD_CONFIG): boolean {
   return cfg.formUrl !== '' && cfg.sheetId !== '' && KEYS.every((k) => cfg.entries[k] !== '');
 }
 
-/** Strips what a name must not carry: control and invisible characters, and a leading sign that a sheet would read as a formula. */
-export function cleanName(raw: string): string {
-  const flat = raw.replace(/[\p{C}\s]+/gu, ' ').trim().replace(/^[=+\-@\s]+/, '');
-  return Array.from(flat).slice(0, NAME_MAX).join('').trim();
+const wholeValue = (run: Run): string => String(Math.round(run.value));
+const wholeTime = (run: Run): string => (Math.round(run.time * 10) / 10).toFixed(1);
+const wholeLevel = (run: Run): string => String(Math.round(run.level));
+
+/** The exact text a run is signed as. It names the player, so a row cannot be relabelled and posted again under another name. */
+export function runMessage(run: Run): string {
+  return ['coo1', 'run', nameKey(cleanName(run.name)), wholeValue(run), wholeTime(run), wholeLevel(run), cleanName(run.mode)].join('|');
 }
 
-export function formBody(run: Run, cfg: BoardConfig = BOARD_CONFIG): URLSearchParams {
-  const body = new URLSearchParams();
-  body.set(cfg.entries.name, cleanName(run.name));
-  body.set(cfg.entries.value, String(Math.round(run.value)));
-  body.set(cfg.entries.time, (Math.round(run.time * 10) / 10).toFixed(1));
-  body.set(cfg.entries.level, String(Math.round(run.level)));
-  body.set(cfg.entries.mode, cleanName(run.mode));
-  return body;
+export function saveMessage(name: string, rev: number, text: string): string {
+  return ['coo1', 'save', nameKey(cleanName(name)), String(rev), text].join('|');
+}
+
+function body(cfg: BoardConfig, fields: Partial<Record<keyof Fields, string>>): URLSearchParams {
+  const out = new URLSearchParams();
+  for (const k of KEYS) out.set(cfg.entries[k], fields[k] ?? '');
+  return out;
+}
+
+export function runBody(run: Run, id: Identity, sig: string, cfg: BoardConfig = BOARD_CONFIG): URLSearchParams {
+  return body(cfg, { name: id.name, value: wholeValue(run), time: wholeTime(run), level: wholeLevel(run), mode: cleanName(run.mode), pub: id.pub, sig });
+}
+
+export function saveBody(id: Identity, rev: number, text: string, sig: string, cfg: BoardConfig = BOARD_CONFIG): URLSearchParams {
+  return body(cfg, { name: id.name, pub: id.pub, sig, rev: String(rev), save: text });
+}
+
+async function post(cfg: BoardConfig, form: URLSearchParams, doFetch: Fetch): Promise<void> {
+  await doFetch(cfg.formUrl, { method: 'POST', mode: 'no-cors', body: form });
 }
 
 /**
- * Posts a run to the form. The browser hides the answer of a form on another site, so a resolved promise means the request
- * left, not that the form took it; `loadBoard` is how the caller checks that the run turned up.
+ * Posts a run to the form, signed by the player. The browser hides the answer of a form on another site, so a resolved promise
+ * means the request left, not that the form took it; `loadBoard` is how the caller checks that the run turned up.
  */
-export async function submitRun(run: Run, cfg: BoardConfig = BOARD_CONFIG, doFetch: Fetch = (u, i) => fetch(u, i)): Promise<void> {
+export async function submitRun(run: Run, id: Identity, cfg: BoardConfig = BOARD_CONFIG, doFetch: Fetch = (u, i) => fetch(u, i)): Promise<void> {
   if (!boardEnabled(cfg)) throw new Error('leaderboard is not set up');
-  if (cleanName(run.name) === '') throw new Error('a run needs a name');
-  await doFetch(cfg.formUrl, { method: 'POST', mode: 'no-cors', body: formBody(run, cfg) });
+  const named = { ...run, name: id.name };
+  await post(cfg, runBody(named, id, await id.sign(runMessage(named)), cfg), doFetch);
+}
+
+/** Posts a save as revision `rev`; the reader takes the highest revision its owner signed. */
+export async function submitSave(data: SaveData, rev: number, id: Identity, cfg: BoardConfig = BOARD_CONFIG, doFetch: Fetch = (u, i) => fetch(u, i)): Promise<void> {
+  if (!boardEnabled(cfg)) throw new Error('leaderboard is not set up');
+  const text = encodeSave(data);
+  await post(cfg, saveBody(id, rev, text, await id.sign(saveMessage(id.name, rev, text)), cfg), doFetch);
 }
 
 export function sheetUrl(cfg: BoardConfig = BOARD_CONFIG): string {
@@ -94,32 +132,64 @@ export function parseCsv(text: string): string[][] {
 
 const count = (text: string | undefined): number => Number((text ?? '').replace(/,/g, '').trim() || NaN);
 
-/** The rows of the sheet that hold a usable run; anything else a stranger might have posted is left out. */
-export function parseRows(csv: string): Run[] {
+/** One row of the sheet that holds a run or a save, before its signature is checked. */
+export interface SheetRow {
+  name: string;
+  pub: string;
+  sig: string;
+  run?: Run;
+  save?: { rev: number; text: string };
+}
+
+/** The rows of the sheet that hold a usable run or save; anything else a stranger might have posted is left out. */
+export function parseRows(csv: string): SheetRow[] {
   // A private or missing sheet answers with a web page instead of data.
   if (/^\s*</.test(csv)) throw new Error('the sheet is not readable');
   const table = parseCsv(csv);
   const head = (table[0] ?? []).map((h) => h.trim());
-  const at = {} as Record<keyof Run, number>;
+  const at = {} as Record<keyof Fields, number>;
   for (const k of KEYS) {
     at[k] = head.findIndex((h) => h.startsWith(QUESTIONS[k]));
     if (at[k] < 0) throw new Error(`the sheet has no column "${QUESTIONS[k]}"`);
   }
-  const out: Run[] = [];
+  const out: SheetRow[] = [];
   for (const r of table.slice(1)) {
     const name = cleanName(r[at.name] ?? '');
+    const pub = (r[at.pub] ?? '').trim(), sig = (r[at.sig] ?? '').trim();
+    if (name === '' || pub === '' || sig === '') continue;
+    const text = (r[at.save] ?? '').trim();
+    if (text !== '') {
+      const rev = count(r[at.rev]);
+      if (Number.isInteger(rev) && rev >= 1) out.push({ name, pub, sig, save: { rev, text } });
+      continue;
+    }
     const value = count(r[at.value]), time = count(r[at.time]), level = count(r[at.level]);
-    if (name === '' || !(value >= 0) || !(time > 0) || !(level >= 0) || !Number.isFinite(value + time + level)) continue;
-    out.push({ name, value: Math.round(value), time, level: Math.round(level), mode: cleanName(r[at.mode] ?? '') });
+    if (!(value >= 0) || !(time > 0) || !(level >= 0) || !Number.isFinite(value + time + level)) continue;
+    out.push({ name, pub, sig, run: { name, value: Math.round(value), time, level: Math.round(level), mode: cleanName(r[at.mode] ?? '') } });
+  }
+  return out;
+}
+
+const messageOf = (row: SheetRow): string => (row.save ? saveMessage(row.name, row.save.rev, row.save.text) : runMessage(row.run!));
+
+/**
+ * The rows that count, in the order the sheet holds them: each one must carry a valid signature, and the first valid row for a
+ * nickname decides which key owns it, so rows for that nickname from any other key are dropped.
+ */
+export async function trustedRows(rows: readonly SheetRow[]): Promise<SheetRow[]> {
+  const owner = new Map<string, string>();
+  const out: SheetRow[] = [];
+  for (const row of rows) {
+    if (!(await verify(row.pub, messageOf(row), row.sig))) continue;
+    const key = nameKey(row.name);
+    if (!owner.has(key)) owner.set(key, row.pub);
+    if (owner.get(key) === row.pub) out.push(row);
   }
   return out;
 }
 
 /** Orders two runs: the greater value first, and between equal values the shorter time. */
 export const byRank = (a: Run, b: Run): number => b.value - a.value || a.time - b.time;
-
-/** One name may appear once, with its best run: a board of one person's attempts would say little. */
-export const nameKey = (name: string): string => name.normalize('NFKC').toLowerCase();
 
 export function rankRuns(rows: readonly Run[]): Run[] {
   const seen = new Set<string>();
@@ -133,10 +203,37 @@ export function rankRuns(rows: readonly Run[]): Run[] {
   return out;
 }
 
-/** Every player's best run, best first. */
-export async function loadBoard(cfg: BoardConfig = BOARD_CONFIG, doFetch: Fetch = (u, i) => fetch(u, i)): Promise<Run[]> {
+async function readSheet(cfg: BoardConfig, doFetch: Fetch): Promise<SheetRow[]> {
   if (!boardEnabled(cfg)) throw new Error('leaderboard is not set up');
   const res = await doFetch(sheetUrl(cfg), { cache: 'no-store' });
   if (!res.ok) throw new Error(`the sheet answered ${res.status}`);
-  return rankRuns(parseRows(await res.text()));
+  return trustedRows(parseRows(await res.text()));
+}
+
+/** Every player's best run, best first. */
+export async function loadBoard(cfg: BoardConfig = BOARD_CONFIG, doFetch: Fetch = (u, i) => fetch(u, i)): Promise<Run[]> {
+  return rankRuns((await readSheet(cfg, doFetch)).flatMap((r) => (r.run ? [r.run] : [])));
+}
+
+/** Who holds a nickname on the sheet: nobody yet, this key, or another key. A run or save posted under a nickname that is not 'free' or 'mine' is never counted. */
+export async function nameStatus(id: Identity, cfg: BoardConfig = BOARD_CONFIG, doFetch: Fetch = (u, i) => fetch(u, i)): Promise<'free' | 'mine' | 'taken'> {
+  const first = (await readSheet(cfg, doFetch)).find((r) => nameKey(r.name) === nameKey(id.name));
+  return !first ? 'free' : first.pub === id.pub ? 'mine' : 'taken';
+}
+
+/** What the sheet holds for one player: their newest save, or nothing yet, or a sign that the nickname belongs to a different key. */
+export type SaveLookup = { kind: 'none' } | { kind: 'taken' } | { kind: 'found'; rev: number; data: SaveData };
+
+export async function loadSave(id: Identity, cfg: BoardConfig = BOARD_CONFIG, doFetch: Fetch = (u, i) => fetch(u, i)): Promise<SaveLookup> {
+  const key = nameKey(id.name);
+  const rows = await readSheet(cfg, doFetch);
+  const mine = rows.filter((r) => nameKey(r.name) === key);
+  if (mine.length === 0) return { kind: 'none' };
+  if (mine[0]!.pub !== id.pub) return { kind: 'taken' };
+  let best: { rev: number; data: SaveData } | null = null;
+  for (const r of mine) {
+    const data = r.save ? decodeSave(r.save.text) : null;
+    if (r.save && data && (!best || r.save.rev > best.rev)) best = { rev: r.save.rev, data };
+  }
+  return best ? { kind: 'found', ...best } : { kind: 'none' };
 }

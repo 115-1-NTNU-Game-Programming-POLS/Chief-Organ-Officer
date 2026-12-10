@@ -16,19 +16,19 @@ export interface MetaDef {
  * side effect: the quality line only buys information and choices, never a discount.
  */
 export const META_DEFS: readonly MetaDef[] = [
-  { id: 'damage', line: 'function', max: 5 },
-  { id: 'area', line: 'function', max: 5 },
-  { id: 'cooldown', line: 'function', max: 5 },
-  { id: 'knock', line: 'function', max: 5 },
-  { id: 'maxhp', line: 'metabolism', max: 5 },
-  { id: 'speed', line: 'metabolism', max: 5 },
-  { id: 'regen', line: 'metabolism', max: 5 },
-  { id: 'levelheal', line: 'metabolism', max: 5 },
-  { id: 'xp', line: 'uptake', max: 5 },
-  { id: 'magnet', line: 'uptake', max: 5 },
-  { id: 'gemheal', line: 'uptake', max: 5 },
-  { id: 'reroll', line: 'quality', max: 3 },
-  { id: 'warning', line: 'quality', max: 3 },
+  { id: 'damage', line: 'function', max: 8 },
+  { id: 'area', line: 'function', max: 8 },
+  { id: 'cooldown', line: 'function', max: 8 },
+  { id: 'knock', line: 'function', max: 8 },
+  { id: 'maxhp', line: 'metabolism', max: 8 },
+  { id: 'speed', line: 'metabolism', max: 8 },
+  { id: 'regen', line: 'metabolism', max: 8 },
+  { id: 'levelheal', line: 'metabolism', max: 8 },
+  { id: 'xp', line: 'uptake', max: 8 },
+  { id: 'magnet', line: 'uptake', max: 8 },
+  { id: 'gemheal', line: 'uptake', max: 8 },
+  { id: 'reroll', line: 'quality', max: 5 },
+  { id: 'warning', line: 'quality', max: 5 },
 ];
 
 /**

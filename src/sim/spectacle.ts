@@ -2,6 +2,7 @@ import { CELL_RADIUS } from './config.ts';
 import { CAUSE, ENEMY_DEFS, EnemyType } from './data.ts';
 import { damageEnemy, hurtPlayer, pushEvent } from './combat.ts';
 import { hpScale, contactScale } from './difficulty.ts';
+import { fightOf } from './fights.ts';
 import { discScale } from './geometry.ts';
 import { addXp, xpNeeded } from './progression.ts';
 import type { PressArm, PressDrag, Spectacle, World } from './world.ts';
@@ -311,14 +312,15 @@ function stepSpindle(w: World, dt: number): void {
       if (enemy < 0 && playerDistance > S.grab) continue;
       s.calive[k] = 0;
       if (enemy >= 0) {
-        const isBoss = w.boss.active && e.uid[enemy] === w.boss.uid;
+        const fight = fightOf(w, e.uid[enemy]!);
+        const isBoss = fight !== null;
         const share = e.hp[enemy]! / e.maxHp[enemy]!;
         e.chromosomes[enemy] = Math.min(65535, e.chromosomes[enemy]! + 1);
         e.power[enemy] = e.power[enemy]! * CHROMOSOME_BOOST;
         e.maxHp[enemy] = e.maxHp[enemy]! * CHROMOSOME_BOOST;
         e.hp[enemy] = isBoss ? e.maxHp[enemy]! * (share < BOSS_CHROMOSOME_REFILL.split ? BOSS_CHROMOSOME_REFILL.hurt : BOSS_CHROMOSOME_REFILL.healthy) : e.maxHp[enemy]!;
         e.boostedRadius = Math.max(e.boostedRadius, ENEMY_DEFS[e.type[enemy]!]!.radius * e.power[enemy]!);
-        if (isBoss) { w.boss.maxHp = e.maxHp[enemy]!; w.boss.hp = e.hp[enemy]!; }
+        if (fight) { fight.maxHp = e.maxHp[enemy]!; fight.hp = e.hp[enemy]!; }
         pushEvent(w, { t: 'chromosomeBoost', x: cx, z: cz });
         continue;
       }

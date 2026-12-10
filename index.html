@@ -32,7 +32,7 @@
         <div id="infection" hidden></div>
       </div>
       <div id="hudRight">
-        <div id="stats"><span>Lv <b id="level">1</b></span><span>價值 <b id="value">0</b></span><span>技能樹 <b>T</b></span></div>
+        <div id="stats"><span>Lv <b id="level">1</b></span><span>價值 <b id="value">0</b></span><span id="bankStat" hidden>經驗庫 <b id="bank">0</b></span><span>技能樹 <b>T</b></span><span id="forgeKey" hidden>工坊 <b>G</b></span></div>
         <div id="restHint" hidden><i id="restArrow" aria-hidden="true">➤</i><span id="restText"></span></div>
         <div id="lmHint" hidden><i id="lmArrow" aria-hidden="true">➤</i><span id="lmIcon" aria-hidden="true"></span><span id="lmText"></span></div>
       </div>
@@ -88,6 +88,17 @@
         <span>養成點數</span>
         <small id="metaTally"></small>
       </div>
+      <form id="cloud" class="submit cloud" autocomplete="off" hidden>
+        <h3>雲端存檔</h3>
+        <label for="cName">暱稱</label>
+        <input id="cName" type="text" spellcheck="false" />
+        <label for="cPass">密語</label>
+        <input id="cPass" type="password" autocomplete="off" />
+        <button id="cLoad" type="button" class="ghost">讀取存檔</button>
+        <button id="cSave" type="button" class="ghost">儲存存檔</button>
+        <p id="cNote" class="weaponsLine" role="status" aria-live="polite"></p>
+        <p class="hint">養成點數、能力養成與技能精通可以存到雲端，換瀏覽器或電腦也能接著玩。密語只用來在你的瀏覽器裡產生簽章，不會送出；沒有簽章的人無法覆寫你的暱稱與存檔。存檔內容是公開的，密語忘記了沒有人能幫你找回，請取一個別人猜不到的。</p>
+      </form>
       <div id="metaRows"></div>
       <div class="actions"><button id="metaClose" class="primary">返回</button></div>
     </div>
@@ -97,7 +108,7 @@
     <div class="titlebox">
       <h2>暫停中</h2>
       <div id="build"></div>
-      <div class="actions"><button id="resume" class="primary">繼續</button> <button id="pauseTree" class="ghost">技能樹（T）</button> <button id="pauseBestiary" class="ghost">敵人圖鑑</button></div>
+      <div class="actions"><button id="resume" class="primary">繼續</button> <button id="pauseTree" class="ghost">技能樹（T）</button> <button id="pauseForge" class="ghost" hidden>終局工坊（G）</button> <button id="pauseBestiary" class="ghost">敵人圖鑑</button></div>
     </div>
   </section>
 
@@ -109,6 +120,23 @@
       </header>
       <div id="treeTabs" class="ttabs" role="tablist" aria-label="成長類別"></div>
       <div id="treeBody" role="tabpanel"></div>
+    </div>
+  </section>
+
+  <section id="forge" class="overlay" role="dialog" aria-modal="true" aria-labelledby="forgeTitle" hidden>
+    <div class="titlebox treebox forgebox">
+      <header class="treebox-header">
+        <h2 id="forgeTitle">終局工坊</h2>
+        <button id="forgeClose" class="ghost">返回 <kbd>Esc</kbd></button>
+      </header>
+      <p class="hint">達到等級上限之後，經驗不再升級，而是存進經驗庫。在這裡把它花掉。</p>
+      <div class="wallet">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3 L27 13 L16 29 L5 13 z"/><path d="M5 13 H27 M12 13 L16 3 L20 13 M12 13 L16 29 L20 13"/></svg>
+        <b id="forgeBank">0</b>
+        <span>經驗庫</span>
+        <small id="forgeUnit"></small>
+      </div>
+      <div id="forgeRows" class="forge-scroll"></div>
     </div>
   </section>
 
@@ -144,9 +172,12 @@
       <form id="oBoard" class="submit" autocomplete="off" hidden>
         <label for="oName">暱稱</label>
         <input id="oName" type="text" spellcheck="false" />
+        <label for="oPass">密語</label>
+        <input id="oPass" type="password" autocomplete="off" />
         <button id="oSubmit" type="submit" class="ghost">上傳成績</button>
         <button id="oBoardOpen" type="button" class="ghost">排行榜</button>
         <p id="oBoardNote" class="weaponsLine" role="status" aria-live="polite"></p>
+        <p id="oCloudNote" class="weaponsLine" role="status" aria-live="polite"></p>
       </form>
       <div class="actions"><button id="again" class="primary">再值一班</button></div>
     </div>

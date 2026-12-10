@@ -6,7 +6,7 @@ import type { BoardConfig } from './leaderboard.ts';
  */
 export const BOARD_CONFIG: BoardConfig = {
   formUrl: 'https://docs.google.com/forms/d/e/1FAIpQLSe7xtvR6DHW-dApWqnSl3NLheAczFxUXbaW2pgiENVSkQsBvw/formResponse',
-  entries: { name: 'entry.1622247051', value: 'entry.1041739160', time: 'entry.237174163', level: 'entry.1442280943', mode: 'entry.538960026' },
+  entries: { name: 'entry.1622247051', value: 'entry.1041739160', time: 'entry.237174163', level: 'entry.1442280943', mode: 'entry.538960026', pub: 'entry.130932865', sig: 'entry.1421127506', rev: 'entry.1085843936', save: 'entry.776718708' },
   sheetId: '1Ro_3hLGtCcsJXMchkITjkaH8UABEyvbwD15LjHES9Dg',
   sheetTab: '',
 };

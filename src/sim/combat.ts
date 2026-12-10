@@ -1,4 +1,5 @@
-import { BACTERIA_REFORM_DELAY, BOSS_KNOCK, COLONY_CELLS, CORTEX_GUARD, ENEMY_DAMP, ER_XP_BONUS, MAX_GEMS, MAX_REFORMS, PLAYER_HURT_INVULN, REFORM_CAPACITY } from './config.ts';
+import { MASTERY_STEP } from './mastery.ts';
+import { BACTERIA_REFORM_DELAY, BOSS_KNOCK, COLONY_CELLS, CORTEX_GUARD, ENEMY_DAMP, ER_XP_BONUS, FORGE, MAX_GEMS, MAX_REFORMS, PLAYER_HURT_INVULN, REFORM_CAPACITY } from './config.ts';
 import { CHAPERONE_REFOLD, CHARACTER_DEFS, COUNTER, ENEMY_DEFS, EnemyType, hasDutyMod, IRON_LOCK_DAMAGE, OVERDRIVE_DAMAGE, SURGE_XP, type WeaponId } from './data.ts';
 import { REGION, regionAt } from './geometry.ts';
 import { synergyHitMul, synOn, wrapNet } from './synergy.ts';
@@ -45,7 +46,8 @@ export function damageEnemy(w: World, i: number, amount: number, opts: HitOpts):
     pushEvent(w, { t: 'hit', x: e.x[i]!, z: e.z[i]!, marked: false, immune: true });
     return;
   }
-  const base = opts.raw ? amount * (chip ? 0.5 : 1) : amount * damageMul(w) * (marked ? w.stats.markDamage : 1) * (chip ? 0.5 : 1);
+  const refined = opts.src ? (1 + FORGE.refineStep * w.refine[opts.src]) * (1 + MASTERY_STEP.weapon * w.mastery[opts.src]) : 1;
+  const base = (opts.raw ? amount * (chip ? 0.5 : 1) : amount * damageMul(w) * (marked ? w.stats.markDamage : 1) * (chip ? 0.5 : 1)) * refined;
   let dealt = base;
   if (opts.src) {
     dealt = base * (COUNTER[e.type[i]!]?.[opts.src] ?? 1) * (1 - w.adapt[opts.src]);

@@ -1,4 +1,4 @@
-import { SPEC, ENEMY_DEFS, EnemyType, type InfectionId, CHAPERONE_REFOLD, CLATHRIN_COAT_SLOW, ORBIT_SHOVE, isStrong, MAX_WEAPONS, weaponSlotsUsed, ADRENALINE_TRIGGER, MACROPHAGE_NOVA, MACROPHAGE_SHOVE, PEROXISOME_HEAL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, CLEAR_RADIUS, IRON_LOCK_DAMAGE, LOAN_EFFECT, LOAN_EXTEND, OVERDRIVE_DAMAGE, SURGE_XP, LOAN_REFUND, LOAN_SIZES, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type BaseWeaponId, type Card, type CharacterId, type FamilyId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type Steps, type TrackKey, type WeaponId, type World, DUTY_TRACKS, WEAPON_TRACKS, adrenaline, antibody, chaperone, clathrin, complement, cough, fever, gbp, inflammation, macrophage, nets, peroxisome, plug, present, proteasome, stepsOf, summon, tetherin } from '../sim/index.ts';
+import { masteryRoom, SPEC, ENEMY_DEFS, EnemyType, type InfectionId, CHAPERONE_REFOLD, CLATHRIN_COAT_SLOW, ORBIT_SHOVE, isStrong, MAX_WEAPONS, weaponSlotsUsed, ADRENALINE_TRIGGER, MACROPHAGE_NOVA, MACROPHAGE_SHOVE, PEROXISOME_HEAL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, CLEAR_RADIUS, IRON_LOCK_DAMAGE, LOAN_EFFECT, LOAN_EXTEND, OVERDRIVE_DAMAGE, SURGE_XP, LOAN_REFUND, LOAN_SIZES, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type BaseWeaponId, type Card, type CharacterId, type FamilyId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type Steps, type TrackKey, type WeaponId, type World, DUTY_TRACKS, WEAPON_TRACKS, adrenaline, antibody, chaperone, clathrin, complement, cough, fever, gbp, inflammation, macrophage, nets, peroxisome, plug, present, proteasome, stepsOf, summon, tetherin } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -313,10 +313,10 @@ export function routeRange(id: BaseWeaponId | DutyId, key: TrackKey, max: number
 }
 
 /** Steps and ceiling of one route of an owned item, for the `Lv` line of a card. */
-export function routeLevel(id: BaseWeaponId | DutyId, key: TrackKey, item: { level: number; steps?: Steps } | undefined): string {
+export function routeLevel(id: BaseWeaponId | DutyId, key: TrackKey, item: { level: number; steps?: Steps } | undefined, room = 0): string {
   const tracks = (id in WEAPON_TRACKS ? WEAPON_TRACKS[id as BaseWeaponId] : DUTY_TRACKS[id as DutyId]);
   const at = item ? stepsOf(item)[key] : 0;
-  return `${trackName(id, key)} ${at} → ${at + 1} / ${tracks.find((t) => t.key === key)!.max}`;
+  return `${trackName(id, key)} ${at} → ${at + 1} / ${tracks.find((t) => t.key === key)!.max + room}`;
 }
 
 export const MOD_AXIS: Record<ModDef['axis'], string> = {
@@ -612,7 +612,7 @@ export function describeCard(card: Card, w: World): CardView {
           title: t.title,
           tag: `武器升級・${trackName(id, card.track)}`,
           body: stepChange(id, card.track, owned ? stepsOf(owned) : stepsOf({ level: 1 })),
-          level: routeLevel(id, card.track, owned),
+          level: routeLevel(id, card.track, owned, masteryRoom(w.mastery[id], id)),
           icon: ICONS[card.id]!,
           tone: 'weapon',
           fact: t.fact,
@@ -678,7 +678,7 @@ export function describeCard(card: Card, w: World): CardView {
           title: t.title,
           tag: `勤務升級・${trackName(card.id, card.track)}`,
           body: stepChange(card.id, card.track, owned ? stepsOf(owned) : stepsOf({ level: 1 })),
-          level: routeLevel(card.id, card.track, owned),
+          level: routeLevel(card.id, card.track, owned, masteryRoom(w.mastery[card.id], card.id)),
           icon: ICONS[card.id]!,
           tone: 'weapon',
           fact: t.fact,

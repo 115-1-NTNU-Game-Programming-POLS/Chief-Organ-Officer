@@ -1665,7 +1665,7 @@ describe('fixes from the adversarial review', () => {
     expect(odd.rerolls).toBe(0);
     const wild = createGame(3, { ...emptyMeta(), cooldown: 500, reroll: 999 });
     expect(wild.stats.cooldown).toBeGreaterThan(0.5);
-    expect(wild.rerolls).toBeLessThanOrEqual(3);
+    expect(wild.rerolls).toBeLessThanOrEqual(META_DEFS.find((d) => d.id === 'reroll')!.max);
   });
 
 });

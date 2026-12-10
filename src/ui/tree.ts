@@ -1,4 +1,6 @@
-import type { World } from '../sim/index.ts';
+import type { MasteryId, World } from '../sim/index.ts';
+import { masteryBlock } from './mastery.ts';
+import type { MetaStore } from './meta.ts';
 import { ICONS } from './text.ts';
 import { buildTree, type TabId, type TreeNode, type TreeRoot, type TreeTab } from './treedata.ts';
 
@@ -13,6 +15,7 @@ type Skill = {
   detail: Detail;
   tab?: TabId;
   focusRoot?: string;
+  mastery?: MasteryId;
 };
 type Point = { skill: Skill; x: number; y: number };
 type Link = { parent: string; child: string; path: string };
@@ -35,7 +38,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, css = '', label?
 function fromRoot(r: TreeRoot, plain = false): Skill {
   return {
     key: r.key, title: r.title, tag: r.badge || (plain ? r.tag : undefined), icon: r.icon || undefined,
-    state: plain ? undefined : r.state === 'owned' ? 'taken' : r.state, detail: r,
+    state: plain ? undefined : r.state === 'owned' ? 'taken' : r.state, detail: r, mastery: r.mastery,
   };
 }
 
@@ -99,7 +102,10 @@ function progress(stem: Skill, roots: TreeRoot[]): Diagram {
   return { root, leaves, links, height: 300 };
 }
 
-function inspector(panel: HTMLElement, skill: Skill, tab: TreeTab): void {
+/** `mastery` is given where skills can be mastered for good; `inRun` says the world on screen is a run already under way. */
+interface Mastering { store: MetaStore; inRun: boolean }
+
+function inspector(panel: HTMLElement, skill: Skill, tab: TreeTab, mastering?: Mastering, again?: () => void): void {
   const d = skill.detail;
   const heading = element('div', 'tinspector-heading');
   if (skill.icon) {
@@ -123,6 +129,7 @@ function inspector(panel: HTMLElement, skill: Skill, tab: TreeTab): void {
     lines.append(...d.lines.map((line) => element('li', '', line)));
     children.push(lines);
   }
+  if (mastering && skill.mastery && again) children.push(masteryBlock(mastering.store, skill.mastery, mastering.inRun, again));
   if (tab.id !== 'overview' && d.body !== tab.intro) {
     const rules = element('details', 'tinspector-rules');
     rules.append(element('summary', '', '分頁規則'), element('p', '', tab.intro));
@@ -205,13 +212,19 @@ export class TreeView {
   private readonly tabBar: HTMLElement;
   private readonly body: HTMLElement;
 
-  constructor(tabs: HTMLElement, body: HTMLElement) {
+  private world: World | null = null;
+  private readonly mastering: () => Mastering;
+
+  /** `mastering` is asked each time the panel draws, because whether a run is under way changes. */
+  constructor(tabs: HTMLElement, body: HTMLElement, mastering: () => Mastering) {
     this.tabBar = tabs;
     this.body = body;
+    this.mastering = mastering;
   }
 
   render(w: World, tab?: TabId): void {
-    this.tabs = buildTree(w);
+    this.world = w;
+    this.tabs = buildTree(w, this.mastering().inRun ? w.mastery : this.mastering().store.mastery);
     if (tab) this.tab = tab;
     this.picked.set('advance', w.character);
     this.tabBar.replaceChildren(...this.tabs.map((tab, index) => {
@@ -235,6 +248,11 @@ export class TreeView {
       return button;
     }));
     this.switchTo(this.tab);
+  }
+
+  /** A purchase changes the ceilings the diagram shows, so its text is built again; what is selected stays. */
+  private refresh(): void {
+    if (this.world) this.tabs = buildTree(this.world, this.mastering().inRun ? this.world.mastery : this.mastering().store.mastery);
   }
 
   private switchTo(id: TabId, focus = false): void {
@@ -319,7 +337,11 @@ export class TreeView {
         this.picked.set(tab.id, skill.focusRoot);
         this.renderPanel(tab);
         this.body.querySelector<HTMLElement>('.tmap-origin')?.focus({ preventScroll: true });
-      } else inspector(panel, skill, tab);
+      } else inspector(panel, skill, tab, this.mastering(), () => {
+        this.refresh();
+        this.switchTo(this.tab);
+        this.body.querySelector<HTMLElement>('.tmasteryBuy')?.focus({ preventScroll: true });
+      });
     });
     this.body.replaceChildren(stage, panel);
   }

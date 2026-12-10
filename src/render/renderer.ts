@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import {
-  ADVANCE_DEF, BOSS_LASER_WARNING, SYNERGY_IDS, CELL_RADIUS, CHARACTER_DEFS, chromosomeAt, pressPath, SPEC, SPECTACLE_KINDS, CHARACTER_IDS, DT, EnemyType, HELPER_RADIUS, hasMod, LANDMARK_LIFE, LANDMARK_MAX, LANDMARK_RADIUS, LANES, protonpump, REST_STAND, stepsOf, type CharacterId, type SimEvent, type World,
+  activeFights, ADVANCE_DEF, BOSS_LASER_WARNING, SYNERGY_IDS, CELL_RADIUS, CHARACTER_DEFS, chromosomeAt, pressPath, SPEC, SPECTACLE_KINDS, CHARACTER_IDS, DT, EnemyType, HELPER_RADIUS, hasMod, LANDMARK_LIFE, LANDMARK_MAX, LANDMARK_RADIUS, LANES, protonpump, REST_STAND, stepsOf, type CharacterId, type SimEvent, type World,
 } from '../sim/index.ts';
 import { barrelAngle, isOrbit, orbitBaseHit, orbitHit, orbitRings, orbitSpin } from '../sim/orbit.ts';
 import { createMitochondrion, STATION_MODELS } from './organelle.ts';
@@ -362,8 +362,8 @@ export class GameRenderer {
   }
 
   private updateBoss(w: World, dt: number): void {
-    const boss = w.boss;
-    if (!boss.active) { this.bossPhase = -1; return; }
+    const boss = activeFights(w)[0];
+    if (!boss) { this.bossPhase = -1; return; }
     if (boss.uid !== this.bossUid || boss.phase !== this.bossPhase) {
       this.bossUid = boss.uid;
       this.bossPhase = boss.phase;
