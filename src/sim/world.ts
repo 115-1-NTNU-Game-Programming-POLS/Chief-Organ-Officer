@@ -29,6 +29,7 @@ export type SimEvent =
   | { t: 'boss'; variant: number }
   | { t: 'bossDown'; x: number; z: number }
   | { t: 'blast'; x: number; z: number; radius: number }
+  | { t: 'bossLaser'; x: number; z: number; stage: 'charge' | 'fire' }
   | { t: 'plugBreak'; x: number; z: number; radius: number }
   | { t: 'synergy'; id: number; x: number; z: number; radius: number }
   | { t: 'pulse'; x: number; z: number; radius: number; tone: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7; skin?: number }
@@ -118,6 +119,7 @@ export interface Enemies {
   hp: Float32Array;
   maxHp: Float32Array;
   power: Float32Array;
+  chromosomes: Uint16Array;
   type: Uint8Array;
   uid: Uint32Array;
   alive: Uint8Array;
@@ -187,6 +189,13 @@ export interface Blasts {
   r: Float32Array;
   time: Float32Array;
   dmg: Float32Array;
+  fromX: Float32Array;
+  fromZ: Float32Array;
+}
+
+export interface BossLaser {
+  x: number; z: number; dx: number; dz: number; length: number; radius: number;
+  time: number; damage: number; hitPlayer: boolean; swept: Set<number>;
 }
 
 export interface BossState {
@@ -200,6 +209,8 @@ export interface BossState {
   /** 0 carpet cleaning, 1 virus bodyguards, 2 resistant army. */
   phase: number;
   blastClock: number;
+  attack: number;
+  laser: BossLaser | null;
   summonClock: number;
   nextAt: number;
 }
@@ -370,7 +381,7 @@ function createEnemies(): Enemies {
   return {
     n: 0, boostedRadius: 0, x: new Float32Array(n), z: new Float32Array(n), px: new Float32Array(n), pz: new Float32Array(n),
     vx: new Float32Array(n), vz: new Float32Array(n), hp: new Float32Array(n), type: new Uint8Array(n),
-    maxHp: new Float32Array(n), power: new Float32Array(n).fill(1),
+    maxHp: new Float32Array(n), power: new Float32Array(n).fill(1), chromosomes: new Uint16Array(n),
     uid: new Uint32Array(n), alive: new Uint8Array(n), mark: new Float32Array(n), slow: new Float32Array(n),
     flash: new Float32Array(n), reformed: new Uint8Array(n), cd: new Float32Array(n), pin: new Float32Array(n), acid: new Float32Array(n),
   };
@@ -411,8 +422,8 @@ export function createWorld(seed: number): World {
     trail: { n: 0, x: new Float32Array(TRAIL_CAP), z: new Float32Array(TRAIL_CAP), r: new Float32Array(TRAIL_CAP), life: new Float32Array(TRAIL_CAP), lastX: 0, lastZ: 0 },
     zones: { n: 0, kind: new Uint8Array(z), x: new Float32Array(z), z: new Float32Array(z), r: new Float32Array(z), life: new Float32Array(z), delay: new Float32Array(z), tick: new Float32Array(z), hp: new Float32Array(z), hpMax: new Float32Array(z) },
     reforms: { n: 0, time: new Float32Array(r), x: new Float32Array(r), z: new Float32Array(r), type: new Uint8Array(r) },
-    blasts: { n: 0, x: new Float32Array(MAX_BLASTS), z: new Float32Array(MAX_BLASTS), r: new Float32Array(MAX_BLASTS), time: new Float32Array(MAX_BLASTS), dmg: new Float32Array(MAX_BLASTS) },
-    boss: { active: false, uid: 0, variant: 0, defeated: 0, maxHp: 1, hp: 1, phase: 0, blastClock: 0, summonClock: 0, nextAt: BOSS_FIRST_AT },
+    blasts: { n: 0, x: new Float32Array(MAX_BLASTS), z: new Float32Array(MAX_BLASTS), r: new Float32Array(MAX_BLASTS), time: new Float32Array(MAX_BLASTS), dmg: new Float32Array(MAX_BLASTS), fromX: new Float32Array(MAX_BLASTS), fromZ: new Float32Array(MAX_BLASTS) },
+    boss: { active: false, uid: 0, variant: 0, defeated: 0, maxHp: 1, hp: 1, phase: 0, blastClock: 0, attack: 0, laser: null, summonClock: 0, nextAt: BOSS_FIRST_AT },
     grid: createGrid(MAX_ENEMIES),
     weapons: [],
     duties: [],

@@ -1,6 +1,6 @@
-import { BLAST_WARNING, BOSS_EVERY, BOSS_PHASE_HP, BOSS_VICTORY_HEAL, CELL_RADIUS, MAX_BLASTS } from './config.ts';
+import { BLAST_WARNING, BOSS_EVERY, BOSS_LASER_LIFE, BOSS_LASER_WARNING, BOSS_PHASE_HP, BOSS_VICTORY_HEAL, CELL_RADIUS, ENEMY_DAMP, MAX_BLASTS } from './config.ts';
 import { discScale } from './geometry.ts';
-import { CAUSE, EnemyType } from './data.ts';
+import { CAUSE, ENEMY_DEFS, EnemyType } from './data.ts';
 import { pushEvent, hurtPlayer } from './combat.ts';
 import { spawnEnemy } from './enemies.ts';
 import { hpMax } from './loan.ts';
@@ -31,17 +31,77 @@ function findBoss(w: World): number {
   return -1;
 }
 
-function dropBlasts(w: World, count: number, variant: number, power: number): void {
+function dropBlasts(w: World, boss: number, count: number, variant: number, power: number, wall: boolean): void {
   const b = w.blasts, p = w.player;
+  const radius = Math.min(5.2, (2.6 + 0.15 * variant) * power);
+  const spacing = radius * 1.79;
+  const facing = Math.atan2(p.z - p.pz, p.x - p.px);
+  const forward = (Math.abs(p.x - p.px) + Math.abs(p.z - p.pz)) > 0.001 ? facing : Math.atan2(p.z - w.enemies.z[boss]!, p.x - w.enemies.x[boss]!);
+  const ox = Math.cos(forward), oz = Math.sin(forward);
+  const safeCenter = discScale(p.x, p.z, CELL_RADIUS - radius - 1);
+  const turn = w.rng.next() * Math.PI * 2;
   for (let k = 0; k < count && b.n < MAX_BLASTS; k++) {
-    const spread = k === 0 ? 0.6 : 5.5;
-    const a = w.rng.next() * Math.PI * 2, d = w.rng.next() * spread;
+    const a = turn + (k - 1) * Math.PI * 2 / Math.max(1, count - 1);
+    const across = (k - (count - 1) * 0.5) * spacing;
+    const distance = k === 0 ? 0 : 6.0 + 1.8 * (k % 2);
+    let x = p.x + Math.cos(a) * distance, z = p.z + Math.sin(a) * distance;
+    if (wall) {
+      x = p.x * safeCenter + ox * (radius + 1.35) - oz * across;
+      z = p.z * safeCenter + oz * (radius + 1.35) + ox * across;
+    }
+    // Skip collapsed circles near the membrane, leaving room to escape along the rim.
+    if (Math.hypot(x, z) >= CELL_RADIUS + radius * 0.35) continue;
     const i = b.n++;
-    b.x[i] = p.x + Math.cos(a) * d;
-    b.z[i] = p.z + Math.sin(a) * d;
-    b.r[i] = Math.min(4, 2.6 + 0.2 * variant) * power;
+    b.x[i] = x; b.z[i] = z;
+    b.fromX[i] = w.enemies.x[boss]!; b.fromZ[i] = w.enemies.z[boss]!;
+    b.r[i] = radius;
     b.time[i] = BLAST_WARNING;
     b.dmg[i] = (18 + 4 * variant) * power;
+  }
+}
+
+function chargeLaser(w: World, i: number, power: number): void {
+  const e = w.enemies, x = e.x[i]!, z = e.z[i]!;
+  const a = Math.atan2(w.player.z - z, w.player.x - x);
+  const dx = Math.cos(a), dz = Math.sin(a), along = x * dx + z * dz;
+  const length = Math.max(1, -along + Math.sqrt(Math.max(0, along * along + CELL_RADIUS ** 2 - x * x - z * z)));
+  w.boss.laser = { x, z, dx, dz, length, radius: Math.min(1.8, 0.92 * power), time: BOSS_LASER_WARNING,
+    damage: Math.max(26, 29 + 4 * w.boss.variant) * power, hitPlayer: false, swept: new Set() };
+  pushEvent(w, { t: 'bossLaser', x, z, stage: 'charge' });
+}
+
+export function updateBossLaser(w: World, dt: number): void {
+  const beam = w.boss.laser;
+  if (!beam) return;
+  const before = beam.time;
+  beam.time -= dt;
+  if (beam.time > 0) return;
+  if (beam.time <= -BOSS_LASER_LIFE) { w.boss.laser = null; return; }
+  if (before > 0) pushEvent(w, { t: 'bossLaser', x: beam.x, z: beam.z, stage: 'fire' });
+  const { x, z, dx, dz, length, radius } = beam;
+  const distance = (px: number, pz: number): number => {
+    const a = px - x, b = pz - z;
+    const along = Math.max(0, Math.min(length, a * dx + b * dz));
+    return Math.hypot(a - dx * along, b - dz * along);
+  };
+  if (!beam.hitPlayer && distance(w.player.x, w.player.z) <= radius) {
+    beam.hitPlayer = true;
+    hurtPlayer(w, beam.damage, CAUSE.Bomb);
+  }
+  const e = w.enemies;
+  for (let i = 0; i < e.n; i++) {
+    const uid = e.uid[i]!;
+    if (!e.alive[i] || uid === w.boss.uid || beam.swept.has(uid)) continue;
+    const ex = e.x[i]!, ez = e.z[i]!;
+    if (distance(ex, ez) > radius + ENEMY_DEFS[e.type[i]!]!.radius * e.power[i]!) continue;
+    beam.swept.add(uid);
+    const lateral = (ez - z) * dx - (ex - x) * dz;
+    const side = Math.abs(lateral) < 1e-5 ? (uid % 2 ? 1 : -1) : Math.sign(lateral);
+    const px = ex + dx * 0.75 - dz * side * 0.63, pz = ez + dz * 0.75 + dx * side * 0.63;
+    const scale = discScale(px, pz, CELL_RADIUS);
+    e.x[i] = px * scale; e.z[i] = pz * scale;
+    e.vx[i] = e.vx[i]! + ENEMY_DAMP * (dx * 3.7 - dz * side * 2.25);
+    e.vz[i] = e.vz[i]! + ENEMY_DAMP * (dz * 3.7 + dx * side * 2.25);
   }
 }
 
@@ -65,6 +125,8 @@ export function updateBoss(w: World, dt: number): void {
     s.maxHp = s.hp = e.hp[e.n - 1]!;
     s.phase = 0;
     s.blastClock = 3;
+    s.attack = 0;
+    s.laser = null;
     s.summonClock = 6;
     pushEvent(w, { t: 'boss', variant: s.variant });
     return;
@@ -72,6 +134,7 @@ export function updateBoss(w: World, dt: number): void {
   const i = findBoss(w);
   if (i < 0) {
     s.active = false;
+    s.laser = null;
     s.defeated++;
     s.variant++;
     s.nextAt = Math.max(w.time + 30, s.nextAt + BOSS_EVERY);
@@ -84,10 +147,13 @@ export function updateBoss(w: World, dt: number): void {
   s.hp = e.hp[i]!;
   const frac = s.hp / s.maxHp;
   s.phase = frac > BOSS_PHASE_HP[0] ? 0 : frac > BOSS_PHASE_HP[1] ? 1 : 2;
-  s.blastClock -= dt * power;
-  if (s.blastClock <= 0) {
-    s.blastClock = s.phase === 0 ? 4 : 3.2;
-    dropBlasts(w, Math.round(bossBlastCount(s.variant) * power), s.variant, power);
+  s.blastClock -= dt;
+  if (s.blastClock <= 0 && !s.laser) {
+    const pattern = s.phase === 2 ? [0, 2, 1, 2][s.attack % 4]! : s.attack % 3;
+    s.attack++;
+    s.blastClock = Math.max(1.95, (s.phase === 0 ? 3.85 : 3.15) / power);
+    if (pattern === 2) chargeLaser(w, i, power);
+    else dropBlasts(w, i, Math.min(10, Math.round(bossBlastCount(s.variant) * power) + 2 + s.phase), s.variant, power, pattern === 1);
   }
   if (s.phase > 0) {
     s.summonClock -= dt * power;
@@ -114,6 +180,7 @@ export function updateBlasts(w: World, dt: number): void {
     const last = --b.n;
     if (k !== last) {
       b.x[k] = b.x[last]!; b.z[k] = b.z[last]!; b.r[k] = b.r[last]!; b.time[k] = b.time[last]!; b.dmg[k] = b.dmg[last]!;
+      b.fromX[k] = b.fromX[last]!; b.fromZ[k] = b.fromZ[last]!;
     }
   }
 }

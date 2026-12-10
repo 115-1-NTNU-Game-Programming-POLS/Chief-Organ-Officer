@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import {
-  ADVANCE_DEF, SYNERGY_IDS, CELL_RADIUS, CHARACTER_DEFS, chromosomeAt, pressPath, SPEC, SPECTACLE_KINDS, CHARACTER_IDS, DT, EnemyType, HELPER_RADIUS, hasMod, LANDMARK_LIFE, LANDMARK_MAX, LANDMARK_RADIUS, LANES, protonpump, REST_STAND, stepsOf, type CharacterId, type SimEvent, type World,
+  ADVANCE_DEF, BOSS_LASER_WARNING, SYNERGY_IDS, CELL_RADIUS, CHARACTER_DEFS, chromosomeAt, pressPath, SPEC, SPECTACLE_KINDS, CHARACTER_IDS, DT, EnemyType, HELPER_RADIUS, hasMod, LANDMARK_LIFE, LANDMARK_MAX, LANDMARK_RADIUS, LANES, protonpump, REST_STAND, stepsOf, type CharacterId, type SimEvent, type World,
 } from '../sim/index.ts';
 import { barrelAngle, isOrbit, orbitBaseHit, orbitHit, orbitRings, orbitSpin } from '../sim/orbit.ts';
 import { createMitochondrion, STATION_MODELS } from './organelle.ts';
@@ -16,6 +16,8 @@ import { createInstancedLayer, type InstancedLayer } from './instanced.ts';
 import { createSpectacleGround } from './spectacle-ground.ts';
 import { SpectacleView, visualFingers } from './spectacle-view.ts';
 import { TerrainView } from './terrain-view.ts';
+import { BossView } from './boss-view.ts';
+import { createChromosomeLabels } from './chromosome-labels.ts';
 import {
   createCellMaterial, createEnemyMaterial, createGroundFxMaterial, createSpriteMaterial,
 } from './shaders.ts';
@@ -90,6 +92,8 @@ export class GameRenderer {
   private readonly spriteLayer: InstancedLayer;
   private readonly groundFxLayer: InstancedLayer;
   private readonly hazards = createHazardLayer();
+  private readonly bossAttacks = new BossView();
+  private readonly chromosomeLabels = createChromosomeLabels();
   private readonly enemyMat = createEnemyMaterial();
   private readonly spriteMat = createSpriteMaterial();
   private readonly groundFxMat = createGroundFxMaterial();
@@ -183,7 +187,7 @@ export class GameRenderer {
 
     this.spriteLayer = createInstancedLayer(SPRITE_CAP, { iPos: 4, iColor: 4 }, this.spriteMat);
     this.spriteLayer.mesh.renderOrder = 6;
-    this.scene.add(this.spriteLayer.mesh, this.hazards.mesh);
+    this.scene.add(this.spriteLayer.mesh, this.hazards.mesh, this.bossAttacks.group, this.chromosomeLabels.mesh);
 
     for (const id of CHARACTER_IDS) {
       const a = createAvatar(id);
@@ -317,6 +321,8 @@ export class GameRenderer {
     this.fillSprites(w, ix, iz, time, alpha);
     this.fillGroundFx(w, ix, iz);
     this.hazards.update(w, this.fx.reduceFlash);
+    this.bossAttacks.update(w, this.fx.reduceFlash);
+    this.chromosomeLabels.update(w, alpha, ENEMY_SIZE);
     this.terrain.update(w, ix, iz, dt);
 
     this.composer.render();
@@ -365,7 +371,7 @@ export class GameRenderer {
     }
     this.bossPhaseTime += dt;
     const motion = this.fx.reduceFlash ? 1 : Math.min(1, this.bossPhaseTime / 1.25);
-    const charge = 1 - THREE.MathUtils.clamp(boss.blastClock / 1.15, 0, 1);
+    const charge = boss.laser ? 1 - THREE.MathUtils.clamp(boss.laser.time / BOSS_LASER_WARNING, 0, 1) : 1 - THREE.MathUtils.clamp(boss.blastClock / 1.15, 0, 1);
     (this.enemyMat.uniforms.uBoss!.value as THREE.Vector3).set(boss.phase, motion, charge);
   }
 

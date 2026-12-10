@@ -184,6 +184,7 @@ describe('the dividing cell', () => {
     e.x[i] = s.cx[3]!; e.z[i] = s.cz[3]!; e.hp[i] = 1;
     stepSpectacle(w, DT);
     expect(e.power[i]).toBe(2.25);
+    expect(e.chromosomes[i]).toBe(2);
     expect(e.maxHp[i]).toBeCloseTo(max * 2.25);
     expect(e.hp[i]).toBe(e.maxHp[i]);
     expect(w.events.filter((event) => event.t === 'chromosomeBoost')).toHaveLength(2);

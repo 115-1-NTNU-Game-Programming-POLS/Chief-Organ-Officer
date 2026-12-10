@@ -158,8 +158,9 @@ export class Fx {
           this.emit(e.x, 0.7, e.z, 3, 2.5, 0.3, 0.2, [0.5, 1.0, 0.2]);
           break;
         case 'chromosomeBoost':
-          this.emit(e.x, 0.8, e.z, this.reduceFlash ? 7 : 16, 4.5, 0.62, 0.27, [0.88, 0.53, 1.0], 1.3);
-          this.ring(e.x, e.z, 2.7, 0.48, [0.84, 0.47, 1.0]);
+          this.emit(e.x, 0.8, e.z, this.reduceFlash ? 12 : 32, 6.8, 0.72, 0.33, [0.90, 0.51, 1.0], 1.75, 1.5);
+          this.flashLight(e.x, e.z, [0.86, 0.35, 1.0], 18, 0.42);
+          this.ring(e.x, e.z, 4.0, 0.58, [0.88, 0.39, 1.0]);
           break;
         case 'pickup':
           this.emit(e.x, 0.4, e.z, 2, 2.2, 0.3, 0.16, [0.3, 1.0, 0.95], 1.2);
@@ -224,6 +225,13 @@ export class Fx {
           this.shake = Math.max(this.shake, 0.6 * rf);
           break;
         }
+        case 'bossLaser':
+          if (e.stage === 'fire') {
+            this.emit(e.x, 0.85, e.z, this.reduceFlash ? 14 : 34, 8.0, 0.54, 0.31, [1.0, 0.47, 0.34], 1.45, 1.2);
+            this.flashLight(e.x, e.z, [1.0, 0.34, 0.22], 31, 0.36);
+            this.shake = Math.max(this.shake, 0.8 * rf);
+          }
+          break;
         case 'blast':
           this.addTransient({ kind: 12, x: e.x, z: e.z, radius: e.radius * 1.2, dir: 0, half: 0, t: 0, dur: 0.4, follow: false, color: [1.0, 0.3, 0.15] });
           this.emit(e.x, 0.5, e.z, 10, 6, 0.5, 0.3, [1.0, 0.45, 0.2], 1.0, 2);

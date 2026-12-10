@@ -214,6 +214,10 @@ export class Sound {
             this.burst('bandpass', 1520, 180, 0.31, 0.17);
           }
           break;
+        case 'bossLaser':
+          if (e.stage === 'charge') this.tone('triangle', 84, 520, 1.08, 0.13);
+          else { this.tone('sawtooth', 188, 56, 0.38, 0.17); this.burst('bandpass', 2200, 430, 0.31, 0.16); }
+          break;
         case 'viralWave':
           this.burst('bandpass', 1350, 290, 0.42, 0.12);
           this.tone('sine', 128, 57, 0.38, 0.15);

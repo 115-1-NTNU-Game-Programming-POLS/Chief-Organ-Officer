@@ -309,6 +309,7 @@ function stepSpindle(w: World, dt: number): void {
       if (enemy < 0 && playerDistance > S.grab) continue;
       s.calive[k] = 0;
       if (enemy >= 0) {
+        e.chromosomes[enemy] = Math.min(65535, e.chromosomes[enemy]! + 1);
         e.power[enemy] = e.power[enemy]! * CHROMOSOME_BOOST;
         e.maxHp[enemy] = e.hp[enemy] = e.maxHp[enemy]! * CHROMOSOME_BOOST;
         e.boostedRadius = Math.max(e.boostedRadius, ENEMY_DEFS[e.type[enemy]!]!.radius * e.power[enemy]!);

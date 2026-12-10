@@ -3,7 +3,7 @@ import { updateAdvance } from './advance.ts';
 import { CHARACTER_DEFS } from './data.ts';
 import { discScale } from './geometry.ts';
 import { onTrack } from './lanes.ts';
-import { updateBlasts, updateBoss } from './boss.ts';
+import { updateBlasts, updateBoss, updateBossLaser } from './boss.ts';
 import { hpMax, updateLoan, updateRest, updateTimers } from './loan.ts';
 import { compactEnemies, moveEnemies, updateReforms, updateSpawner } from './enemies.ts';
 import { updateAdaptation, updateGems } from './progression.ts';
@@ -66,6 +66,7 @@ export function stepWorld(w: World, input: Input): void {
   updateLandmarks(w);
   updateBoss(w, DT);
   updateBlasts(w, DT);
+  updateBossLaser(w, DT);
   updateSpawner(w, DT);
   updateReforms(w, DT);
   rebuildGrid(w.grid, w.enemies.x, w.enemies.z, w.enemies.n);

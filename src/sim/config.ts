@@ -78,6 +78,8 @@ export const BOSS_EVERY = 300;
 export const BOSS_PHASE_HP = [0.66, 0.33] as const;
 export const BOSS_VICTORY_HEAL = 0.3;
 export const BLAST_WARNING = 1.4;
+export const BOSS_LASER_WARNING = 1.16;
+export const BOSS_LASER_LIFE = 0.38;
 
 /** Colonies join the mix at this time and burst into small fast cells when killed. */
 export const COLONY_FIRST_AT = 450;

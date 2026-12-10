@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { findViolations } from '../tools/check-boundaries.ts';
 import { BUDGET, overBudget } from '../tools/check-budget.ts';
 import { SPECTACLE_FIRST_AT } from '../src/sim/spectacle.ts';
+import { DT } from '../src/sim/config.ts';
 import { pickTerrain, TERRAIN_KINDS, updateTerrain } from '../src/sim/terrain.ts';
 import { buildSummary, investigate } from '../src/ui/text.ts';
 import { runBot } from '../tools/sim/bot.ts';
@@ -13,7 +14,7 @@ import {
 } from '../src/sim/config.ts';
 import { damageEnemy, hurtPlayer } from '../src/sim/combat.ts';
 import { backlashCount, hpMax, openLoan, repayLoan, updateLoan } from '../src/sim/loan.ts';
-import { bossHpFactor } from '../src/sim/boss.ts';
+import { bossHpFactor, updateBoss, updateBossLaser } from '../src/sim/boss.ts';
 import { CAUSE, CAUSE_COUNT, CHARACTER_DEFS, CLEAR_RADIUS, CHARACTER_IDS, cytokine, DECISION_DEF, fever, LOAN_EFFECT, LOAN_EXTEND, DUTY_IDS, DUTY_TRACKS, DECISIONS, EnemyType, MARK_WEAPONS, type DecisionId } from '../src/sim/data.ts';
 import { spawnEnemy, updateSpawner } from '../src/sim/enemies.ts';
 import { addXp, applyCard, drawCards, drawDecisions, updateAdaptation, xpNeeded } from '../src/sim/progression.ts';
@@ -642,6 +643,57 @@ describe('boss', () => {
     for (let k = 0; k < 30; k++) { stepWorld(w, idle); w.enemies.n = 0; }
     expect(w.blasts.n).toBe(0);
     expect(hp - w.player.hp).toBe(20);
+  });
+
+  it('locks the laser at the start of the warning and pushes only enemies in its path', () => {
+    const w = running(12);
+    w.time = BOSS_FIRST_AT;
+    updateBoss(w, DT);
+    const i = bossIndex(w);
+    w.enemies.x[i] = -10; w.enemies.z[i] = 0;
+    w.player.x = 0; w.player.z = 0;
+    w.boss.attack = 2; w.boss.blastClock = 0;
+    updateBoss(w, DT);
+    const beam = w.boss.laser!;
+    expect(beam.dx).toBeCloseTo(1);
+    expect(beam.dz).toBeCloseTo(0);
+    expect(spawnEnemy(w, EnemyType.Salesman, 4, 0.2)).toBe(true);
+    const hits = w.enemies.n - 1;
+    expect(spawnEnemy(w, EnemyType.Salesman, 4, 4)).toBe(true);
+    const outside = w.enemies.n - 1, hp = w.player.hp;
+    w.player.z = 5;
+    updateBossLaser(w, beam.time - DT / 2);
+    expect(w.enemies.x[hits]).toBe(4);
+    updateBossLaser(w, DT);
+    expect(w.player.hp).toBe(hp);
+    expect(w.enemies.x[hits]).toBeGreaterThan(4);
+    expect(w.enemies.z[hits]).toBeGreaterThan(0.2);
+    expect(w.enemies.x[outside]).toBe(4);
+    const sweptX = w.enemies.x[hits];
+    w.player.z = 0;
+    updateBossLaser(w, DT);
+    expect(w.enemies.x[hits]).toBe(sweptX);
+    expect(w.player.hp).toBeLessThan(hp);
+  });
+
+  it('can place a spaced row across the escape route with rods launched from the boss', () => {
+    const w = running(12);
+    w.time = BOSS_FIRST_AT;
+    updateBoss(w, DT);
+    const i = bossIndex(w);
+    w.enemies.x[i] = -10; w.enemies.z[i] = 0;
+    w.player.x = 0; w.player.px = -0.1;
+    w.player.z = w.player.pz = 0;
+    w.boss.attack = 1; w.boss.blastClock = 0;
+    updateBoss(w, DT);
+    const b = w.blasts;
+    expect(b.n).toBeGreaterThanOrEqual(5);
+    expect(b.z[b.n - 1]! - b.z[0]!).toBeGreaterThan(15);
+    for (let k = 0; k < b.n; k++) {
+      expect(b.x[k]).toBeCloseTo(b.x[0]!);
+      expect(b.fromX[k]).toBe(-10);
+      expect(b.time[k]).toBeCloseTo(BLAST_WARNING);
+    }
   });
 
   it('is replaced by a tougher one five minutes later, after healing the player when it falls', () => {

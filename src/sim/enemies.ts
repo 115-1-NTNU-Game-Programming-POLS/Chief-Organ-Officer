@@ -29,6 +29,7 @@ export function spawnEnemy(w: World, type: number, x: number, z: number, hpFacto
   e.vx[i] = 0; e.vz[i] = 0;
   e.maxHp[i] = e.hp[i] = def.hp * hpScale(w.time) * hpFactor * infectionHp(w.infection, def.group);
   e.power[i] = 1;
+  e.chromosomes[i] = 0;
   e.type[i] = type;
   e.uid[i] = w.nextUid++;
   e.alive[i] = 1;
@@ -201,7 +202,7 @@ export function moveEnemies(w: World, dt: number): void {
         spawnShot(w, e.x[i]!, e.z[i]!, power);
       }
     }
-    if (pinned) { sp = 0; e.vx[i] = 0; e.vz[i] = 0; }
+    if (pinned || (e.uid[i] === w.boss.uid && w.boss.laser)) { sp = 0; e.vx[i] = 0; e.vz[i] = 0; }
     place(e, i, e.x[i]! + (dx * sp + e.vx[i]!) * dt, e.z[i]! + (dz * sp + e.vz[i]!) * dt, false);
     e.vx[i] = e.vx[i]! * damp; e.vz[i] = e.vz[i]! * damp;
     const touch = def.radius * power + PLAYER_RADIUS;
@@ -245,6 +246,7 @@ export function compactEnemies(w: World): void {
     e.x[i] = e.x[last]!; e.z[i] = e.z[last]!; e.px[i] = e.px[last]!; e.pz[i] = e.pz[last]!;
     e.vx[i] = e.vx[last]!; e.vz[i] = e.vz[last]!; e.hp[i] = e.hp[last]!; e.type[i] = e.type[last]!;
     e.maxHp[i] = e.maxHp[last]!; e.power[i] = e.power[last]!;
+    e.chromosomes[i] = e.chromosomes[last]!;
     e.uid[i] = e.uid[last]!; e.alive[i] = e.alive[last]!; e.mark[i] = e.mark[last]!; e.slow[i] = e.slow[last]!;
     e.flash[i] = e.flash[last]!; e.reformed[i] = e.reformed[last]!; e.cd[i] = e.cd[last]!; e.pin[i] = e.pin[last]!; e.acid[i] = e.acid[last]!;
   }

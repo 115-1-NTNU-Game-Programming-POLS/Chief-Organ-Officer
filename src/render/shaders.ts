@@ -212,8 +212,10 @@ export function createEnemyMaterial(portrait = false): THREE.ShaderMaterial {
         float tagAngle = atan(vLocal.y, vLocal.x);
         float tag = step(0.001, mark) * (1.0 - smoothstep(0.015, 0.053, abs(r - 0.83)))
           * smoothstep(0.82, 0.94, cos(tagAngle * 3.0 + ph * 6.28));
-        float alpha = max(body, max(edge * 0.8, tag));
-        rgb = mix(rgb, rgb * 0.73 + vec3(0.35, 0.11, 0.51), step(1.0, vState.w));
+        float boost = step(1.0, vState.w);
+        float corona = boost * (1.0 - smoothstep(0.026, 0.10, abs(d - 0.065))) * (0.64 + 0.36 * cos(tagAngle * 9.0 - t * 3.0));
+        float alpha = max(max(body, corona), max(edge * 0.8, tag));
+        rgb = mix(rgb, rgb * 0.73 + vec3(0.35, 0.11, 0.51), boost) + vec3(0.53, 0.18, 0.89) * corona;
         gl_FragColor = vec4(mix(rgb, vec3(0.98, 0.79, 0.37), tag), alpha);
         #ifdef ENEMY_PORTRAIT
           #include <colorspace_fragment>
