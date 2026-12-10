@@ -66,11 +66,12 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #debt .note { margin-top: 4px; font-size: 12px; color: var(--dim); min-height: 16px; white-space: pre-line; }
 #debt .note.warn { color: var(--pink); font-weight: 600; animation: pulse 0.8s infinite; }
 
-#boss { --boss-tone: #ff9a4d; --boss-light: #ffc982; width: 100%; padding: 6px 10px 8px; border: 1px solid var(--edge); border-radius: 8px; background: rgba(11, 16, 27, 0.88); }
-#boss[data-phase="1"] { --boss-tone: #b48bff; --boss-light: #ddc8ff; }
-#boss[data-phase="2"] { --boss-tone: #ff778d; --boss-light: #ffa9ad; }
+#boss { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.boss-row { --boss-tone: #ff9a4d; --boss-light: #ffc982; padding: 6px 10px 8px; border: 1px solid var(--edge); border-radius: 8px; background: rgba(11, 16, 27, 0.88); }
+.boss-row[data-phase="1"] { --boss-tone: #b48bff; --boss-light: #ddc8ff; }
+.boss-row[data-phase="2"] { --boss-tone: #ff778d; --boss-light: #ffa9ad; }
 #boss .name { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 13px; letter-spacing: 0.12em; color: var(--ink); }
-#bossName { text-align: left; }
+#boss .name span { text-align: left; }
 #boss .name em { font-style: normal; font-size: 12px; color: var(--boss-light); }
 #boss .bar { height: 9px; margin-top: 4px; border: 1px solid rgba(255, 150, 70, 0.55); background: rgba(0, 0, 0, 0.5); border-radius: 6px; overflow: hidden; }
 #boss .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--boss-tone), var(--boss-light)); transition: width 0.12s; }
@@ -581,7 +582,7 @@ button.textbtn { font: inherit; font-size: 13px; padding: 6px 4px; color: var(--
   #hudTop { top: 9px; }
   #signalStack { gap: 4px; }
   #clock b { font-size: 24px; }
-  #boss { padding: 4px 7px 5px; }
+  .boss-row { padding: 4px 7px 5px; }
   #boss .bar { height: 7px; }
 }
 @media (max-width: 760px) {

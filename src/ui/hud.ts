@@ -48,9 +48,8 @@ export class Hud {
   private landmarkSeen = false;
   private readonly status = el('status');
   private readonly bossBox = el('boss');
-  private readonly bossName = el('bossName');
-  private readonly bossPhase = el('bossPhase');
-  private readonly bossFill = el('bossFill');
+  /** One health bar per boss under way, built on demand and kept for reuse. */
+  private readonly bossRows: { row: HTMLElement; name: HTMLElement; phase: HTMLElement; fill: HTMLElement }[] = [];
   private readonly bankStat = el('bankStat');
   private readonly bank = el('bank');
   private readonly forgeKey = el('forgeKey');
@@ -217,15 +216,25 @@ export class Hud {
     if (!b) { this.phaseShown = -1; return; }
     if (b.phase !== this.phaseShown) {
       this.phaseShown = b.phase;
-      this.bossBox.dataset.phase = String(b.phase);
       if (b.phase === 0 && b.variant === 0) this.say(w, BOSS_LINES.intro);
       else if (b.phase === 1 && b.variant === 0) this.say(w, BOSS_LINES.guards);
     }
-    let hp = 0, max = 0;
-    for (const f of fights) { hp += f.hp; max += f.maxHp; }
-    this.bossName.textContent = fights.length > 1 ? `巨型病毒　×${fights.length}` : `巨型病毒${b.variant > 0 ? `　變異 ${b.variant + 1} 號` : ''}`;
-    this.bossPhase.textContent = BOSS_PHASES[b.phase] ?? '';
-    this.bossFill.style.width = `${Math.max(0, Math.min(100, (hp / max) * 100))}%`;
+    while (this.bossRows.length < fights.length) {
+      const row = document.createElement('div');
+      row.className = 'boss-row';
+      row.innerHTML = '<div class="name"><span></span><em></em></div><div class="bar"><i></i></div>';
+      this.bossBox.append(row);
+      this.bossRows.push({ row, name: row.querySelector('span')!, phase: row.querySelector('em')!, fill: row.querySelector('i')! });
+    }
+    for (const [k, r] of this.bossRows.entries()) {
+      const f = fights[k];
+      r.row.hidden = !f;
+      if (!f) continue;
+      r.row.dataset.phase = String(f.phase);
+      r.name.textContent = `${f.bounty !== undefined ? '召喚的巨型病毒' : '巨型病毒'}${f.variant > 0 ? `　變異 ${f.variant + 1} 號` : ''}`;
+      r.phase.textContent = BOSS_PHASES[f.phase] ?? '';
+      r.fill.style.width = `${Math.max(0, Math.min(100, (f.hp / f.maxHp) * 100))}%`;
+    }
   }
 
   private updateDebt(w: World): void {
