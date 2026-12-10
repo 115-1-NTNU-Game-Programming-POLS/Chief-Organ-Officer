@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTER, ENEMY_DEFS, EnemyType, WEAPON_IDS } from '../src/sim/index.ts';
+import { bossVolleySize, COUNTER, ENEMY_DEFS, EnemyType, WEAPON_IDS } from '../src/sim/index.ts';
 import { BOSS_FIRST_HP, BOSS_GUIDE, ENEMY_CATALOG } from '../src/ui/enemydata.ts';
 import { BOSS_PHASES, CAUSE_NAMES } from '../src/ui/text.ts';
 
@@ -23,5 +23,6 @@ describe('enemy bestiary', () => {
     }
     expect(BOSS_FIRST_HP).toBe(2820);
     expect(BOSS_GUIDE.map((phase) => phase.name)).toEqual([...BOSS_PHASES]);
+    BOSS_GUIDE.forEach((phase, i) => expect(phase.behavior).toContain(String(bossVolleySize(0, i))));
   });
 });

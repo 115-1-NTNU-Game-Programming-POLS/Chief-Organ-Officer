@@ -14,6 +14,8 @@ import type { PressArm, PressDrag, Spectacle, World } from './world.ts';
 export const SPECTACLE_KINDS = { pore: 4, spindle: 5, press: 6 } as const;
 export const SPECTACLE_FIRST_AT = 200;
 export const CHROMOSOME_BOOST = 1.5;
+/** A boss is not made whole by a chromosome: it returns to this share of its new maximum, the lower one if it was below `split` before. */
+export const BOSS_CHROMOSOME_REFILL = { hurt: 0.7, healthy: 0.85, split: 0.5 } as const;
 
 export const SPEC = {
   /** A ring that assembles for `warn` seconds and then kills what stands in it; the walker loses `hit` of its pool but never the last point of it. */
@@ -309,11 +311,14 @@ function stepSpindle(w: World, dt: number): void {
       if (enemy < 0 && playerDistance > S.grab) continue;
       s.calive[k] = 0;
       if (enemy >= 0) {
+        const isBoss = w.boss.active && e.uid[enemy] === w.boss.uid;
+        const share = e.hp[enemy]! / e.maxHp[enemy]!;
         e.chromosomes[enemy] = Math.min(65535, e.chromosomes[enemy]! + 1);
         e.power[enemy] = e.power[enemy]! * CHROMOSOME_BOOST;
-        e.maxHp[enemy] = e.hp[enemy] = e.maxHp[enemy]! * CHROMOSOME_BOOST;
+        e.maxHp[enemy] = e.maxHp[enemy]! * CHROMOSOME_BOOST;
+        e.hp[enemy] = isBoss ? e.maxHp[enemy]! * (share < BOSS_CHROMOSOME_REFILL.split ? BOSS_CHROMOSOME_REFILL.hurt : BOSS_CHROMOSOME_REFILL.healthy) : e.maxHp[enemy]!;
         e.boostedRadius = Math.max(e.boostedRadius, ENEMY_DEFS[e.type[enemy]!]!.radius * e.power[enemy]!);
-        if (w.boss.active && e.uid[enemy] === w.boss.uid) w.boss.hp = w.boss.maxHp = e.maxHp[enemy]!;
+        if (isBoss) { w.boss.maxHp = e.maxHp[enemy]!; w.boss.hp = e.hp[enemy]!; }
         pushEvent(w, { t: 'chromosomeBoost', x: cx, z: cz });
         continue;
       }

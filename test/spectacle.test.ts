@@ -190,6 +190,29 @@ describe('the dividing cell', () => {
     expect(w.events.filter((event) => event.t === 'chromosomeBoost')).toHaveLength(2);
   });
 
+  it('does not make a boss whole: it returns to 70% of its new maximum if it was under half, otherwise 85%', () => {
+    for (const [before, share] of [[0.1, 0.7], [0.49, 0.7], [0.5, 0.85], [1, 0.85]] as const) {
+      const w = calm();
+      startSpectacle(w, SPECTACLE_KINDS.spindle);
+      const s = w.spec, e = w.enemies;
+      s.t = SPEC.spindle.warn - DT * 0.5;
+      s.calive.fill(0);
+      s.calive[2] = 1;
+      Object.assign(w.player, { x: 50, z: 0 });
+      const i = put(w, s.cx[2]!, s.cz[2]!, EnemyType.Boss);
+      const max = e.maxHp[i]!;
+      w.boss.active = true; w.boss.uid = e.uid[i]!;
+      e.hp[i] = max * before;
+      stepSpectacle(w, DT);
+      expect(e.power[i], `before ${before}`).toBe(1.5);
+      expect(e.maxHp[i], `before ${before}`).toBeCloseTo(max * 1.5);
+      expect(e.hp[i], `before ${before}`).toBeCloseTo(max * 1.5 * share);
+      expect(w.boss.maxHp).toBeCloseTo(e.maxHp[i]!);
+      expect(w.boss.hp).toBeCloseTo(e.hp[i]!);
+      expect(e.hp[i]!).toBeGreaterThan(max * before);
+    }
+  });
+
   it('draws the chromosomes that were left toward the poles, and the beams hurt both sides', () => {
     const w = calm();
     startSpectacle(w, SPECTACLE_KINDS.spindle);

@@ -1,5 +1,5 @@
 import {
-  BACTERIA_REFORM_DELAY, BLAST_WARNING, BOSS_EVERY, BOSS_FIRST_AT, BOSS_PHASE_HP, BOSS_VICTORY_HEAL, bossBlastCount, bossHpFactor,
+  BACTERIA_REFORM_DELAY, BLAST_WARNING, BOSS_EVERY, BOSS_FIRST_AT, BOSS_PHASE_HP, BOSS_VICTORY_HEAL, bossHpFactor, bossVolleySize,
   COLONY_CELLS, COLONY_FIRST_AT, COUNTER, ENEMY_DEFS, EnemyType, HELPER_BOOST, HELPER_FIRST_AT, HELPER_MAX, HELPER_RADIUS,
   HELPER_RANGE_MAX, HELPER_RANGE_MIN, INVADER_FIRST_AT, LATENT_FIRST_AT, LISTERIA_EVERY, LISTERIA_FIRST_AT, LISTERIA_LUNGE, LISTERIA_WIND,
   MTB_FIRST_AT, REFORM_SPAWN_HP_FACTOR, SALMONELLA_COPY_HP, SALMONELLA_EVERY, SALMONELLA_FIRST_AT, SALMONELLA_MAX, SHOT_DAMAGE, SHOT_SPEED, SNEEZER_EVERY, SNEEZER_FIRST_AT, SNEEZER_RANGE_MAX, SNEEZER_RANGE_MIN,
@@ -46,7 +46,7 @@ const INFO: Record<EnemyTypeId, EnemyInfo> = {
   },
   [EnemyType.Boss]: {
     role: 'Boss', color: '#f5b178', firstAt: BOSS_FIRST_AT,
-    behavior: `巨型病毒會持續投放囊泡炸彈。血量降到門檻時召出護衛，後續變體的生命和攻擊會提高，通常相隔 ${BOSS_EVERY / 60} 分鐘登場。`,
+    behavior: `巨型病毒會持續投放囊泡炸彈，也會鎖定位置射出雷射。血量降到門檻時召出護衛，後續變體的生命和攻擊會提高，通常相隔 ${BOSS_EVERY / 60} 分鐘登場。`,
     advice: '和本體保持距離，看到預警圈就走出去。先準備能標記潛伏病毒的武器，以免第二階段被護衛堵住。',
   },
   [EnemyType.Sneezer]: {
@@ -99,9 +99,9 @@ export const BOSS_FIRST_HP = Math.round(ENEMY_DEFS[EnemyType.Boss]!.hp * hpScale
 
 const [second, third] = BOSS_PHASE_HP.map(PERCENT);
 export const BOSS_GUIDE = [
-  { name: BOSS_PHASES[0], health: `高於 ${second}%`, behavior: `第一隻 Boss 每波放置 ${bossBlastCount(0)} 個預警圈。${BLAST_WARNING} 秒後在圈內的人會受傷。後續變體每波能放更多預警圈。` },
-  { name: BOSS_PHASES[1], health: `高於 ${third}%，至 ${second}%`, behavior: '加快轟炸，並召出潛伏病毒。標記後再處理護衛。' },
-  { name: BOSS_PHASES[2], health: `${third}% 以下`, behavior: '持續轟炸，改為召出有額外生命的入侵細菌。' },
+  { name: BOSS_PHASES[0], health: `高於 ${second}%`, behavior: `第一隻 Boss 每波放置 ${bossVolleySize(0, 0)} 個預警圈，${BLAST_WARNING} 秒後在圈內的人會受傷。它也會在你前進的方向前面排一列圈，或鎖定你的位置射出雷射：別往前衝，雷射往兩側移動就能躲開。後續變體每波能放更多預警圈。` },
+  { name: BOSS_PHASES[1], health: `高於 ${third}%，至 ${second}%`, behavior: `每波增加到 ${bossVolleySize(0, 1)} 個圈，間隔縮短，並召出潛伏病毒。標記後再處理護衛。` },
+  { name: BOSS_PHASES[2], health: `${third}% 以下`, behavior: `每波 ${bossVolleySize(0, 2)} 個圈、間隔更短，雷射也更頻繁，並改為召出有額外生命的入侵細菌。` },
 ];
 
 export const BOSS_REWARD = `擊退後回復最大 ATP 的 ${PERCENT(BOSS_VICTORY_HEAL)}%，並掉落經驗結晶。`;

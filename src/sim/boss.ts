@@ -18,6 +18,23 @@ export function bossBlastCount(variant: number): number {
   return Math.min(8, 3 + variant);
 }
 
+/** Circles a volley adds to the base count, by phase. The first phase is the baseline; the later ones press harder. */
+const PHASE_EXTRA = [2, 4, 6] as const;
+/** Seconds between attacks by phase, before the boss's power shortens it. */
+const PHASE_WAIT = [3.85, 3.0, 2.4] as const;
+const VOLLEY_CAP = 10;
+const WAIT_FLOOR = 1.95;
+/** A larger circle leaves no gap between its neighbours, so the radius stops here however strong the boss grows. */
+const BLAST_RADIUS_CAP = 4.0;
+
+export function bossVolleySize(variant: number, phase: number, power = 1): number {
+  return Math.min(VOLLEY_CAP, Math.round(bossBlastCount(variant) * power) + PHASE_EXTRA[phase]!);
+}
+
+export function bossAttackWait(phase: number, power = 1): number {
+  return Math.max(WAIT_FLOOR, PHASE_WAIT[phase]! / power);
+}
+
 function ringPosition(w: World, r: number): [number, number] {
   const a = w.rng.next() * Math.PI * 2;
   const x = w.player.x + Math.cos(a) * r, z = w.player.z + Math.sin(a) * r;
@@ -33,7 +50,7 @@ function findBoss(w: World): number {
 
 function dropBlasts(w: World, boss: number, count: number, variant: number, power: number, wall: boolean): void {
   const b = w.blasts, p = w.player;
-  const radius = Math.min(5.2, (2.6 + 0.15 * variant) * power);
+  const radius = Math.min(BLAST_RADIUS_CAP, (2.6 + 0.15 * variant) * power);
   const spacing = radius * 1.79;
   const facing = Math.atan2(p.z - p.pz, p.x - p.px);
   const forward = (Math.abs(p.x - p.px) + Math.abs(p.z - p.pz)) > 0.001 ? facing : Math.atan2(p.z - w.enemies.z[boss]!, p.x - w.enemies.x[boss]!);
@@ -151,9 +168,9 @@ export function updateBoss(w: World, dt: number): void {
   if (s.blastClock <= 0 && !s.laser) {
     const pattern = s.phase === 2 ? [0, 2, 1, 2][s.attack % 4]! : s.attack % 3;
     s.attack++;
-    s.blastClock = Math.max(1.95, (s.phase === 0 ? 3.85 : 3.15) / power);
+    s.blastClock = bossAttackWait(s.phase, power);
     if (pattern === 2) chargeLaser(w, i, power);
-    else dropBlasts(w, i, Math.min(10, Math.round(bossBlastCount(s.variant) * power) + 2 + s.phase), s.variant, power, pattern === 1);
+    else dropBlasts(w, i, bossVolleySize(s.variant, s.phase, power), s.variant, power, pattern === 1);
   }
   if (s.phase > 0) {
     s.summonClock -= dt * power;

@@ -14,7 +14,7 @@ import {
 } from '../src/sim/config.ts';
 import { damageEnemy, hurtPlayer } from '../src/sim/combat.ts';
 import { backlashCount, hpMax, openLoan, repayLoan, updateLoan } from '../src/sim/loan.ts';
-import { bossHpFactor, updateBoss, updateBossLaser } from '../src/sim/boss.ts';
+import { bossAttackWait, bossHpFactor, bossVolleySize, updateBoss, updateBossLaser } from '../src/sim/boss.ts';
 import { CAUSE, CAUSE_COUNT, CHARACTER_DEFS, CLEAR_RADIUS, CHARACTER_IDS, cytokine, DECISION_DEF, fever, LOAN_EFFECT, LOAN_EXTEND, DUTY_IDS, DUTY_TRACKS, DECISIONS, EnemyType, MARK_WEAPONS, type DecisionId } from '../src/sim/data.ts';
 import { spawnEnemy, updateSpawner } from '../src/sim/enemies.ts';
 import { addXp, applyCard, drawCards, drawDecisions, updateAdaptation, xpNeeded } from '../src/sim/progression.ts';
@@ -694,6 +694,47 @@ describe('boss', () => {
       expect(b.fromX[k]).toBe(-10);
       expect(b.time[k]).toBeCloseTo(BLAST_WARNING);
     }
+  });
+
+  it('keeps the first phase as the baseline and presses harder in each later one', () => {
+    expect(bossVolleySize(0, 0)).toBe(5);
+    expect(bossAttackWait(0)).toBeCloseTo(3.85);
+    for (const variant of [0, 1, 2]) {
+      expect(bossVolleySize(variant, 1)).toBeGreaterThan(bossVolleySize(variant, 0));
+      expect(bossVolleySize(variant, 2)).toBeGreaterThan(bossVolleySize(variant, 1));
+    }
+    for (const variant of [3, 5, 9]) {
+      expect(bossVolleySize(variant, 1)).toBeGreaterThanOrEqual(bossVolleySize(variant, 0));
+      expect(bossVolleySize(variant, 2)).toBeGreaterThanOrEqual(bossVolleySize(variant, 1));
+    }
+    expect(bossAttackWait(1)).toBeLessThan(bossAttackWait(0));
+    expect(bossAttackWait(2)).toBeLessThan(bossAttackWait(1));
+    expect(bossVolleySize(20, 2, 4)).toBe(10);
+    expect(bossAttackWait(2, 10)).toBeCloseTo(1.95);
+    for (const phase of [0, 1, 2]) {
+      const w = running(12);
+      w.time = BOSS_FIRST_AT;
+      updateBoss(w, DT);
+      const i = bossIndex(w);
+      w.enemies.hp[i] = w.boss.maxHp * [1, 0.5, 0.2][phase]!;
+      w.boss.attack = 0; w.boss.blastClock = 0;
+      updateBoss(w, DT);
+      expect(w.boss.phase).toBe(phase);
+      expect(w.blasts.n).toBe(bossVolleySize(0, phase));
+      expect(w.boss.blastClock).toBeCloseTo(bossAttackWait(phase));
+    }
+  });
+
+  it('never draws a circle wider than the cap, however strong the boss has grown', () => {
+    const w = running(12);
+    w.time = BOSS_FIRST_AT;
+    w.boss.variant = 12;
+    updateBoss(w, DT);
+    w.enemies.power[bossIndex(w)] = 1.5 ** 4;
+    w.boss.attack = 0; w.boss.blastClock = 0;
+    updateBoss(w, DT);
+    expect(w.blasts.n).toBeGreaterThan(0);
+    for (let k = 0; k < w.blasts.n; k++) expect(w.blasts.r[k]).toBeLessThanOrEqual(4);
   });
 
   it('is replaced by a tougher one five minutes later, after healing the player when it falls', () => {

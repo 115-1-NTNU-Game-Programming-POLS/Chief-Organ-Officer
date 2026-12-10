@@ -206,7 +206,7 @@ export interface BossState {
   defeated: number;
   maxHp: number;
   hp: number;
-  /** 0 carpet cleaning, 1 virus bodyguards, 2 resistant army. */
+  /** 0 vesicle bombardment, 1 latent-virus bodyguards, 2 virus army; each presses harder than the one before (see `bossVolleySize`). */
   phase: number;
   blastClock: number;
   attack: number;
