@@ -81,7 +81,8 @@ describe('large event ground markings', () => {
         expect(pose.getZ(i)).toBeCloseTo(rayAngle(w.spec, side, j));
         expect(pose.getW(i)).toBe(S.rayLen);
         expect(style.getX(i)).toBeCloseTo(S.rayHalf);
-        expect(style.getY(i)).toBe(1);
+        expect(style.getY(i)).toBeCloseTo(w.spec.t / S.warn, 5);
+        expect(style.getY(i)).toBeGreaterThanOrEqual(1);
       }
     }
     w.spec.t = S.warn + S.hold + S.pull;

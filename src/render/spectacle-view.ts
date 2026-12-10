@@ -103,7 +103,10 @@ function makeBeam(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
         float along = vUv.y;
         float core = pow(abs(dot(normalize(vN), normalize(vV))), 1.2);
         float taper = 1.0 - smoothstep(0.76, 1.0, along);
-        float run = 0.84 + 0.16 * sin(along * 22.0 - uTime * 6.0 + uPhase);
+        // A twisted bundle of microtubules with growth pulses running out from the pole.
+        float strands = pow(0.5 + 0.5 * cos(vUv.x * 31.4 + along * 7.0 + uPhase), 3.0);
+        float pulse = pow(fract(along * 2.6 - uTime * 1.3 + uPhase * 0.17), 9.0);
+        float run = (0.3 + 0.7 * strands) * (0.75 + 0.25 * sin(along * 22.0 - uTime * 6.0 + uPhase)) + pulse * (0.4 + strands);
         gl_FragColor = vec4(uColor * (core * taper * run * uI), 1.0);
       }
     `,
@@ -176,13 +179,21 @@ class PoreView {
     fragmentShader: /* glsl */ `
       varying vec2 vUv; varying vec3 vN, vV;
       uniform float uTime, uCharge, uDissolve, uSoft;
+      float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0)), f.x), f.y);
+      }
       void main() {
         float a = vUv.x * 6.2831853;
         float side = cos(vUv.y * 6.2831853), top = sin(vUv.y * 6.2831853);
         float warp = sin(a * 9.0 + 0.55 * sin(a * 3.0)) + 0.38 * cos(a * 17.0);
         float ribs = pow(0.5 + 0.5 * cos(a * 56.0 + side * 3.5 + warp * 0.8), 9.0);
         float lamellae = 0.5 + 0.5 * cos(side * 23.0 + warp * 0.94);
-        float loss = clamp((0.5 + 0.25 * sin(a * 19.0 + side * 4.8) + 0.18 * cos(a * 41.0 - side * 11.0)), 0.0, 1.0);
+        // Sampled on the ring's circle and cross-section so the pattern has no seam; the crest goes first, the base last.
+        vec2 q = vec2(cos(a), sin(a)) * 5.0 + vec2(side, top) * 1.6;
+        float loss = vnoise(q) * 0.62 + vnoise(q * 2.7 + 7.3) * 0.38;
+        loss = clamp(loss * 0.85 + 0.15 * (0.5 - 0.5 * top), 0.0, 1.0);
         if (loss < uDissolve) discard;
         float inner = 1.0 - smoothstep(-1.0, -0.45, side);
         float edge = pow(max(0.0, -side), 11.0);
@@ -198,7 +209,7 @@ class PoreView {
         col += mix(vec3(0.55, 0.16, 0.36), vec3(1.0, 0.58, 0.24), inner) * (fresnel * 0.23 + ribs * (0.11 + inner * 0.10));
         col += vec3(1.0, 0.60, 0.40) * glint * 0.3;
         col += light * (0.16 + 0.55 * uCharge * uSoft) * (edge * 0.66 + inner * seam * 0.29 + joint * 0.16);
-        col += light * (1.0 - smoothstep(uDissolve, uDissolve + 0.09, loss)) * smoothstep(0.05, 0.3, uDissolve) * 0.27 * uSoft;
+        col += light * (1.0 - smoothstep(uDissolve, uDissolve + 0.07, loss)) * smoothstep(0.02, 0.15, uDissolve) * 0.75 * uSoft;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -602,7 +613,7 @@ class PressView {
       `,
       fragmentShader: /* glsl */ `
         uniform float uTime, uHeat, uSoft, uRadius, uPresence;
-        uniform vec3 uTint, uMotion;
+        uniform vec3 uTint, uMotion, uPath;
         varying vec3 vN, vV, vP;
         float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float vnoise(vec2 p) {
@@ -615,7 +626,12 @@ class PressView {
           float th = atan(yz.y, yz.x);
           float veil = vnoise(vec2(ax * 0.32 + yz.x * 0.62, yz.y * 1.42));
           float fine = vnoise(vec2(ax * 4.1 + yz.y, yz.x * 5.7 + yz.y * 3.5));
-          if (fine > uPresence) discard;
+          // Extends out of the membrane toward its tip behind a glowing front.
+          float span = max(uPath.y + ${SPEC.press.outside.toFixed(1)} - uRadius, 1.0);
+          float grow = clamp(1.0 + ax / span, 0.0, 1.0) * 0.9 + veil * 0.1;
+          float front = uPresence * 1.02;
+          if (grow > front) discard;
+          float forming = (1.0 - step(0.999, uPresence)) * (1.0 - smoothstep(0.0, 0.05, front - grow));
           float tip = smoothstep(-6.5, -0.4, ax);
           float bundles = pow(0.5 + 0.5 * cos(th * 12.0 + 2.3 * sin(ax * 0.29) + veil * 2.8), 6.0);
           bundles *= smoothstep(0.12, 0.72, length(yz) / uRadius);
@@ -632,7 +648,7 @@ class PressView {
           col += vec3(0.82, 0.59, 0.70) * gloss * (0.21 + 0.22 * veil);
           col += mix(vec3(0.28, 0.28, 0.53), vec3(0.91, 0.35, 0.52), tip) * rim * (0.35 + uHeat * 0.22 * uSoft);
           col += vec3(0.44, 0.10, 0.17) * tip * uHeat * 0.38 * uSoft;
-          gl_FragColor = vec4(col * uTint, 1.0);
+          gl_FragColor = vec4(col * uTint + vec3(1.0, 0.5, 0.72) * forming * 0.85 * uSoft, 1.0);
         }
       `,
     });
@@ -660,7 +676,7 @@ class PressView {
     const P = SPEC.press, r = arm.radius, t = time - arm.delay;
     const m = { prev: milestones.prev - arm.delay, now: milestones.now - arm.delay, live: milestones.live };
     const dx = Math.cos(arm.a), dz = Math.sin(arm.a), end = arm.len - r;
-    const presence = smooth((t - P.warn + PRESS_HOVER_LEAD) / 0.24);
+    const presence = smooth((t - P.warn + PRESS_HOVER_LEAD) / 0.5);
     const fall = clamp01((t - P.warn + PRESS_DROP_TIME) / PRESS_DROP_TIME);
     const landed = s.t >= P.warn + arm.delay;
     const depth = landed ? fingerDepth(s, arm) : arm.len;
