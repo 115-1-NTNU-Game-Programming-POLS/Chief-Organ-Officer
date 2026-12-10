@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { findViolations } from '../tools/check-boundaries.ts';
 import { BUDGET, overBudget } from '../tools/check-budget.ts';
 import { SPECTACLE_FIRST_AT } from '../src/sim/spectacle.ts';
-import { DT } from '../src/sim/config.ts';
+import { DT, PLAYER_SPEED } from '../src/sim/config.ts';
 import { pickTerrain, TERRAIN_KINDS, updateTerrain } from '../src/sim/terrain.ts';
 import { buildSummary, investigate } from '../src/ui/text.ts';
 import { runBot } from '../tools/sim/bot.ts';
@@ -723,6 +723,45 @@ describe('boss', () => {
       expect(w.blasts.n).toBe(bossVolleySize(0, phase));
       expect(w.boss.blastClock).toBeCloseTo(bossAttackWait(phase));
     }
+  });
+
+  it('leaves every scattered volley a spot the walker can reach in time, whatever the boss has grown into', () => {
+    const w = running(12);
+    w.time = BOSS_FIRST_AT;
+    updateBoss(w, DT);
+    const i = bossIndex(w);
+    const reach = PLAYER_SPEED * (BLAST_WARNING - 0.3);
+    const uncovered = (x: number, z: number): boolean => {
+      if (Math.hypot(x, z) > CELL_RADIUS) return false;
+      for (let k = 0; k < w.blasts.n; k++) if ((x - w.blasts.x[k]!) ** 2 + (z - w.blasts.z[k]!) ** 2 <= w.blasts.r[k]! ** 2) return false;
+      return true;
+    };
+    const reachable = (px: number, pz: number): boolean => {
+      for (let d = 0; d <= reach; d += 0.2) {
+        const steps = Math.max(1, Math.round(d * 16));
+        for (let s = 0; s < steps; s++) if (uncovered(px + Math.cos(s / steps * Math.PI * 2) * d, pz + Math.sin(s / steps * Math.PI * 2) * d)) return true;
+      }
+      return false;
+    };
+    let volleys = 0;
+    for (const variant of [0, 1, 2, 4, 8, 12]) for (const chromosomes of [0, 1, 2, 3, 4]) for (const phase of [0, 1, 2]) {
+      w.boss.variant = variant;
+      w.enemies.power[i] = 1.5 ** chromosomes;
+      w.enemies.hp[i] = w.boss.maxHp * [1, 0.5, 0.2][phase]!;
+      for (let n = 0; n < 10; n++) {
+        const angle = n * 2.399, rim = n % 5 === 4 ? CELL_RADIUS - 1 : (n % 5) * 0.2 * CELL_RADIUS;
+        w.player.x = Math.cos(angle) * rim; w.player.z = Math.sin(angle) * rim;
+        w.player.px = w.player.x - Math.cos(n) * 0.1; w.player.pz = w.player.z - Math.sin(n) * 0.1;
+        w.enemies.x[i] = -20; w.enemies.z[i] = 5;
+        w.blasts.n = 0; w.boss.laser = null;
+        w.boss.attack = 0; w.boss.blastClock = 0;
+        updateBoss(w, DT);
+        expect(w.blasts.n, `v${variant} c${chromosomes} p${phase}`).toBeGreaterThan(0);
+        expect(reachable(w.player.x, w.player.z), `v${variant} c${chromosomes} p${phase} at ${n}`).toBe(true);
+        volleys++;
+      }
+    }
+    expect(volleys).toBe(900);
   });
 
   it('never draws a circle wider than the cap, however strong the boss has grown', () => {

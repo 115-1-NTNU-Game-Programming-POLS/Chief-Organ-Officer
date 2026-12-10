@@ -26,6 +26,11 @@ const VOLLEY_CAP = 10;
 const WAIT_FLOOR = 1.95;
 /** A larger circle leaves no gap between its neighbours, so the radius stops here however strong the boss grows. */
 const BLAST_RADIUS_CAP = 4.0;
+/** Distances from the walker of the two rings the scattered circles alternate between. */
+const RING_NEAR = 6.0;
+const RING_FAR = 7.8;
+/** Near the membrane the empty slot of the ring turns toward the middle of the cell, so the gap is somewhere the walker can stand. */
+const RIM_MARGIN = 4.5;
 
 export function bossVolleySize(variant: number, phase: number, power = 1): number {
   return Math.min(VOLLEY_CAP, Math.round(bossBlastCount(variant) * power) + PHASE_EXTRA[phase]!);
@@ -56,11 +61,16 @@ function dropBlasts(w: World, boss: number, count: number, variant: number, powe
   const forward = (Math.abs(p.x - p.px) + Math.abs(p.z - p.pz)) > 0.001 ? facing : Math.atan2(p.z - w.enemies.z[boss]!, p.x - w.enemies.x[boss]!);
   const ox = Math.cos(forward), oz = Math.sin(forward);
   const safeCenter = discScale(p.x, p.z, CELL_RADIUS - radius - 1);
-  const turn = w.rng.next() * Math.PI * 2;
+  // One circle sits on the walker; the rest share `count` ring slots with slot 1 left empty. That slot is a near-ring one, so
+  // every circle beside it is far away and a point just outside the first circle stays uncovered whatever the radius.
+  const u = w.rng.next();
+  const hole = Math.hypot(p.x, p.z) > CELL_RADIUS - RIM_MARGIN ? Math.atan2(-p.z, -p.x) + (u - 0.5) * 0.8 : u * Math.PI * 2;
+  const turn = hole - Math.PI * 2 / count;
   for (let k = 0; k < count && b.n < MAX_BLASTS; k++) {
-    const a = turn + (k - 1) * Math.PI * 2 / Math.max(1, count - 1);
+    const slot = k < 2 ? k - 1 : k;
+    const a = turn + slot * Math.PI * 2 / count;
     const across = (k - (count - 1) * 0.5) * spacing;
-    const distance = k === 0 ? 0 : 6.0 + 1.8 * (k % 2);
+    const distance = k === 0 ? 0 : slot % 2 === 0 ? RING_FAR : RING_NEAR;
     let x = p.x + Math.cos(a) * distance, z = p.z + Math.sin(a) * distance;
     if (wall) {
       x = p.x * safeCenter + ox * (radius + 1.35) - oz * across;
