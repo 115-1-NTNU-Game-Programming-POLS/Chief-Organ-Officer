@@ -9,7 +9,7 @@ import { TreeView } from './ui/tree.ts';
 import type { TabId } from './ui/treedata.ts';
 import { BestiaryView } from './ui/bestiary.ts';
 import { MetaStore } from './ui/meta.ts';
-import { BOSS_LINES, characterView, familyView, DUTY_NAMES, formatTime, investigate, LANDMARKS, TERRAIN_LINES, trackLine, WEAPON_NAMES } from './ui/text.ts';
+import { BOSS_LINES, characterView, familyView, DUTY_NAMES, formatTime, investigate, LANDMARKS, trackLine, WEAPON_NAMES } from './ui/text.ts';
 
 type Phase = 'title' | 'playing' | 'paused' | 'over';
 
@@ -402,7 +402,7 @@ function frame(now: number): void {
           for (const e of world.events) {
             if (e.t === 'hurt' && !reduceBox.checked) hud.flashHurt();
             else if (e.t === 'bossDown' && world.boss.defeated === 1) hud.say(world, BOSS_LINES.down, 9);
-            else if (e.t === 'terrain' && TERRAIN_LINES[e.kind]) hud.say(world, TERRAIN_LINES[e.kind]!, 7, true);
+            else if (e.t === 'terrain') hud.sayTerrain(world, e.kind);
             else if (e.t === 'landmark' && LANDMARKS[e.kind]) hud.say(world, LANDMARKS[e.kind]!.line, 8);
           }
           renderer.handleEvents(world.events);

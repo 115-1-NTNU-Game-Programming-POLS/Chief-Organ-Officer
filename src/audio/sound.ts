@@ -214,6 +214,10 @@ export class Sound {
             this.burst('bandpass', 1520, 180, 0.31, 0.17);
           }
           break;
+        case 'viralWave':
+          this.burst('bandpass', 1350, 290, 0.42, 0.12);
+          this.tone('sine', 128, 57, 0.38, 0.15);
+          break;
         case 'landmark':
           for (const [i, f] of [587, 740, 880].entries()) this.tone('sine', f, f, 0.22, 0.09, i * 0.07);
           break;

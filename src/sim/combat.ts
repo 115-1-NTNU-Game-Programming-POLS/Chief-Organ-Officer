@@ -57,7 +57,7 @@ export function damageEnemy(w: World, i: number, amount: number, opts: HitOpts):
   e.hp[i] = e.hp[i]! - dealt;
   e.flash[i] = 0.12;
   if (opts.knock) {
-    const k = (opts.knock * ENEMY_DAMP * w.stats.knock * (e.type[i] === EnemyType.Boss ? BOSS_KNOCK : 1)) / (1 + def.radius * 2);
+    const k = (opts.knock * ENEMY_DAMP * w.stats.knock * (e.type[i] === EnemyType.Boss ? BOSS_KNOCK : 1)) / (1 + def.radius * e.power[i]! * 2);
     e.vx[i] = e.vx[i]! + (opts.kx ?? 0) * k;
     e.vz[i] = e.vz[i]! + (opts.kz ?? 0) * k;
   }
@@ -76,19 +76,21 @@ function killEnemy(w: World, i: number, byArea: boolean): void {
   const type = e.type[i]!;
   const def = ENEMY_DEFS[type]!;
   const x = e.x[i]!, z = e.z[i]!;
+  const xp = def.xp * e.power[i]!;
   pushEvent(w, { t: 'kill', x, z, type });
   const g = w.gems;
   if (g.n < MAX_GEMS) {
-    g.x[g.n] = x; g.z[g.n] = z; g.value[g.n] = def.xp; g.pull[g.n] = 0;
+    g.x[g.n] = x; g.z[g.n] = z; g.value[g.n] = xp; g.pull[g.n] = 0;
     g.n++;
   } else {
-    w.xp += def.xp * xpMul(w);
+    w.xp += xp * xpMul(w);
   }
   if (type === EnemyType.Colony) {
     // The cells come out through the reform queue, a moment after the colony pops.
     const r = w.reforms;
     const turn = w.rng.next() * Math.PI * 2;
-    for (let k = 0; k < COLONY_CELLS && r.n < REFORM_CAPACITY; k++) {
+    const count = Math.round(COLONY_CELLS * e.power[i]!);
+    for (let k = 0; k < count && r.n < REFORM_CAPACITY; k++) {
       const a = turn + (k / COLONY_CELLS) * Math.PI * 2;
       r.time[r.n] = 0.3; r.x[r.n] = x + Math.cos(a) * 0.9; r.z[r.n] = z + Math.sin(a) * 0.9; r.type[r.n] = EnemyType.Flyer;
       r.n++;

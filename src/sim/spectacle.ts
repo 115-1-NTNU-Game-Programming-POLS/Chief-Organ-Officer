@@ -1,5 +1,5 @@
 import { CELL_RADIUS } from './config.ts';
-import { CAUSE, EnemyType } from './data.ts';
+import { CAUSE, ENEMY_DEFS, EnemyType } from './data.ts';
 import { damageEnemy, hurtPlayer, pushEvent } from './combat.ts';
 import { hpScale, contactScale } from './difficulty.ts';
 import { discScale } from './geometry.ts';
@@ -13,6 +13,7 @@ import type { PressArm, PressDrag, Spectacle, World } from './world.ts';
  */
 export const SPECTACLE_KINDS = { pore: 4, spindle: 5, press: 6 } as const;
 export const SPECTACLE_FIRST_AT = 200;
+export const CHROMOSOME_BOOST = 1.5;
 
 export const SPEC = {
   /** A ring that assembles for `warn` seconds and then kills what stands in it; the walker loses `hit` of its pool but never the last point of it. */
@@ -298,8 +299,23 @@ function stepSpindle(w: World, dt: number): void {
     for (let k = 0; k < S.chromosomes; k++) {
       if (!s.calive[k]) continue;
       const [cx, cz] = chromosomeAt(s, k);
-      if (Math.hypot(p.x - cx, p.z - cz) > S.grab) continue;
+      const playerDistance = Math.hypot(p.x - cx, p.z - cz);
+      let closest = Math.min(playerDistance, S.grab), enemy = -1;
+      for (let i = 0; i < e.n; i++) {
+        if (!e.alive[i]) continue;
+        const d = Math.hypot(e.x[i]! - cx, e.z[i]! - cz);
+        if (d < closest || (d === closest && enemy < 0 && playerDistance > S.grab)) { closest = d; enemy = i; }
+      }
+      if (enemy < 0 && playerDistance > S.grab) continue;
       s.calive[k] = 0;
+      if (enemy >= 0) {
+        e.power[enemy] = e.power[enemy]! * CHROMOSOME_BOOST;
+        e.maxHp[enemy] = e.hp[enemy] = e.maxHp[enemy]! * CHROMOSOME_BOOST;
+        e.boostedRadius = Math.max(e.boostedRadius, ENEMY_DEFS[e.type[enemy]!]!.radius * e.power[enemy]!);
+        if (w.boss.active && e.uid[enemy] === w.boss.uid) w.boss.hp = w.boss.maxHp = e.maxHp[enemy]!;
+        pushEvent(w, { t: 'chromosomeBoost', x: cx, z: cz });
+        continue;
+      }
       pushEvent(w, { t: 'pickup', x: cx, z: cz });
       addXp(w, Math.max(4, Math.round(xpNeeded(w.level) * S.value)));
       if (w.status !== 'running') return;

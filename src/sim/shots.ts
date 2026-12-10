@@ -7,13 +7,14 @@ import { contactScale } from './difficulty.ts';
 import { hpMax, type World } from './world.ts';
 
 /** Aims a droplet at where the player stands now; moving sideways is enough to dodge it. */
-export function spawnShot(w: World, x: number, z: number): boolean {
+export function spawnShot(w: World, x: number, z: number, power = 1): boolean {
   const s = w.shots;
   if (s.n >= s.x.length) return false;
   const dx = w.player.x - x, dz = w.player.z - z, d = Math.hypot(dx, dz) || 1;
   const i = s.n++;
   s.x[i] = s.px[i] = x; s.z[i] = s.pz[i] = z;
-  s.vx[i] = (dx / d) * SHOT_SPEED; s.vz[i] = (dz / d) * SHOT_SPEED;
+  s.vx[i] = (dx / d) * SHOT_SPEED * power; s.vz[i] = (dz / d) * SHOT_SPEED * power;
+  s.power[i] = power;
   s.life[i] = SHOT_LIFE;
   w.events.push({ t: 'spit', x, z });
   return true;
@@ -30,7 +31,7 @@ function shieldOrbs(w: World, out: number[]): number {
       out.push(w.player.x + Math.cos(a) * ring.radius, w.player.z + Math.sin(a) * ring.radius);
     }
   }
-  return orbitHit(wp) + SHOT_RADIUS;
+  return orbitHit(wp);
 }
 
 function distanceToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
@@ -43,11 +44,11 @@ const ORBS: number[] = [];
 
 export function updateShots(w: World, dt: number): void {
   const s = w.shots, p = w.player;
-  const touch = SHOT_RADIUS + PLAYER_RADIUS;
   const dmg = SHOT_DAMAGE * contactScale(w.time);
   const stop = shieldOrbs(w, ORBS);
   const catalase = stop > 0 && hasMod(w.weapons.find((x) => x.id === 'peroxisome')!, 'peroxisome.catalase');
   for (let i = s.n - 1; i >= 0; i--) {
+    const power = s.power[i]!, radius = SHOT_RADIUS * power, touch = radius + PLAYER_RADIUS;
     s.px[i] = s.x[i]!; s.pz[i] = s.z[i]!;
     s.x[i] = s.x[i]! + s.vx[i]! * dt;
     s.z[i] = s.z[i]! + s.vz[i]! * dt;
@@ -56,7 +57,7 @@ export function updateShots(w: World, dt: number): void {
     let gone = s.life[i]! <= 0;
     let blocked = false;
     for (let k = 0; k < ORBS.length && !gone; k += 2) {
-      if (distanceToSegment(ORBS[k]!, ORBS[k + 1]!, s.px[i]!, s.pz[i]!, s.x[i]!, s.z[i]!) < stop) blocked = true;
+      if (distanceToSegment(ORBS[k]!, ORBS[k + 1]!, s.px[i]!, s.pz[i]!, s.x[i]!, s.z[i]!) < stop + radius) blocked = true;
     }
     if (blocked) {
       gone = true;
@@ -65,12 +66,13 @@ export function updateShots(w: World, dt: number): void {
       w.events.push({ t: 'hit', x: s.x[i]!, z: s.z[i]!, marked: false, immune: false });
     } else if (dx * dx + dz * dz < touch * touch) {
       // A droplet that lands during the hit protection window is spent, not saved for later.
-      hurtPlayer(w, dmg, CAUSE.Droplet);
+      hurtPlayer(w, dmg * power, CAUSE.Droplet);
       gone = true;
     }
     if (!gone) continue;
     const last = --s.n;
     s.x[i] = s.x[last]!; s.z[i] = s.z[last]!; s.px[i] = s.px[last]!; s.pz[i] = s.pz[last]!;
     s.vx[i] = s.vx[last]!; s.vz[i] = s.vz[last]!; s.life[i] = s.life[last]!;
+    s.power[i] = s.power[last]!;
   }
 }

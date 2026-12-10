@@ -164,6 +164,31 @@ describe('the dividing cell', () => {
     expect(w.xp).toBe(after);
   });
 
+  it('awards each pair once to the nearest collector and stacks an enemy’s full health and power', () => {
+    const w = calm();
+    startSpectacle(w, SPECTACLE_KINDS.spindle);
+    const s = w.spec, e = w.enemies;
+    s.t = SPEC.spindle.warn - DT * 0.5;
+    s.calive.fill(0);
+    s.calive[2] = s.calive[3] = 1;
+    Object.assign(w.player, { x: s.cx[2]! + 0.35, z: s.cz[2]! });
+    const i = put(w, s.cx[2]!, s.cz[2]!, EnemyType.Salesman);
+    const max = e.maxHp[i]!;
+    e.hp[i] = 1;
+    stepSpectacle(w, DT);
+    expect(s.calive[2]).toBe(0);
+    expect(w.xp).toBe(0);
+    expect(e.power[i]).toBe(1.5);
+    expect(e.hp[i]).toBeCloseTo(max * 1.5);
+    Object.assign(w.player, { x: 50, z: 0 });
+    e.x[i] = s.cx[3]!; e.z[i] = s.cz[3]!; e.hp[i] = 1;
+    stepSpectacle(w, DT);
+    expect(e.power[i]).toBe(2.25);
+    expect(e.maxHp[i]).toBeCloseTo(max * 2.25);
+    expect(e.hp[i]).toBe(e.maxHp[i]);
+    expect(w.events.filter((event) => event.t === 'chromosomeBoost')).toHaveLength(2);
+  });
+
   it('draws the chromosomes that were left toward the poles, and the beams hurt both sides', () => {
     const w = calm();
     startSpectacle(w, SPECTACLE_KINDS.spindle);

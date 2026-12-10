@@ -1,6 +1,6 @@
 import {
   BILE_LIFE, BILE_RADIUS, BILE_WARNING, FLOW_DURATION, GAS_FIRST_AT, GAS_WARNING, MAX_GEMS, MAX_ZONES, MEAL_DURATION,
-  TERRAIN_FIRST_AT, TERRAIN_GAP_MAX, TERRAIN_GAP_MIN,
+  TERRAIN_FIRST_AT, TERRAIN_GAP_MAX, TERRAIN_GAP_MIN, TERRAIN_GAP_FLOOR, TERRAIN_MAX_FREQUENCY_AT,
 } from './config.ts';
 import { pushEvent } from './combat.ts';
 import { CELL_RADIUS } from './config.ts';
@@ -37,17 +37,21 @@ function startEvent(w: World, kind: TerrainKind): void {
     startSpectacle(w, TERRAIN_KINDS.indexOf(kind));
     return;
   }
+  const event = { t: 'terrain' as const, kind: TERRAIN_KINDS.indexOf(kind), x: p.x, z: p.z };
   switch (kind) {
     case 'meal': {
       w.timers.xpBoost = Math.max(w.timers.xpBoost, MEAL_DURATION);
       const g = w.gems;
+      const gems: { x: number; z: number }[] = [];
       for (let k = 0; k < 10 && g.n < MAX_GEMS; k++) {
         const a = (k / 10) * Math.PI * 2;
         const [gx, gz] = inside(p.x + Math.cos(a) * 5, p.z + Math.sin(a) * 5);
         g.x[g.n] = gx; g.z[g.n] = gz; g.value[g.n] = 2; g.pull[g.n] = 0;
+        gems.push({ x: g.x[g.n]!, z: g.z[g.n]! });
         g.n++;
       }
-      break;
+      pushEvent(w, { ...event, gems });
+      return;
     }
     case 'flow':
       w.timers.flow = Math.max(w.timers.flow, FLOW_DURATION);
@@ -69,19 +73,26 @@ function startEvent(w: World, kind: TerrainKind): void {
       w.terrain.gasAt = w.time + GAS_WARNING;
       break;
   }
-  pushEvent(w, { t: 'terrain', kind: TERRAIN_KINDS.indexOf(kind), x: p.x, z: p.z });
+  pushEvent(w, event);
 }
 
 export function updateTerrain(w: World): void {
   const t = w.terrain;
   if (w.time >= t.nextAt) {
-    t.nextAt = w.time + w.rng.range(TERRAIN_GAP_MIN, TERRAIN_GAP_MAX);
+    const progress = Math.max(0, Math.min(1, (w.time - TERRAIN_FIRST_AT) / (TERRAIN_MAX_FREQUENCY_AT - TERRAIN_FIRST_AT)));
+    const gap = TERRAIN_GAP_FLOOR + (w.rng.range(TERRAIN_GAP_MIN, TERRAIN_GAP_MAX) - TERRAIN_GAP_FLOOR) * (1 - progress);
+    t.nextAt = w.time + gap;
     startEvent(w, pickTerrain(w));
   }
   if (t.gasAt > 0 && w.time >= t.gasAt) {
     t.gasAt = -1;
+    const e = w.enemies, first = e.n;
     spawnBurst(w, 18);
-    pushEvent(w, { t: 'pulse', x: w.player.x, z: w.player.z, radius: 10, tone: 0 });
+    if (e.n > first) {
+      let x = 0, z = 0;
+      for (let i = first; i < e.n; i++) { x += e.x[i]!; z += e.z[i]!; }
+      pushEvent(w, { t: 'viralWave', x: x / (e.n - first), z: z / (e.n - first) });
+    }
   }
 }
 

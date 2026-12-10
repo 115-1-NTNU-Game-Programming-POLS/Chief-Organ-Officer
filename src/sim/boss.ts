@@ -31,7 +31,7 @@ function findBoss(w: World): number {
   return -1;
 }
 
-function dropBlasts(w: World, count: number, variant: number): void {
+function dropBlasts(w: World, count: number, variant: number, power: number): void {
   const b = w.blasts, p = w.player;
   for (let k = 0; k < count && b.n < MAX_BLASTS; k++) {
     const spread = k === 0 ? 0.6 : 5.5;
@@ -39,9 +39,9 @@ function dropBlasts(w: World, count: number, variant: number): void {
     const i = b.n++;
     b.x[i] = p.x + Math.cos(a) * d;
     b.z[i] = p.z + Math.sin(a) * d;
-    b.r[i] = Math.min(4, 2.6 + 0.2 * variant);
+    b.r[i] = Math.min(4, 2.6 + 0.2 * variant) * power;
     b.time[i] = BLAST_WARNING;
-    b.dmg[i] = 18 + 4 * variant;
+    b.dmg[i] = (18 + 4 * variant) * power;
   }
 }
 
@@ -49,7 +49,7 @@ function summon(w: World, at: number, type: number, count: number, hpFactor: num
   const e = w.enemies;
   for (let k = 0; k < count; k++) {
     const a = (k / count) * Math.PI * 2 + w.rng.next();
-    spawnEnemy(w, type, e.x[at]! + Math.cos(a) * 2.5, e.z[at]! + Math.sin(a) * 2.5, hpFactor);
+    if (!spawnEnemy(w, type, e.x[at]! + Math.cos(a) * 2.5, e.z[at]! + Math.sin(a) * 2.5, hpFactor)) break;
   }
 }
 
@@ -80,23 +80,24 @@ export function updateBoss(w: World, dt: number): void {
     return;
   }
   const e = w.enemies;
+  const power = e.power[i]!;
   s.hp = e.hp[i]!;
   const frac = s.hp / s.maxHp;
   s.phase = frac > BOSS_PHASE_HP[0] ? 0 : frac > BOSS_PHASE_HP[1] ? 1 : 2;
-  s.blastClock -= dt;
+  s.blastClock -= dt * power;
   if (s.blastClock <= 0) {
     s.blastClock = s.phase === 0 ? 4 : 3.2;
-    dropBlasts(w, bossBlastCount(s.variant), s.variant);
+    dropBlasts(w, Math.round(bossBlastCount(s.variant) * power), s.variant, power);
   }
   if (s.phase > 0) {
-    s.summonClock -= dt;
+    s.summonClock -= dt * power;
     if (s.summonClock <= 0) {
       if (s.phase === 1) {
         s.summonClock = 8;
-        summon(w, i, EnemyType.Virus, 3 + s.variant, 1);
+        summon(w, i, EnemyType.Virus, Math.round((3 + s.variant) * power), 1);
       } else {
         s.summonClock = 6;
-        summon(w, i, EnemyType.Opportunist, 6 + 2 * s.variant, 1.5 + 0.3 * s.variant);
+        summon(w, i, EnemyType.Opportunist, Math.round((6 + 2 * s.variant) * power), 1.5 + 0.3 * s.variant);
       }
     }
   }

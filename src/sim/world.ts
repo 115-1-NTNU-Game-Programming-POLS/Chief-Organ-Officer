@@ -35,7 +35,9 @@ export type SimEvent =
   | { t: 'advance'; x: number; z: number; skin: number }
   | { t: 'summon'; x: number; z: number }
   | { t: 'landmark'; x: number; z: number; kind: number }
-  | { t: 'terrain'; kind: number; x: number; z: number }
+  | { t: 'terrain'; kind: number; x: number; z: number; gems?: readonly { x: number; z: number }[] }
+  | { t: 'viralWave'; x: number; z: number }
+  | { t: 'chromosomeBoost'; x: number; z: number }
   /** A large event's turning points: 0 starts, 1 is its strike, thrust or anaphase, 2 ends. */
   | { t: 'spec'; kind: number; phase: 0 | 1 | 2 | 3; x: number; z: number }
   | { t: 'spit'; x: number; z: number }
@@ -101,10 +103,12 @@ export interface Shots {
   n: number;
   x: Float32Array; z: Float32Array; px: Float32Array; pz: Float32Array;
   vx: Float32Array; vz: Float32Array; life: Float32Array;
+  power: Float32Array;
 }
 
 export interface Enemies {
   n: number;
+  boostedRadius: number;
   x: Float32Array;
   z: Float32Array;
   px: Float32Array;
@@ -112,6 +116,8 @@ export interface Enemies {
   vx: Float32Array;
   vz: Float32Array;
   hp: Float32Array;
+  maxHp: Float32Array;
+  power: Float32Array;
   type: Uint8Array;
   uid: Uint32Array;
   alive: Uint8Array;
@@ -355,15 +361,16 @@ function createShots(): Shots {
   const n = MAX_SHOTS;
   return {
     n: 0, x: new Float32Array(n), z: new Float32Array(n), px: new Float32Array(n), pz: new Float32Array(n),
-    vx: new Float32Array(n), vz: new Float32Array(n), life: new Float32Array(n),
+    vx: new Float32Array(n), vz: new Float32Array(n), life: new Float32Array(n), power: new Float32Array(n).fill(1),
   };
 }
 
 function createEnemies(): Enemies {
   const n = MAX_ENEMIES;
   return {
-    n: 0, x: new Float32Array(n), z: new Float32Array(n), px: new Float32Array(n), pz: new Float32Array(n),
+    n: 0, boostedRadius: 0, x: new Float32Array(n), z: new Float32Array(n), px: new Float32Array(n), pz: new Float32Array(n),
     vx: new Float32Array(n), vz: new Float32Array(n), hp: new Float32Array(n), type: new Uint8Array(n),
+    maxHp: new Float32Array(n), power: new Float32Array(n).fill(1),
     uid: new Uint32Array(n), alive: new Uint8Array(n), mark: new Float32Array(n), slow: new Float32Array(n),
     flash: new Float32Array(n), reformed: new Uint8Array(n), cd: new Float32Array(n), pin: new Float32Array(n), acid: new Float32Array(n),
   };

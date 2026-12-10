@@ -4,7 +4,7 @@ import { createHazardLayer } from '../src/render/hazard.ts';
 import { Fx } from '../src/render/fx.ts';
 import { SpectacleView } from '../src/render/spectacle-view.ts';
 import { createSpectacleGround } from '../src/render/spectacle-ground.ts';
-import { BILE_WARNING, BLAST_WARNING, createWorld, pressArms, PRESS_ARM_CAP, PRESS_PULL_AT, rayAngle, SPEC, SPECTACLE_KINDS, spindlePole, startSpectacle } from '../src/sim/index.ts';
+import { BILE_TICK, BILE_WARNING, BLAST_WARNING, createWorld, pressArms, PRESS_ARM_CAP, PRESS_PULL_AT, rayAngle, SPEC, SPECTACLE_KINDS, spindlePole, startSpectacle } from '../src/sim/index.ts';
 
 describe('combat hazard rendering', () => {
   it('uploads only damaging zones, with their simulation coordinates, radii and countdowns', () => {
@@ -22,6 +22,8 @@ describe('combat hazard rendering', () => {
     zones.z.set([4, 5, 6]);
     zones.r.set([1, 2, 3]);
     zones.delay.set([0, BILE_WARNING, 0]);
+    zones.tick.set([0, 0, BILE_TICK / 2]);
+    zones.life[2] = 2;
 
     const layer = createHazardLayer();
     layer.update(world);
@@ -31,6 +33,10 @@ describe('combat hazard rendering', () => {
     expect(geometry.instanceCount).toBe(3);
     expect(Array.from(position.array).slice(0, 12)).toEqual([2, 5, 2, 0, 3, 6, 3, 1, 6, 7, 2.75, 0.5]);
     expect([style.getW(0), style.getW(1), style.getW(2)]).toEqual([0, 1, 0]);
+    const oxide = geometry.getAttribute('iOxide');
+    expect(oxide.getX(0)).toBe(1);
+    expect(oxide.getY(1)).toBeCloseTo(0.5);
+    expect(oxide.getX(2)).toBe(0);
 
     world.blasts.n = world.zones.n = 0;
     layer.update(world);

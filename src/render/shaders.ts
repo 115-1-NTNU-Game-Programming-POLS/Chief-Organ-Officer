@@ -50,7 +50,7 @@ export function createEnemyMaterial(portrait = false): THREE.ShaderMaterial {
       ${COMMON}
       void main() {
         vec2 p = vLocal;
-        float flash = vState.x, mark = vState.y, slow = vState.z, ph = vState.w;
+        float flash = vState.x, mark = vState.y, slow = vState.z, ph = fract(vState.w);
         float t = uTime + ph * 6.28;
         vec3 col; float d; float armored = 0.0; float core = 0.0;
         float facet = 1.0;
@@ -213,6 +213,7 @@ export function createEnemyMaterial(portrait = false): THREE.ShaderMaterial {
         float tag = step(0.001, mark) * (1.0 - smoothstep(0.015, 0.053, abs(r - 0.83)))
           * smoothstep(0.82, 0.94, cos(tagAngle * 3.0 + ph * 6.28));
         float alpha = max(body, max(edge * 0.8, tag));
+        rgb = mix(rgb, rgb * 0.73 + vec3(0.35, 0.11, 0.51), step(1.0, vState.w));
         gl_FragColor = vec4(mix(rgb, vec3(0.98, 0.79, 0.37), tag), alpha);
         #ifdef ENEMY_PORTRAIT
           #include <colorspace_fragment>

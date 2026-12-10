@@ -76,6 +76,10 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 
 #line { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: max-content; max-width: min(640px, 88vw); display: flex; flex-direction: column; gap: 4px; font-size: 15px; line-height: 1.6; text-align: left; }
 #line p { margin: 0; padding: 7px 16px; border-radius: 10px; border-left: 4px solid var(--bar); background-color: rgba(2, 14, 18, 0.88); }
+#line[data-terrain="0"] .rule { --bar: #eab870; }
+#line[data-terrain="1"] .rule { --bar: #77baf4; }
+#line[data-terrain="2"] .rule { --bar: #d4d070; }
+#line[data-terrain="3"] .rule { --bar: #d893e2; }
 
 /* Two kinds of text share every card and message: what a thing does in the game (teal) and the cell biology behind it (amber, with a label). */
 .rule { --bar: var(--rule-bar); color: var(--rule-ink); background-image: linear-gradient(var(--rule-bg), var(--rule-bg)); }

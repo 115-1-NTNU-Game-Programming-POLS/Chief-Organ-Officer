@@ -15,6 +15,7 @@ import { createHazardLayer } from './hazard.ts';
 import { createInstancedLayer, type InstancedLayer } from './instanced.ts';
 import { createSpectacleGround } from './spectacle-ground.ts';
 import { SpectacleView, visualFingers } from './spectacle-view.ts';
+import { TerrainView } from './terrain-view.ts';
 import {
   createCellMaterial, createEnemyMaterial, createGroundFxMaterial, createSpriteMaterial,
 } from './shaders.ts';
@@ -95,6 +96,7 @@ export class GameRenderer {
   private readonly cellMat = createCellMaterial(CELL_RADIUS, LANES);
   private readonly membrane = new Membrane(CELL_RADIUS);
   private readonly spectacle: SpectacleView;
+  private readonly terrain: TerrainView;
   private readonly spectacleGround = createSpectacleGround();
   private readonly restSite = createMitochondrion();
   private readonly restShadow = createContactShadow();
@@ -197,7 +199,8 @@ export class GameRenderer {
 
     this.fx = new Fx(this.scene);
     this.spectacle = new SpectacleView(this.fx);
-    this.scene.add(this.spectacleGround.mesh, this.spectacle.group);
+    this.terrain = new TerrainView(this.fx);
+    this.scene.add(this.spectacleGround.mesh, this.spectacle.group, this.terrain.group);
     this.resize();
     this.renderer.compile(this.scene, this.camera);
     this.spectacle.showAll(false);
@@ -236,6 +239,7 @@ export class GameRenderer {
 
   handleEvents(events: readonly SimEvent[]): void {
     this.fx.handle(events);
+    this.terrain.handle(events);
   }
 
   render(w: World, alpha: number, dt: number, time: number): void {
@@ -312,7 +316,8 @@ export class GameRenderer {
     this.fillEnemies(w, alpha);
     this.fillSprites(w, ix, iz, time, alpha);
     this.fillGroundFx(w, ix, iz);
-    this.hazards.update(w);
+    this.hazards.update(w, this.fx.reduceFlash);
+    this.terrain.update(w, ix, iz, dt);
 
     this.composer.render();
   }
@@ -377,13 +382,13 @@ export class GameRenderer {
       const o = n * 4;
       pos[o] = e.px[i]! + (e.x[i]! - e.px[i]!) * alpha;
       pos[o + 1] = e.pz[i]! + (e.z[i]! - e.pz[i]!) * alpha;
-      pos[o + 2] = ENEMY_SIZE[e.type[i]!] ?? 1.5;
+      pos[o + 2] = (ENEMY_SIZE[e.type[i]!] ?? 1.5) * e.power[i]!;
       pos[o + 3] = e.type[i]!;
       if (e.type[i] === EnemyType.Boss) this.fx.bossPosition.set(pos[o]!, pos[o + 1]!);
       st[o] = e.flash[i]!;
       st[o + 1] = e.mark[i]!;
       st[o + 2] = e.slow[i]!;
-      st[o + 3] = (e.uid[i]! * 0.6180339) % 1;
+      st[o + 3] = (e.uid[i]! * 0.6180339) % 1 + (e.power[i]! > 1 ? 1 : 0);
       n++;
     }
     L.setCount(n);
@@ -461,8 +466,8 @@ export class GameRenderer {
     }
     const sh = w.shots;
     for (let i = 0; i < sh.n; i++) {
-      put(sh.x[i]!, 0.7, sh.z[i]!, 1.2, 0.5, 1.0, 0.2, 2);
-      put(sh.x[i]!, 0.7, sh.z[i]!, 0.5, 1.0, 1.0, 0.85, 0);
+      put(sh.x[i]!, 0.7, sh.z[i]!, 1.2 * sh.power[i]!, 0.5, 1.0, 0.2, 2);
+      put(sh.x[i]!, 0.7, sh.z[i]!, 0.5 * sh.power[i]!, 1.0, 1.0, 0.85, 0);
     }
     const f = this.fx;
     for (let i = 0; i < f.n; i++) {
@@ -518,7 +523,7 @@ export class GameRenderer {
     if (w.ward > 1) put(10, w.player.x, w.player.z, 2.3, 0, 0, 0, 1.0, [0.45, 0.9, 1.0]);
     const en = w.enemies;
     for (let i = 0; i < en.n; i++) {
-      if (en.alive[i] && en.type[i] === EnemyType.Helper) put(10, en.x[i]!, en.z[i]!, HELPER_RADIUS, 0, 0, 0, 1.0, [0.8, 0.55, 1.0]);
+      if (en.alive[i] && en.type[i] === EnemyType.Helper) put(10, en.x[i]!, en.z[i]!, HELPER_RADIUS * en.power[i]!, 0, 0, 0, 1.0, [0.8, 0.55, 1.0]);
     }
     for (const m of w.landmarks) {
       const fade = Math.min(1, (LANDMARK_LIFE - m.life) / 1.5, m.life / 3);

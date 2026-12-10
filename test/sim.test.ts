@@ -9,7 +9,7 @@ import { pickTerrain, TERRAIN_KINDS, updateTerrain } from '../src/sim/terrain.ts
 import { buildSummary, investigate } from '../src/ui/text.ts';
 import { runBot } from '../tools/sim/bot.ts';
 import {
-  BILE_LIFE, BILE_TICK, CELL_RADIUS, LOAN_REFUND, LOAN_SIZES, MT_BOOST, MT_INNER, BILE_WARNING, BLAST_WARNING, DECLINE_HEAL, FLOW_SPEED, GAS_FIRST_AT, GAS_WARNING, TERRAIN_FIRST_AT, TERRAIN_GAP_MAX, TERRAIN_GAP_MIN, MAX_REFORMS, BOSS_EVERY, BOSS_FIRST_AT, COLONY_CELLS, COLONY_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
+  BILE_LIFE, BILE_TICK, CELL_RADIUS, LOAN_REFUND, LOAN_SIZES, MT_BOOST, MT_INNER, BILE_WARNING, BLAST_WARNING, DECLINE_HEAL, FLOW_SPEED, GAS_FIRST_AT, GAS_WARNING, TERRAIN_FIRST_AT, TERRAIN_GAP_MAX, TERRAIN_GAP_MIN, TERRAIN_GAP_FLOOR, TERRAIN_MAX_FREQUENCY_AT, MAX_REFORMS, BOSS_EVERY, BOSS_FIRST_AT, COLONY_CELLS, COLONY_FIRST_AT, ENEMY_SOFT_CAP, MAX_ENEMIES, REST_FIRST_AT, REST_STAND, SNEEZER_FIRST_AT, SPAWN_RING_MAX, SPAWN_RING_MIN, UPGRADES_PER_DECISION,
 } from '../src/sim/config.ts';
 import { damageEnemy, hurtPlayer } from '../src/sim/combat.ts';
 import { backlashCount, hpMax, openLoan, repayLoan, updateLoan } from '../src/sim/loan.ts';
@@ -1209,9 +1209,25 @@ describe('terrain events', () => {
     expect(seen[0]!.at).toBeLessThan(TERRAIN_FIRST_AT + 1);
     for (let i = 1; i < seen.length; i++) {
       const gap = seen[i]!.at - seen[i - 1]!.at;
-      expect(gap).toBeGreaterThanOrEqual(TERRAIN_GAP_MIN - 0.1);
+      const progress = (seen[i - 1]!.at - TERRAIN_FIRST_AT) / (TERRAIN_MAX_FREQUENCY_AT - TERRAIN_FIRST_AT);
+      expect(gap).toBeGreaterThanOrEqual(TERRAIN_GAP_FLOOR + (TERRAIN_GAP_MIN - TERRAIN_GAP_FLOOR) * (1 - progress) - 0.1);
       expect(gap).toBeLessThanOrEqual(TERRAIN_GAP_MAX + 0.1);
     }
+  });
+
+  it('shortens gaps at the same random roll and floors the interval at 13 seconds', () => {
+    const gap = (time: number): number => {
+      const w = calm();
+      w.time = w.terrain.nextAt = time;
+      w.rng.range = (min, max) => (min + max) / 2;
+      w.rng.next = () => 0;
+      updateTerrain(w);
+      return w.terrain.nextAt - time;
+    };
+    expect(gap(TERRAIN_FIRST_AT)).toBe(85);
+    expect(gap(600)).toBeLessThan(85);
+    expect(gap(TERRAIN_MAX_FREQUENCY_AT)).toBe(13);
+    expect(gap(TERRAIN_MAX_FREQUENCY_AT + 600)).toBe(13);
   });
 
   it('offers every kind over a long run, and gas surges only after the settling time', () => {
@@ -1242,6 +1258,8 @@ describe('terrain events', () => {
     w.rng.next = orig;
     expect(w.timers.xpBoost).toBeGreaterThan(15);
     expect(w.gems.n).toBe(10);
+    const cue = w.events.find((e) => e.t === 'terrain' && e.kind === 0);
+    expect(cue?.t === 'terrain' && cue.gems).toEqual(Array.from({ length: w.gems.n }, (_, i) => ({ x: w.gems.x[i], z: w.gems.z[i] })));
   });
 
   it('fluid flow makes the captain faster', () => {
@@ -1291,7 +1309,20 @@ describe('terrain events', () => {
     for (let k = 0; k < 60; k++) { w.player.invuln = 1; stepWorld(w, idle); }
     expect(w.enemies.n).toBeGreaterThan(before + 10);
     expect(w.terrain.gasAt).toBe(-1);
-    void updateTerrain;
+    expect(w.events.filter((e) => e.t === 'viralWave')).toHaveLength(1);
+  });
+
+  it('points to the real arriving group when a viral wave is clipped by the membrane', () => {
+    const w = calm();
+    w.player.x = 114;
+    w.terrain.nextAt = Infinity;
+    w.terrain.gasAt = w.time = 200;
+    w.rng.next = () => 0.01;
+    updateTerrain(w);
+    const e = w.enemies, cue = w.events.find((event) => event.t === 'viralWave');
+    expect(cue?.x).toBeCloseTo(e.x.subarray(0, e.n).reduce((sum, x) => sum + x, 0) / e.n);
+    expect(cue?.z).toBeCloseTo(e.z.subarray(0, e.n).reduce((sum, z) => sum + z, 0) / e.n);
+    expect(Math.hypot(cue!.x, cue!.z)).toBeLessThanOrEqual(CELL_RADIUS + 0.001);
   });
 });
 

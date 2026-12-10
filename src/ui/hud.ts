@@ -1,5 +1,5 @@
 import { BACKLASH_WARNING, backlashCount, hpMax, LOAN_EXTEND, LOAN_REFUND, LOAN_SIZES, MAX_DUTIES, MAX_WEAPONS, OVERTIME_AT, REGION, regionAt, REST_RADIUS, REST_STAND, weaponSlotsUsed, xpNeeded, type World } from '../sim/index.ts';
-import { ADVANCE_TEXT, BOSS_LINES, BOSS_PHASES, buildSummary, cardMarkup, decisionTitle, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, infectionView, LANDMARK_ICONS, LANDMARKS, REGION_TEXT, WEAPON_NAMES, type Line } from './text.ts';
+import { ADVANCE_TEXT, BOSS_LINES, BOSS_PHASES, buildSummary, cardMarkup, decisionTitle, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, infectionView, LANDMARK_ICONS, LANDMARKS, REGION_TEXT, TERRAIN_LINES, WEAPON_NAMES, type Line } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
 function el<T extends HTMLElement>(id: string): T {
@@ -150,6 +150,7 @@ export class Hud {
   /** Shows a line of dialogue for a while; the clock is game time, so pausing holds it. */
   say(w: World, line: string | Line, seconds = 6, soft = false): boolean {
     if (soft && !this.line.hidden && w.time < this.lineUntil) return false;
+    delete this.line.dataset.terrain;
     const parts = typeof line === 'string' ? { rule: line } : line;
     const blocks: HTMLElement[] = [];
     for (const kind of ['fact', 'rule'] as const) {
@@ -164,6 +165,11 @@ export class Hud {
     this.line.hidden = false;
     this.lineUntil = w.time + seconds;
     return true;
+  }
+
+  sayTerrain(w: World, kind: number): void {
+    const line = TERRAIN_LINES[kind];
+    if (line && this.say(w, line, 7, kind >= 4) && kind < 4) this.line.dataset.terrain = String(kind);
   }
 
   update(w: World): void {
@@ -248,6 +254,7 @@ ${Math.ceil(l.left)} 秒後到期：歸還 ${Math.round(LOAN_REFUND * 100)}%，$
 
     const t = w.timers;
     const items: Array<[boolean, string, number]> = [
+      [true, '病毒附著：敵群即將湧入', w.terrain.gasAt - w.time],
       [true, '發炎體過度活化：移動變慢、持續損失 ATP', t.sick],
       [true, '蛋白質合成受抑：標記失效、武器變慢', t.suppress],
       [true, '檢查點暫停：武器停火', t.disarm],

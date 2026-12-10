@@ -478,11 +478,11 @@ function updateOrbit(w: World, wp: WeaponState, dt: number): void {
       const a0 = barrelAngle(ring, k, wp.aux), a1 = barrelAngle(ring, k, next);
       const x0 = p.px + Math.cos(a0) * ring.radius, z0 = p.pz + Math.sin(a0) * ring.radius;
       const x1 = p.x + Math.cos(a1) * ring.radius, z1 = p.z + Math.sin(a1) * ring.radius;
-      const cnt = queryGrid(w.grid, e.x, e.z, x1, z1, hit + 1.2, w.scratch);
+      const cnt = queryGrid(w.grid, e.x, e.z, x1, z1, hit + Math.max(1.2, e.boostedRadius), w.scratch);
       for (let c = 0; c < cnt; c++) {
         const i = w.scratch[c]!;
         if (!e.alive[i]) continue;
-        const reach = hit + ENEMY_DEFS[e.type[i]!]!.radius;
+        const reach = hit + ENEMY_DEFS[e.type[i]!]!.radius * e.power[i]!;
         if (Math.hypot(e.x[i]! - x1, e.z[i]! - z1) >= reach || Math.hypot(e.px[i]! - x0, e.pz[i]! - z0) < reach) continue;
         const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z, d = Math.hypot(dx, dz) || 1;
         const carried = e.mark[i]! > 0, hurt = dmg * (live && carried ? PROTEASOME_MARKED : 1);
@@ -660,7 +660,7 @@ export function updateZones(w: World, dt: number): void {
         if (plugged) {
           const dx = e.x[i]! - z.x[k]!, dz = e.z[i]! - z.z[k]!, d = Math.hypot(dx, dz) || 0.01;
           if (d < z.r[k]!) { e.x[i] = z.x[k]! + (dx / d) * z.r[k]!; e.z[i] = z.z[k]! + (dz / d) * z.r[k]!; }
-          if (d < z.r[k]! + PLUG_WALL.touch) z.hp[k] = z.hp[k]! - ENEMY_DEFS[e.type[i]!]!.contact * contactScale(w.time) * PLUG_WALL.gnaw * dt;
+          if (d < z.r[k]! + PLUG_WALL.touch) z.hp[k] = z.hp[k]! - ENEMY_DEFS[e.type[i]!]!.contact * contactScale(w.time) * PLUG_WALL.gnaw * dt * e.power[i]!;
           e.slow[i] = Math.max(e.slow[i]!, PLUG_SLOW);
           if (strike) damageEnemy(w, i, PLUG_DAMAGE * hpScale(w.time), { area: true });
           continue;

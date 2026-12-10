@@ -7,9 +7,6 @@ const LIGHT_SLOTS = 6;
 
 export type Rgb = readonly [number, number, number];
 
-/** Ring colours for meal, flow, bile and gas. Large events own their effects in SpectacleView. */
-const TERRAIN_COLORS: readonly Rgb[] = [[1.0, 0.85, 0.35], [0.4, 0.95, 1.0], [0.75, 0.9, 0.2], [1.0, 0.4, 0.7]];
-
 /** Ring colours by pulse tone: inflammasome, stress response, antigen presentation, interferon, exocytosis, mitochondrial sprint, kinesin-5 slide, cortical dynein pull. */
 const PULSE_COLORS: readonly Rgb[] = [
   [1.0, 0.2, 0.65], [0.75, 0.85, 1.0], [1.0, 0.9, 0.45], [1.0, 0.45, 0.2], [0.9, 1.0, 0.9], [0.5, 1.0, 0.5], [0.4, 0.8, 1.0], [1.0, 0.7, 0.3],
@@ -160,6 +157,10 @@ export class Fx {
         case 'spit':
           this.emit(e.x, 0.7, e.z, 3, 2.5, 0.3, 0.2, [0.5, 1.0, 0.2]);
           break;
+        case 'chromosomeBoost':
+          this.emit(e.x, 0.8, e.z, this.reduceFlash ? 7 : 16, 4.5, 0.62, 0.27, [0.88, 0.53, 1.0], 1.3);
+          this.ring(e.x, e.z, 2.7, 0.48, [0.84, 0.47, 1.0]);
+          break;
         case 'pickup':
           this.emit(e.x, 0.4, e.z, 2, 2.2, 0.3, 0.16, [0.3, 1.0, 0.95], 1.2);
           break;
@@ -203,13 +204,6 @@ export class Fx {
           this.addTransient({ kind: 0, x: e.x, z: e.z, radius: 12, dir: 0, half: 0, t: 0, dur: 1.2, follow: true, color: c });
           this.flashLight(e.x, e.z, c, 22, 0.8);
           this.shake = Math.max(this.shake, 0.3 * rf);
-          break;
-        }
-        case 'terrain': {
-          const c = TERRAIN_COLORS[e.kind];
-          if (!c) break;
-          this.addTransient({ kind: 0, x: e.x, z: e.z, radius: 9, dir: 0, half: 0, t: 0, dur: 1.2, follow: true, color: c });
-          this.flashLight(e.x, e.z, c, 16, 0.5);
           break;
         }
         case 'summon':

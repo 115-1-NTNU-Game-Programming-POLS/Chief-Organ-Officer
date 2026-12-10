@@ -145,6 +145,8 @@ export const CORTEX_GUARD = 0.15;
 export const TERRAIN_FIRST_AT = 75;
 export const TERRAIN_GAP_MIN = 70;
 export const TERRAIN_GAP_MAX = 100;
+export const TERRAIN_GAP_FLOOR = 13;
+export const TERRAIN_MAX_FREQUENCY_AT = 20 * 60;
 /** Gas surges (extra enemies) only start once the run has had time to settle. */
 export const GAS_FIRST_AT = 150;
 export const GAS_WARNING = 3;
