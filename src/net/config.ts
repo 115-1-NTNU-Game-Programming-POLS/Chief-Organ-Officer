@@ -5,8 +5,8 @@ import type { BoardConfig } from './leaderboard.ts';
  * While it is empty the game hides every leaderboard control. docs/leaderboard.md says where each value comes from.
  */
 export const BOARD_CONFIG: BoardConfig = {
-  formUrl: '',
-  entries: { name: '', value: '', time: '', level: '', mode: '' },
-  sheetId: '',
+  formUrl: 'https://docs.google.com/forms/d/e/1FAIpQLSe7xtvR6DHW-dApWqnSl3NLheAczFxUXbaW2pgiENVSkQsBvw/formResponse',
+  entries: { name: 'entry.1622247051', value: 'entry.1041739160', time: 'entry.237174163', level: 'entry.1442280943', mode: 'entry.538960026' },
+  sheetId: '1Ro_3hLGtCcsJXMchkITjkaH8UABEyvbwD15LjHES9Dg',
   sheetTab: '',
 };
