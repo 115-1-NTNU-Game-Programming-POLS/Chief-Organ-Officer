@@ -1,12 +1,12 @@
 export * from './config.ts';
 export * from './data.ts';
 export { createRng, type Rng } from './rng.ts';
-export { createWorld, type SimEvent, type Status, type World } from './world.ts';
+export { createWorld, type PressArm, type SimEvent, type Status, type World } from './world.ts';
 export { stepWorld, type Input } from './step.ts';
 export { chooseCard, createGame, infectionFor, rerollChoices, weaponSlotsUsed, xpNeeded } from './progression.ts';
 export * from './meta.ts';
 export { SYNERGY_BIT, SYNERGY_IDS, type SynergyId } from './synergy.ts';
-export { chromosomeAt, fingerCapsule, fingerDepth, rayAngle, SPEC, SPECTACLE_KINDS, SPECTACLE_LENGTH, spindlePole, startSpectacle, stepSpectacle, type Capsule } from './spectacle.ts';
+export { chromosomeAt, fingerDepth, pressArms, pressOffset, pressPath, PRESS_ARM_CAP, PRESS_PULL_AT, rayAngle, SPEC, SPECTACLE_KINDS, SPECTACLE_LENGTH, spindlePole, startSpectacle, stepSpectacle, type Capsule } from './spectacle.ts';
 export { backlashCount, backlashSize, hpMax } from './loan.ts';
 export { bossBlastCount, bossHpFactor } from './boss.ts';
 export { infectionRate, pickFromWeights, spawnWeights } from './spawnmix.ts';

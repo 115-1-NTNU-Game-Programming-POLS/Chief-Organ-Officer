@@ -4,7 +4,7 @@ import { EnemyType } from '../src/sim/data.ts';
 import { chooseCard, createGame, DT, stepWorld, type World } from '../src/sim/index.ts';
 import { spawnEnemy } from '../src/sim/enemies.ts';
 import {
-  chromosomeAt, fingerCapsule, fingerDepth, rayAngle, SPEC, SPECTACLE_FIRST_AT, SPECTACLE_KINDS, SPECTACLE_LENGTH, spindlePole, startSpectacle, stepSpectacle,
+  chromosomeAt, fingerDepth, pressArms, pressOffset, pressPath, PRESS_ARM_CAP, PRESS_PULL_AT, rayAngle, SPEC, SPECTACLE_FIRST_AT, SPECTACLE_KINDS, SPECTACLE_LENGTH, spindlePole, startSpectacle, stepSpectacle, type Capsule,
 } from '../src/sim/spectacle.ts';
 import { pickTerrain, TERRAIN_KINDS } from '../src/sim/terrain.ts';
 
@@ -191,7 +191,54 @@ describe('the dividing cell', () => {
   });
 });
 
-describe('the finger on the membrane', () => {
+function distanceToPath(path: readonly Capsule[], x: number, z: number): number {
+  return Math.min(...path.map((c) => {
+    const sx = c.bx - c.ax, sz = c.bz - c.az;
+    const along = Math.min(1, Math.max(0, ((x - c.ax) * sx + (z - c.az) * sz) / (sx * sx + sz * sz)));
+    return Math.hypot(x - c.ax - sx * along, z - c.az - sz * along);
+  }));
+}
+
+describe('pressure from the membrane', () => {
+  it('adds staggered approaches from other entrances and leaves space on both sides of the lead lane', () => {
+    for (const [x, z] of [[0, 0], [70, 10], [-100, 30], [0, 119.5]] as const) {
+      const w = calm();
+      w.player.x = x; w.player.z = z;
+      startSpectacle(w, SPECTACLE_KINDS.press);
+      const [lead, ...flanks] = pressArms(w.spec);
+      expect(flanks.length).toBeGreaterThanOrEqual(2);
+      if (x === 0 && z === 0) expect(flanks.length + 1).toBe(PRESS_ARM_CAP);
+      const leadPath = pressPath(lead!, lead!.len);
+      for (const [i, arm] of flanks.entries()) {
+        expect(Math.hypot(arm.rx, arm.rz)).toBeCloseTo(CELL_RADIUS);
+        expect(Math.hypot(arm.rx - lead!.rx, arm.rz - lead!.rz)).toBeGreaterThan(20);
+        expect(arm.delay).toBeCloseTo((i + 1) * SPEC.press.stagger);
+        const path = pressPath(arm, arm.len);
+        const clearance = Math.min(...path.map((segment) => distanceToPath(leadPath, segment.bx, segment.bz)));
+        expect(clearance - arm.radius - lead!.radius).toBeGreaterThan(2);
+        expect(Math.abs(pressOffset(arm.len - arm.radius, arm.bend, arm.len - arm.radius - 6))).toBeGreaterThan(1);
+        w.spec.t = SPEC.press.warn + arm.delay - DT;
+        expect(fingerDepth(w.spec, arm)).toBe(0);
+        w.spec.t += DT * 2;
+        expect(fingerDepth(w.spec, arm)).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('applies a flank impact at its own tip while limiting the player to one hit for the event', () => {
+    const w = calm(), P = SPEC.press;
+    startSpectacle(w, SPECTACLE_KINDS.press);
+    for (const arm of pressArms(w.spec)) {
+      w.spec.t = P.warn + arm.delay - DT * 0.5;
+      const front = pressPath(arm, arm.len).at(-1)!;
+      put(w, front.bx, front.bz);
+      Object.assign(w.player, { x: front.bx, z: front.bz, invuln: 0 });
+      stepSpectacle(w, DT);
+    }
+    expect(w.kills).toBe(PRESS_ARM_CAP);
+    expect(w.player.hp).toBeCloseTo(100 * (1 - P.crush));
+  });
+
   it('comes in from the membrane along a lane of at least the minimum length and stops inside the cell', () => {
     for (const [x, z] of [[0, 0], [70, 10], [-100, 30], [0, 115]] as const) {
       const w = calm();
@@ -200,25 +247,24 @@ describe('the finger on the membrane', () => {
       const s = w.spec;
       expect(Math.hypot(s.rx, s.rz)).toBeCloseTo(CELL_RADIUS, 0);
       expect(s.len).toBeGreaterThanOrEqual(SPEC.press.minDepth);
-      s.t = SPEC.press.warn + SPEC.press.thrust + 0.1;
-      const c = fingerCapsule(w)!;
+      s.t = SPEC.press.warn + 0.1;
+      const c = pressPath(pressArms(s)[0]!, fingerDepth(s)).at(-1)!;
       expect(Math.hypot(c.bx, c.bz)).toBeLessThan(CELL_RADIUS - 4);
       expect(fingerDepth(s)).toBeCloseTo(s.len, 3);
     }
   });
 
-  it('shows nothing during the warning, then thrusts, holds, and withdraws completely', () => {
+  it('has no contact while overhead, lands at full depth, then snaps back', () => {
     const w = calm();
     startSpectacle(w, SPECTACLE_KINDS.press);
     const s = w.spec, P = SPEC.press;
     const at = (t: number): number => { s.t = t; return fingerDepth(s); };
     expect(at(0)).toBe(0);
     expect(at(P.warn - 0.01)).toBe(0);
-    expect(at(P.warn + P.thrust + 0.5)).toBeCloseTo(s.len, 3);
-    expect(at(P.warn + P.thrust + P.hold + P.retract + 0.01)).toBeCloseTo(0, 3);
-    expect(at(P.warn + P.thrust * 0.5)).toBeGreaterThan(s.len * 0.5);
-    expect(at(P.warn + P.thrust * 0.5)).toBeLessThan(at(P.warn + P.thrust * 0.9));
-    expect(at(P.warn + P.thrust * 0.9)).toBeLessThan(s.len);
+    expect(at(P.warn)).toBeCloseTo(s.len, 3);
+    expect(at(PRESS_PULL_AT - 0.01)).toBeCloseTo(s.len, 3);
+    expect(at(PRESS_PULL_AT + P.retract * 0.5)).toBeLessThan(s.len * 0.31);
+    expect(at(PRESS_PULL_AT + P.retract + 0.01)).toBe(0);
   });
 
   it('never lets the walker, an enemy or a crystal stay inside it', () => {
@@ -226,29 +272,27 @@ describe('the finger on the membrane', () => {
     w.player.x = 40; w.player.z = 0;
     startSpectacle(w, SPECTACLE_KINDS.press);
     const s = w.spec;
-    const c0 = fingerCapsule(w)!;
+    const arm = pressArms(s)[0]!;
+    const mid = SPEC.press.warn + 0.5;
     const dx = Math.cos(s.a), dz = Math.sin(s.a);
-    const mid = SPEC.press.warn + SPEC.press.thrust + 0.5;
-    const lane = (d: number): [number, number] => [s.rx + dx * d, s.rz + dz * d];
-    const [ex, ez] = lane(s.len * 0.5);
+    const lane = (d: number): [number, number] => {
+      const offset = pressOffset(arm.len - arm.radius, arm.bend, d);
+      return [s.rx + dx * d - dz * offset, s.rz + dz * d + dx * offset];
+    };
+    const [ex, ez] = lane(s.len - arm.radius - 8);
     const e = put(w, ex, ez, EnemyType.Boss);
     w.enemies.hp[e] = 1e6;
-    const [gx, gz] = lane(s.len * 0.4);
+    const [gx, gz] = lane(s.len - arm.radius - 5);
     w.gems.x[0] = gx; w.gems.z[0] = gz; w.gems.value[0] = 1; w.gems.pull[0] = 0; w.gems.n = 1;
-    w.player.x = lane(s.len * 0.7)[0]; w.player.z = lane(s.len * 0.7)[1];
-    expect(c0.r).toBe(SPEC.press.radius);
+    [w.player.x, w.player.z] = lane(s.len - arm.radius - 9.5);
     s.t = mid;
     for (let k = 0; k < 30; k++) {
       w.player.invuln = 1;
       stepWorld(w, idle);
-      const c = fingerCapsule(w)!;
-      const dist = (x: number, z: number): number => {
-        const sx = c.bx - c.ax, sz = c.bz - c.az, t = Math.min(1, Math.max(0, ((x - c.ax) * sx + (z - c.az) * sz) / (sx * sx + sz * sz)));
-        return Math.hypot(x - (c.ax + sx * t), z - (c.az + sz * t));
-      };
-      expect(dist(w.player.x, w.player.z)).toBeGreaterThanOrEqual(c.r);
-      expect(dist(w.enemies.x[e]!, w.enemies.z[e]!)).toBeGreaterThanOrEqual(c.r);
-      expect(dist(w.gems.x[0]!, w.gems.z[0]!)).toBeGreaterThanOrEqual(c.r);
+      const path = pressPath(arm, fingerDepth(s));
+      expect(distanceToPath(path, w.player.x, w.player.z)).toBeGreaterThanOrEqual(arm.radius);
+      expect(distanceToPath(path, w.enemies.x[e]!, w.enemies.z[e]!)).toBeGreaterThanOrEqual(arm.radius);
+      expect(distanceToPath(path, w.gems.x[0]!, w.gems.z[0]!)).toBeGreaterThanOrEqual(arm.radius);
     }
   });
 
@@ -262,15 +306,49 @@ describe('the finger on the membrane', () => {
     expect([side, front]).toEqual([0, 1]);
     w.player.x = s.rx + dx * (s.len + 0.5); w.player.z = s.rz + dz * (s.len + 0.5);
     w.player.hp = 100;
-    s.t = SPEC.press.warn;
+    s.t = SPEC.press.warn - DT * 0.5;
     const stay = (i: number): (() => void) => { const x = w.enemies.x[i]!, z = w.enemies.z[i]!; return () => { w.enemies.x[i] = x; w.enemies.z[i] = z; }; };
     const holdFront = stay(front), holdSide = stay(side);
-    run(w, SPEC.press.thrust + 0.1, () => { holdFront(); holdSide(); });
+    run(w, 0.1, () => { holdFront(); holdSide(); });
     expect(w.kills).toBe(1);
     expect(w.enemies.n).toBe(1);
     expect(Math.hypot(w.enemies.x[0]! - (s.rx + dx * 20), w.enemies.z[0]! - (s.rz + dz * 20))).toBeGreaterThan(SPEC.press.radius);
     expect(w.player.hp).toBeCloseTo(100 * (1 - SPEC.press.crush), 0);
     expect(w.status).toBe('running');
+  });
+
+  it('warns then yanks the walker and enemies toward the membrane, with one hit per target', () => {
+    const w = calm(), P = SPEC.press;
+    startSpectacle(w, SPECTACLE_KINDS.press);
+    const arm = pressArms(w.spec)[0]!;
+    const dx = Math.cos(arm.a), dz = Math.sin(arm.a);
+    const start = (along: number, across: number) =>
+      [arm.rx + dx * along - dz * across, arm.rz + dz * along + dx * across] as const;
+    const [px, pz] = start(arm.len * 0.48, arm.radius + 0.6);
+    const [ex, ez] = start(arm.len * 0.32, arm.radius + 0.8);
+    const [safeX, safeZ] = start(arm.len * 0.36, arm.radius + P.pullReach + 2);
+    Object.assign(w.player, { x: px, z: pz });
+    const hit = put(w, ex, ez), safe = put(w, safeX, safeZ);
+    w.enemies.pin[hit] = P.pullTime + 0.15;
+    const hp = w.enemies.hp[hit]!, safeHp = w.enemies.hp[safe]!;
+    const outward = (x: number, z: number, fromX: number, fromZ: number) => (fromX - x) * dx + (fromZ - z) * dz;
+    w.spec.t = PRESS_PULL_AT - P.pullWarn / 2;
+    stepSpectacle(w, DT);
+    expect(w.player.hp).toBe(100);
+    expect(w.enemies.hp[hit]).toBe(hp);
+    w.spec.t = PRESS_PULL_AT - DT / 2;
+    stepSpectacle(w, DT);
+    expect(w.player.hp).toBeCloseTo(100 * (1 - P.pullHit));
+    expect(w.enemies.hp[hit]).toBeCloseTo(hp * (1 - P.pullEnemy));
+    expect(w.enemies.hp[safe]).toBe(safeHp);
+    expect(outward(w.enemies.x[hit]!, w.enemies.z[hit]!, ex, ez)).toBeGreaterThan(0.4);
+    expect(w.events.some((e) => e.t === 'spec' && e.phase === 3)).toBe(true);
+
+    run(w, P.pullTime + DT);
+    expect(outward(w.player.x, w.player.z, px, pz)).toBeGreaterThan(P.pullDistance * 0.9);
+    expect(outward(w.enemies.x[hit]!, w.enemies.z[hit]!, ex, ez)).toBeGreaterThan(3);
+    expect(w.player.hp).toBeCloseTo(100 * (1 - P.pullHit));
+    expect(w.enemies.hp[hit]).toBeCloseTo(hp * (1 - P.pullEnemy));
   });
 
   it('leaves a walker alone who stands well away from the lane', () => {

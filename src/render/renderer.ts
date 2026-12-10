@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import {
-  ADVANCE_DEF, SYNERGY_IDS, CELL_RADIUS, CHARACTER_DEFS, chromosomeAt, rayAngle, SPEC, SPECTACLE_KINDS, spindlePole, CHARACTER_IDS, DT, EnemyType, HELPER_RADIUS, hasMod, LANDMARK_LIFE, LANDMARK_MAX, LANDMARK_RADIUS, LANES, protonpump, REST_STAND, stepsOf, type CharacterId, type SimEvent, type World,
+  ADVANCE_DEF, SYNERGY_IDS, CELL_RADIUS, CHARACTER_DEFS, chromosomeAt, pressPath, SPEC, SPECTACLE_KINDS, CHARACTER_IDS, DT, EnemyType, HELPER_RADIUS, hasMod, LANDMARK_LIFE, LANDMARK_MAX, LANDMARK_RADIUS, LANES, protonpump, REST_STAND, stepsOf, type CharacterId, type SimEvent, type World,
 } from '../sim/index.ts';
 import { barrelAngle, isOrbit, orbitBaseHit, orbitHit, orbitRings, orbitSpin } from '../sim/orbit.ts';
 import { createMitochondrion, STATION_MODELS } from './organelle.ts';
@@ -13,7 +13,8 @@ import { DualBloomPass } from './dualbloom.ts';
 import { Fx, LANDMARK_COLORS, SYNERGY_LOOK, skinColor } from './fx.ts';
 import { createHazardLayer } from './hazard.ts';
 import { createInstancedLayer, type InstancedLayer } from './instanced.ts';
-import { SpectacleView, visualFinger } from './spectacle-view.ts';
+import { createSpectacleGround } from './spectacle-ground.ts';
+import { SpectacleView, visualFingers } from './spectacle-view.ts';
 import {
   createCellMaterial, createEnemyMaterial, createGroundFxMaterial, createSpriteMaterial,
 } from './shaders.ts';
@@ -94,6 +95,7 @@ export class GameRenderer {
   private readonly cellMat = createCellMaterial(CELL_RADIUS, LANES);
   private readonly membrane = new Membrane(CELL_RADIUS);
   private readonly spectacle: SpectacleView;
+  private readonly spectacleGround = createSpectacleGround();
   private readonly restSite = createMitochondrion();
   private readonly restShadow = createContactShadow();
   private readonly playerShadow = createContactShadow();
@@ -195,7 +197,7 @@ export class GameRenderer {
 
     this.fx = new Fx(this.scene);
     this.spectacle = new SpectacleView(this.fx);
-    this.scene.add(this.spectacle.group);
+    this.scene.add(this.spectacleGround.mesh, this.spectacle.group);
     this.resize();
     this.renderer.compile(this.scene, this.camera);
     this.spectacle.showAll(false);
@@ -241,13 +243,19 @@ export class GameRenderer {
     const ix = p.px + (p.x - p.px) * alpha, iz = p.pz + (p.z - p.pz) * alpha;
     this.fx.playerX = ix; this.fx.playerZ = iz;
     this.fx.update(dt);
+    this.spectacle.update(w, alpha);
 
     const follow = 1 - Math.exp(-dt * 9);
     if (this.cam.lengthSq() === 0) this.cam.set(ix, 0, iz);
     this.cam.x += (ix + this.spectacle.focus.x - this.cam.x) * follow;
     this.cam.z += (iz + this.spectacle.focus.z - this.cam.z) * follow;
     const shake = this.fx.reduceFlash ? 0 : this.fx.shake;
-    const sx = (Math.random() - 0.5) * shake, sz = (Math.random() - 0.5) * shake;
+    const sx = (Math.random() - 0.5) * shake + this.spectacle.recoil.x;
+    const sz = (Math.random() - 0.5) * shake + this.spectacle.recoil.z;
+    if (this.camera.zoom !== this.spectacle.zoom) {
+      this.camera.zoom = this.spectacle.zoom;
+      this.camera.updateProjectionMatrix();
+    }
     this.camera.position.set(this.cam.x + sx, Math.sin(PITCH) * CAM_DIST, this.cam.z + Math.cos(PITCH) * CAM_DIST + sz);
     this.camera.lookAt(this.cam.x + sx, 0, this.cam.z + sz);
 
@@ -295,8 +303,8 @@ export class GameRenderer {
       reflection.set(light.x, light.z, light.radius * progress, (1 - progress) * (this.fx.reduceFlash ? 0.38 : 1));
       (this.cellMat.uniforms.uReflectionColor!.value as THREE.Color).setRGB(...light.color);
     } else reflection.w = 0;
-    this.spectacle.update(w, alpha, time);
-    this.updateFinger(w);
+    this.spectacleGround.update(w.spec, this.fx.reduceFlash);
+    this.updateFingers(w);
     this.enemyMat.uniforms.uTime!.value = time;
     this.groundFxMat.uniforms.uTime!.value = time;
     this.updateBoss(w, dt);
@@ -309,14 +317,15 @@ export class GameRenderer {
     this.composer.render();
   }
 
-  /** A finger pushed in from the membrane: the floor treats it as outside, and the membrane's leaflets bend round it. */
-  private updateFinger(w: World): void {
-    const c = visualFinger(w.spec);
-    const shown = c !== null && (c.bx - w.spec.rx) * Math.cos(w.spec.a) + (c.bz - w.spec.rz) * Math.sin(w.spec.a) > 0.1;
-    (this.cellMat.uniforms.uFingerA!.value as THREE.Vector2).set(c?.ax ?? 0, c?.az ?? 0);
-    (this.cellMat.uniforms.uFingerB!.value as THREE.Vector2).set(c?.bx ?? 1, c?.bz ?? 0);
-    this.cellMat.uniforms.uFingerR!.value = shown ? c.r : 0;
-    this.membrane.update(shown ? c : null);
+  private updateFingers(w: World): void {
+    const fingers = visualFingers(w.spec), u = this.cellMat.uniforms;
+    const poses = u.uFingerPoses!.value as THREE.Vector4[], shapes = u.uFingerShapes!.value as THREE.Vector4[];
+    for (const [i, { arm, depth }] of fingers.entries()) {
+      poses[i]!.set(arm.rx, arm.rz, Math.cos(arm.a), Math.sin(arm.a));
+      shapes[i]!.set(arm.len - arm.radius, depth - arm.radius, arm.radius, arm.bend);
+    }
+    u.uFingerCount!.value = fingers.length;
+    this.membrane.update(fingers.map(({ arm, depth }) => pressPath(arm, depth)));
   }
 
   private updateOrganelles(w: World, time: number): void {
@@ -503,7 +512,7 @@ export class GameRenderer {
       put(18, px, pz, 1.25 + 0.3 * ring, k * 0.8, look.petals, -1, this.fx.reduceFlash ? 0.3 : 0.55, look.color);
       ring++;
     }
-    this.putSpectacle(w, put);
+    this.putSpindleGlow(w, put);
     if (CHARACTER_DEFS[w.character].run && w.player.run > 0.01) put(11, px, pz, 1.4, 0, 0, w.player.run, 1.0, w.character === 'dnap' ? [0.5, 0.75, 1.0] : [1.0, 0.62, 0.3]);
     if (w.ward > 0) put(10, w.player.x, w.player.z, 1.9, 0, 0, 0, 1.0, [0.45, 0.9, 1.0]);
     if (w.ward > 1) put(10, w.player.x, w.player.z, 2.3, 0, 0, 0, 1.0, [0.45, 0.9, 1.0]);
@@ -524,39 +533,18 @@ export class GameRenderer {
     L.commit();
   }
 
-  /** The large event that is running, drawn with the same shapes the simulation tests against. */
-  private putSpectacle(w: World, put: (kind: number, x: number, z: number, r: number, dir: number, half: number, prog: number, k: number, c: readonly number[]) => void): void {
+  private putSpindleGlow(w: World, put: (kind: number, x: number, z: number, r: number, dir: number, half: number, prog: number, k: number, c: readonly number[]) => void): void {
     const s = w.spec;
-    if (s.kind < 0) return;
+    if (s.kind !== SPECTACLE_KINDS.spindle) return;
+    const S = SPEC.spindle, held = S.warn + S.hold, done = held + S.pull;
     const soft = this.fx.reduceFlash ? 0.6 : 1;
-    if (s.kind === SPECTACLE_KINDS.pore) {
-      const P = SPEC.pore, after = s.t >= P.warn;
-      put(19, s.x, s.z, P.radius / 0.8, 0, after ? 1 : 0, after ? Math.min(1, (s.t - P.warn) / P.linger) : s.t / P.warn, soft, [1.0, 0.4, 0.28]);
-    } else if (s.kind === SPECTACLE_KINDS.spindle) {
-      const S = SPEC.spindle, held = S.warn + S.hold, done = held + S.pull;
-      const build = Math.min(1, s.t / S.warn), ana = s.t > held ? Math.min(1, (s.t - held) / S.pull) : 0, fade = s.t > done ? Math.min(1, (s.t - done) / S.fade) : 0;
-      put(21, s.x, s.z, S.half * 1.9, s.a, S.half, build + ana + fade, soft, [0.3, 1.0, 0.7]);
-      if (s.t < done) {
-        const reach = s.t < S.warn ? 0.22 : 1;
-        for (const side of [1, -1] as const) {
-          const [px, pz] = spindlePole(s, side);
-          put(22, px, pz, S.rayLen + 1.5, rayAngle(s, side, 0), S.rays, reach, soft, [0.5, 1.0, 0.95]);
-        }
-      }
-      const pickable = s.t >= S.warn && s.t < done;
-      for (let k = 0; k < S.chromosomes; k++) {
-        if (!s.calive[k]) continue;
-        const [cx, cz] = chromosomeAt(s, k);
-        const arrive = s.t > held ? 1 - Math.max(0, (s.t - held - S.pull * 0.8) / (S.pull * 0.2)) : 1;
-        put(20, cx, cz, 1.3, 0.35 * k, pickable ? 1 : 0, Math.min(1, s.t / (S.warn * 0.8)) * Math.max(0, arrive), 1, [0.5, 0.7, 1.0]);
-      }
-    } else {
-      const P = SPEC.press;
-      if (s.t < P.warn + P.thrust) {
-        const dx = Math.cos(s.a), dz = Math.sin(s.a);
-        const out = s.t < P.warn ? 1 : 1 - (s.t - P.warn) / P.thrust;
-        put(23, s.rx + dx * s.len * 0.5, s.rz + dz * s.len * 0.5, s.len * 0.5 + 3, s.a, P.radius + 0.4, Math.min(1, s.t / P.warn), soft * out, [1.0, 0.55, 0.25]);
-      }
+    const build = Math.min(1, s.t / S.warn), ana = THREE.MathUtils.clamp((s.t - held) / S.pull, 0, 1), fade = Math.max(0, (s.t - done) / S.fade);
+    put(21, s.x, s.z, S.half * 1.9, s.a, S.half, build + ana + fade, soft, [0.24, 0.75, 0.68]);
+    if (s.t < S.warn || s.t >= done) return;
+    for (let k = 0; k < S.chromosomes; k++) {
+      if (!s.calive[k]) continue;
+      const [cx, cz] = chromosomeAt(s, k);
+      put(20, cx, cz, S.spacing * 0.58, 0, 1, 1, soft, [1.0, 0.73, 0.35]);
     }
   }
 

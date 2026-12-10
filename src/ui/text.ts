@@ -146,7 +146,7 @@ export const TERRAIN_LINES: readonly Line[] = [
     fact: '分裂時微管在兩極之間形成紡錘體，染色體排在中間，再被拉往兩端。',
   },
   {
-    rule: `組織受壓：${SPEC.press.warn} 秒後，一根巨大的偽足從膜外沿著標示的通道壓進來，通道內的一切被推開，被前端撞上會損失 ${Math.round(SPEC.press.crush * 100)}% ATP，之後它會停留一陣子再收回，擋住去路。`,
+    rule: `組織受壓：${SPEC.press.warn} 秒後，偽足會依序垂直砸落。前端撞擊會扣 ${Math.round(SPEC.press.crush * 100)}% ATP。收回前出現橘色反向箭紋，留在範圍內會被拖向細胞膜並損失 ${Math.round(SPEC.press.pullHit * 100)}% ATP。落地與拖拽各最多扣一次。`,
     fact: '免疫細胞會用富含肌動蛋白的突起壓在目標細胞上，實驗中這股力量讓殺傷更有效率。',
   },
 ];

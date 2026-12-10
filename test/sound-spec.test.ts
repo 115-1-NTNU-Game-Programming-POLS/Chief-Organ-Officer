@@ -22,7 +22,7 @@ function fakeAudio(): { ctx: AudioLike; starts: number[] } {
   return { ctx, starts };
 }
 
-const play = (kind: number, phase: 0 | 1 | 2): number[] => {
+const play = (kind: number, phase: 0 | 1 | 2 | 3): number[] => {
   const { ctx, starts } = fakeAudio();
   const s = new Sound(() => ctx);
   s.unlock();
@@ -40,9 +40,10 @@ describe('large events: sound', () => {
     }
   });
 
-  it('puts the ring weld and the tractor beam after the fly-in, and the finger slam after its thrust', () => {
+  it('puts the ring weld and the tractor beam after the fly-in and syncs the pressure sounds to their impacts', () => {
     expect(Math.max(...play(SPECTACLE_KINDS.pore, 0))).toBeGreaterThanOrEqual(2.35);
-    expect(Math.min(...play(SPECTACLE_KINDS.press, 1))).toBeGreaterThanOrEqual(0.9);
+    expect(Math.min(...play(SPECTACLE_KINDS.press, 1))).toBe(0);
+    expect(Math.min(...play(SPECTACLE_KINDS.press, 3))).toBe(0);
   });
 
   it('still answers the strike with an immediate sound for the ring and the spindle', () => {

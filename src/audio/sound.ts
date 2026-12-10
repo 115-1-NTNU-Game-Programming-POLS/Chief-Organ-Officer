@@ -168,14 +168,14 @@ export class Sound {
     } else {
       this.tone('sine', 48, 72, 1.1, 0.22, 1.9);
       this.burst('lowpass', 420, 90, 1.1, 0.14, 1.9);
-      this.burst('bandpass', 500, 1800, 0.9, 0.07, 3.0);
+      this.burst('bandpass', 980, 320, 0.18, 0.10, 2.81);
     }
   }
 
   private specStrike(kind: number): void {
     if (kind === 4) { this.tone('sine', 110, 35, 1.0, 0.3); this.burst('lowpass', 900, 100, 0.9, 0.22); }
     else if (kind === 5) for (const [i, f] of [523, 659, 784, 1046].entries()) this.tone('triangle', f, f, 0.3, 0.07, i * 0.06);
-    else { this.tone('sine', 90, 30, 0.7, 0.32, 0.9); this.burst('lowpass', 600, 80, 0.6, 0.25, 0.9); }
+    else { this.tone('sine', 112, 31, 0.46, 0.30); this.burst('lowpass', 1050, 95, 0.34, 0.20); }
   }
 
   handle(events: readonly SimEvent[]): void {
@@ -209,6 +209,10 @@ export class Sound {
         case 'spec':
           if (e.phase === 0) this.specEntrance(e.kind);
           else if (e.phase === 1) this.specStrike(e.kind);
+          else if (e.phase === 3) {
+            this.tone('triangle', 218, 39, 0.29, 0.15);
+            this.burst('bandpass', 1520, 180, 0.31, 0.17);
+          }
           break;
         case 'landmark':
           for (const [i, f] of [587, 740, 880].entries()) this.tone('sine', f, f, 0.22, 0.09, i * 0.07);

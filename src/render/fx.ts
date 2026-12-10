@@ -7,8 +7,8 @@ const LIGHT_SLOTS = 6;
 
 export type Rgb = readonly [number, number, number];
 
-/** Ring colours for terrain events: meal, flow, bile, gas, killing ring, spindle, finger. */
-const TERRAIN_COLORS: readonly Rgb[] = [[1.0, 0.85, 0.35], [0.4, 0.95, 1.0], [0.75, 0.9, 0.2], [1.0, 0.4, 0.7], [1.0, 0.4, 0.28], [0.3, 1.0, 0.7], [1.0, 0.55, 0.25]];
+/** Ring colours for meal, flow, bile and gas. Large events own their effects in SpectacleView. */
+const TERRAIN_COLORS: readonly Rgb[] = [[1.0, 0.85, 0.35], [0.4, 0.95, 1.0], [0.75, 0.9, 0.2], [1.0, 0.4, 0.7]];
 
 /** Ring colours by pulse tone: inflammasome, stress response, antigen presentation, interferon, exocytosis, mitochondrial sprint, kinesin-5 slide, cortical dynein pull. */
 const PULSE_COLORS: readonly Rgb[] = [
@@ -117,14 +117,14 @@ export class Fx {
     this.lightMax[slot] = dur;
   }
 
-  emit(x: number, y: number, z: number, count: number, speed: number, life: number, size: number, c: Rgb, up = 0.6, grav = 0): void {
+  emit(x: number, y: number, z: number, count: number, speed: number, life: number, size: number, c: Rgb, up = 0.6, grav = 0, driftX = 0, driftZ = 0): void {
     const brightness = this.reduceFlash ? 0.50 : 0.78;
     for (let k = 0; k < count && this.n < MAX_PARTICLES; k++) {
       const i = this.n++;
       const a = Math.random() * Math.PI * 2;
       const s = speed * (0.35 + Math.random() * 0.65);
       this.px[i] = x; this.py[i] = y; this.pz[i] = z;
-      this.vx[i] = Math.cos(a) * s; this.vz[i] = Math.sin(a) * s;
+      this.vx[i] = driftX + Math.cos(a) * s; this.vz[i] = driftZ + Math.sin(a) * s;
       this.vy[i] = (Math.random() * up) * speed * 0.6;
       const l = life * (0.6 + Math.random() * 0.4);
       this.life[i] = l; this.maxLife[i] = l;
@@ -206,20 +206,10 @@ export class Fx {
           break;
         }
         case 'terrain': {
-          const c: Rgb = TERRAIN_COLORS[e.kind] ?? TERRAIN_COLORS[0]!;
+          const c = TERRAIN_COLORS[e.kind];
+          if (!c) break;
           this.addTransient({ kind: 0, x: e.x, z: e.z, radius: 9, dir: 0, half: 0, t: 0, dur: 1.2, follow: true, color: c });
           this.flashLight(e.x, e.z, c, 16, 0.5);
-          break;
-        }
-        case 'spec': {
-          if (e.phase !== 1) break;
-          const look: ReadonlyArray<readonly [Rgb, number, number, number]> = [
-            [[1.0, 0.4, 0.28], 90, 0.9, 30], [[0.5, 0.8, 1.0], 40, 0.15, 18], [[1.0, 0.55, 0.25], 70, 0.8, 24],
-          ];
-          const [color, count, shake, light] = look[e.kind - 4] ?? look[0]!;
-          this.emit(e.x, 0.8, e.z, this.reduceFlash ? count / 2 : count, 10, 1.0, 0.4, color, 1.2, -1);
-          this.flashLight(e.x, e.z, color, light, 0.8);
-          this.shake = Math.max(this.shake, shake * rf);
           break;
         }
         case 'summon':

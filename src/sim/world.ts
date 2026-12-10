@@ -37,7 +37,7 @@ export type SimEvent =
   | { t: 'landmark'; x: number; z: number; kind: number }
   | { t: 'terrain'; kind: number; x: number; z: number }
   /** A large event's turning points: 0 starts, 1 is its strike, thrust or anaphase, 2 ends. */
-  | { t: 'spec'; kind: number; phase: 0 | 1 | 2; x: number; z: number }
+  | { t: 'spec'; kind: number; phase: 0 | 1 | 2 | 3; x: number; z: number }
   | { t: 'spit'; x: number; z: number }
   | { t: 'backlash'; n: number }
   | { t: 'loan'; phase: 'open' | 'pulse' | 'repaid' | 'due' }
@@ -56,9 +56,24 @@ export interface Spectacle {
   rx: number;
   rz: number;
   len: number;
+  pressFlanks: PressArm[];
+  pressPlayerDrag: PressDrag | null;
+  pressDraggedEnemies: Map<number, PressDrag>;
   cx: Float32Array;
   cz: Float32Array;
   calive: Uint8Array;
+}
+
+export interface PressDrag { x: number; z: number; left: number }
+
+export interface PressArm {
+  rx: number;
+  rz: number;
+  a: number;
+  len: number;
+  radius: number;
+  delay: number;
+  bend: number;
 }
 
 export interface Player {
