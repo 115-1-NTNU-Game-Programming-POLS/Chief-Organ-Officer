@@ -27,6 +27,7 @@ export function updateAdvance(w: World, dt: number): void {
     e.x[i] = nx * s;
     e.z[i] = nz * s;
     if (slide) e.slow[i] = Math.max(e.slow[i]!, 1);
+    else if (spec.stun) { e.stun[i] = Math.max(e.stun[i]!, spec.stun); e.vx[i] = 0; e.vz[i] = 0; }
     moved++;
   }
   if (moved === 0) return;

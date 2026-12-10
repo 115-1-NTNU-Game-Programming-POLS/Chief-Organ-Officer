@@ -133,6 +133,8 @@ export interface Enemies {
   pin: Float32Array;
   /** Seconds the enemy stays acidified after a cage closed on it (only with the matching weapon combination). */
   acid: Float32Array;
+  /** Seconds the enemy stays stunned: it neither moves, acts nor hurts the walker on contact. */
+  stun: Float32Array;
 }
 
 export interface Gems {
@@ -403,7 +405,7 @@ function createEnemies(): Enemies {
     vx: new Float32Array(n), vz: new Float32Array(n), hp: new Float32Array(n), type: new Uint8Array(n),
     maxHp: new Float32Array(n), power: new Float32Array(n).fill(1), chromosomes: new Uint16Array(n),
     uid: new Uint32Array(n), alive: new Uint8Array(n), mark: new Float32Array(n), slow: new Float32Array(n),
-    flash: new Float32Array(n), reformed: new Uint8Array(n), cd: new Float32Array(n), pin: new Float32Array(n), acid: new Float32Array(n),
+    flash: new Float32Array(n), reformed: new Uint8Array(n), cd: new Float32Array(n), pin: new Float32Array(n), acid: new Float32Array(n), stun: new Float32Array(n),
   };
 }
 

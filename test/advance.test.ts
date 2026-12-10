@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { updateAdvance } from '../src/sim/advance.ts';
 import { damageEnemy } from '../src/sim/combat.ts';
 import { backlashCount, openLoan, repayLoan } from '../src/sim/loan.ts';
-import { spawnEnemy } from '../src/sim/enemies.ts';
+import { moveEnemies, spawnEnemy } from '../src/sim/enemies.ts';
 import { addXp, applyCard, drawAdvance, xpNeeded } from '../src/sim/progression.ts';
 import {
   ADVANCE_AT, ADVANCE_DEFS, ADVANCE_IDS, ADVANCE_DEF, CHARACTER_IDS, EnemyType, resolveAdvance, type AdvanceId, type CharacterId,
@@ -265,6 +265,42 @@ describe('advancement effects', () => {
     const second = taken('dynein', 'd.cortex', 2);
     expect(second.adv.pull!.dist).toBeGreaterThan(w.adv.pull!.dist);
     expect(second.stats.area).toBeGreaterThan(w.stats.area);
+  });
+
+  it('d.cortex stuns what it pulls: a stunned enemy stays put and hurts nothing on contact until the stun runs out', () => {
+    const run = (w: World, seconds: number) => { for (let k = 0; k < Math.round(seconds * 60); k++) { w.player.invuln = 0; moveEnemies(w, 1 / 60); } };
+    for (const rank of [1, 2] as const) {
+      const w = taken('dynein', 'd.cortex', rank), stun = w.adv.pull!.stun!;
+      expect(stun).toBe(rank === 1 ? 1.5 : 2.5);
+      spawnEnemy(w, EnemyType.Collector, 5, 0);
+      w.advCd = 0;
+      updateAdvance(w, 0.01);
+      const e = w.enemies;
+      expect(e.stun[0]).toBeCloseTo(stun, 5);
+      e.x[0] = 0.2; e.z[0] = 0;
+      const hp0 = w.player.hp;
+      run(w, stun - 0.1);
+      expect(w.player.hp).toBe(hp0);
+      expect(e.x[0]).toBeCloseTo(0.2, 5);
+      run(w, 0.3);
+      expect(w.player.hp).toBeLessThan(hp0);
+    }
+  });
+
+  it('a stunned sneezer neither spits nor winds its clock, and a pull without a stun stuns nothing', () => {
+    const w = taken('dynein', 'd.cortex');
+    spawnEnemy(w, EnemyType.Sneezer, 6, 0);
+    w.advCd = 0;
+    updateAdvance(w, 0.01);
+    const e = w.enemies, cd = e.cd[0]!, shots = w.shots.n;
+    for (let k = 0; k < 60; k++) moveEnemies(w, 1 / 60);
+    expect(e.cd[0]).toBe(cd);
+    expect(w.shots.n).toBe(shots);
+    const k5 = taken('kinesin', 'k5');
+    spawnEnemy(k5, EnemyType.Collector, 3, 0);
+    k5.advCd = 0;
+    updateAdvance(k5, 0.01);
+    expect(k5.enemies.stun[0]).toBe(0);
   });
 
   it('waits for enemies instead of burning the cooldown on an empty field', () => {

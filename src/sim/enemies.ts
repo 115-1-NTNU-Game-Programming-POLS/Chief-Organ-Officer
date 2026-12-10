@@ -34,7 +34,7 @@ export function spawnEnemy(w: World, type: number, x: number, z: number, hpFacto
   e.type[i] = type;
   e.uid[i] = w.nextUid++;
   e.alive[i] = 1;
-  e.mark[i] = 0; e.slow[i] = 0; e.flash[i] = 0; e.pin[i] = 0; e.acid[i] = 0;
+  e.mark[i] = 0; e.slow[i] = 0; e.flash[i] = 0; e.pin[i] = 0; e.acid[i] = 0; e.stun[i] = 0;
   e.reformed[i] = reformed ? 1 : 0;
   e.cd[i] = type === EnemyType.Sneezer ? w.rng.range(1, SNEEZER_EVERY) : type === EnemyType.Listeria ? w.rng.range(1, LISTERIA_EVERY) : type === EnemyType.Salmonella ? w.rng.range(1, SALMONELLA_EVERY) : 0;
   return true;
@@ -138,6 +138,8 @@ export function moveEnemies(w: World, dt: number): void {
     if (e.mark[i]! > 0) e.mark[i] = e.mark[i]! - dt;
     if (e.slow[i]! > 0) e.slow[i] = e.slow[i]! - dt;
     if (e.acid[i]! > 0) e.acid[i] = e.acid[i]! - dt;
+    const stunned = e.stun[i]! > 0;
+    if (stunned) e.stun[i] = e.stun[i]! - dt;
     const pinned = e.pin[i]! > 0;
     if (pinned) e.pin[i] = e.pin[i]! - dt;
     const def = ENEMY_DEFS[e.type[i]!]!;
@@ -159,7 +161,10 @@ export function moveEnemies(w: World, dt: number): void {
         if (hx * hx + hz * hz < aura2 * helperPower ** 2) { sp *= 1 + (HELPER_BOOST - 1) * helperPower; break; }
       }
     }
-    if (e.type[i] === EnemyType.Helper) {
+    if (stunned) {
+      // Every behaviour clock holds still, so a stunned enemy neither lunges, splits nor spits.
+      sp = 0;
+    } else if (e.type[i] === EnemyType.Helper) {
       // Keeps its distance like the budding virus does, so the aura sits behind the front line.
       if (d < HELPER_RANGE_MIN * power) sp = -sp * 0.7;
       else if (d < HELPER_RANGE_MAX * power) sp = 0;
@@ -179,7 +184,7 @@ export function moveEnemies(w: World, dt: number): void {
         }
       }
     }
-    if (e.type[i] === EnemyType.Salmonella) {
+    if (e.type[i] === EnemyType.Salmonella && !stunned) {
       // Splits in two when the timer runs out and the field has room; slowing it slows the replication too.
       e.cd[i] = e.cd[i]! - rate;
       if (e.cd[i]! <= 0) {
@@ -193,7 +198,7 @@ export function moveEnemies(w: World, dt: number): void {
         }
       }
     }
-    if (e.type[i] === EnemyType.Sneezer && !pinned) {
+    if (e.type[i] === EnemyType.Sneezer && !pinned && !stunned) {
       // Keeps its distance: closes in when far, backs away when near, and spits while holding position.
       if (d < SNEEZER_RANGE_MIN * power) sp = -sp * 0.7;
       else if (d < SNEEZER_RANGE_MAX * power) sp = 0;
@@ -207,7 +212,7 @@ export function moveEnemies(w: World, dt: number): void {
     place(e, i, e.x[i]! + (dx * sp + e.vx[i]!) * dt, e.z[i]! + (dz * sp + e.vz[i]!) * dt, false);
     e.vx[i] = e.vx[i]! * damp; e.vz[i] = e.vz[i]! * damp;
     const touch = def.radius * power + PLAYER_RADIUS;
-    if (d2 < touch * touch) hurtPlayer(w, def.contact * contactMul * power, e.type[i]!);
+    if (d2 < touch * touch && !stunned) hurtPlayer(w, def.contact * contactMul * power, e.type[i]!);
   }
   separate(w);
 }
@@ -249,6 +254,6 @@ export function compactEnemies(w: World): void {
     e.maxHp[i] = e.maxHp[last]!; e.power[i] = e.power[last]!;
     e.chromosomes[i] = e.chromosomes[last]!;
     e.uid[i] = e.uid[last]!; e.alive[i] = e.alive[last]!; e.mark[i] = e.mark[last]!; e.slow[i] = e.slow[last]!;
-    e.flash[i] = e.flash[last]!; e.reformed[i] = e.reformed[last]!; e.cd[i] = e.cd[last]!; e.pin[i] = e.pin[last]!; e.acid[i] = e.acid[last]!;
+    e.flash[i] = e.flash[last]!; e.reformed[i] = e.reformed[last]!; e.cd[i] = e.cd[last]!; e.pin[i] = e.pin[last]!; e.acid[i] = e.acid[last]!; e.stun[i] = e.stun[last]!;
   }
 }

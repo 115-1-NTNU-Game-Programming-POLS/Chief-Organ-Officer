@@ -20,7 +20,7 @@ float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453
 vec2 hash22(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
 `;
 
-/** Camera-facing SDF enemies. iPos = (x, z, size, type); iState = (flash, mark, slow, phase). */
+/** Camera-facing SDF enemies. iPos = (x, z, size, type); iState = (flash, mark, slow, phase), where a negative slow is the seconds of stun left. */
 export function createEnemyMaterial(portrait = false): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     defines: portrait ? { ENEMY_PORTRAIT: 1 } : {},
@@ -51,7 +51,9 @@ export function createEnemyMaterial(portrait = false): THREE.ShaderMaterial {
       void main() {
         vec2 p = vLocal;
         float flash = vState.x, mark = vState.y, slow = vState.z, ph = fract(vState.w);
-        float t = uTime + ph * 6.28;
+        float stun = step(slow, -0.001);
+        // A stunned enemy stops its own animation and only trembles.
+        float t = mix(uTime, sin(uTime * 23.0) * 0.03, stun) + ph * 6.28;
         vec3 col; float d; float armored = 0.0; float core = 0.0;
         float facet = 1.0;
         float seam = 0.0;
@@ -208,15 +210,23 @@ export function createEnemyMaterial(portrait = false): THREE.ShaderMaterial {
         rgb += mix(col, vec3(1.0), 0.42) * core * 0.52;
         rgb = mix(rgb, mix(col, vec3(1.0), 0.44) * (0.52 + edge * 0.36), clamp(flash * 6.0, 0.0, 1.0) * uFlash);
         rgb = mix(rgb, rgb * vec3(0.45, 0.75, 1.3), step(0.001, slow) * 0.7);
+        rgb = mix(rgb, vec3(dot(rgb, vec3(0.33))) * vec3(0.85, 0.85, 1.0), stun * 0.55);
+        float daze = 0.0;
+        for (int k = 0; k < 3; k++) {
+          float a = uTime * 4.5 + float(k) * 2.094 + ph * 6.28;
+          vec2 star = vec2(cos(a) * 0.46, 0.66 + sin(a) * 0.11);
+          daze = max(daze, 1.0 - smoothstep(0.035, 0.08, length(vLocal - star)));
+        }
+        daze *= stun;
         float r = length(vLocal);
         float tagAngle = atan(vLocal.y, vLocal.x);
         float tag = step(0.001, mark) * (1.0 - smoothstep(0.015, 0.053, abs(r - 0.83)))
           * smoothstep(0.82, 0.94, cos(tagAngle * 3.0 + ph * 6.28));
         float boost = step(1.0, vState.w);
         float corona = boost * (1.0 - smoothstep(0.026, 0.10, abs(d - 0.065))) * (0.64 + 0.36 * cos(tagAngle * 9.0 - t * 3.0));
-        float alpha = max(max(body, corona), max(edge * 0.8, tag));
+        float alpha = max(max(max(body, corona), max(edge * 0.8, tag)), daze);
         rgb = mix(rgb, rgb * 0.73 + vec3(0.35, 0.11, 0.51), boost) + vec3(0.53, 0.18, 0.89) * corona;
-        gl_FragColor = vec4(mix(rgb, vec3(0.98, 0.79, 0.37), tag), alpha);
+        gl_FragColor = vec4(mix(mix(rgb, vec3(0.98, 0.79, 0.37), tag), vec3(1.0, 0.95, 0.72), daze), alpha);
         #ifdef ENEMY_PORTRAIT
           #include <colorspace_fragment>
         #endif

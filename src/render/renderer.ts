@@ -393,7 +393,7 @@ export class GameRenderer {
       if (e.type[i] === EnemyType.Boss) this.fx.bossPosition.set(pos[o]!, pos[o + 1]!);
       st[o] = e.flash[i]!;
       st[o + 1] = e.mark[i]!;
-      st[o + 2] = e.slow[i]!;
+      st[o + 2] = e.stun[i]! > 0 ? -e.stun[i]! : e.slow[i]!;
       st[o + 3] = (e.uid[i]! * 0.6180339) % 1 + (e.power[i]! > 1 ? 1 : 0);
       n++;
     }

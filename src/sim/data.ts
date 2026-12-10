@@ -243,8 +243,8 @@ export const ADVANCE_AT = [8, 20] as const;
 export const ADVANCE_IDS = ['k1', 'k3', 'k5', 'k14', 'd.bicd2', 'd.hook3', 'd.aggresome', 'd.cortex', 'r.pol1', 'r.pol2', 'r.pol3', 'r.mito', 'p.alpha', 'p.delta', 'p.eps', 'p.beta'] as const;
 export type AdvanceId = (typeof ADVANCE_IDS)[number];
 
-/** An enemy-moving pulse: every `every` seconds, enemies within `radius` are moved `dist` units. */
-export interface PulseSpec { every: number; radius: number; dist: number }
+/** An enemy-moving pulse: every `every` seconds, enemies within `radius` are moved `dist` units and stunned for `stun` seconds. */
+export interface PulseSpec { every: number; radius: number; dist: number; stun?: number }
 
 /** Fractions are added on top of 1; `boost` is added to the microtubule boost or the polymerase's top speed bonus; `trail` stretches the bead trail and `keep` is added to the share of the run kept after a hit; pulses of the second tier replace the first. */
 export interface AdvanceEffect {
@@ -263,7 +263,7 @@ export const ADVANCE_DEFS: readonly AdvanceDef[] = [
   { id: 'd.bicd2', character: 'dynein', skin: 4, t1: { hp: 0.2, regen: 0.6 }, t2: { hp: 0.15, regen: 0.6 } },
   { id: 'd.hook3', character: 'dynein', skin: 7, t1: { speed: 0.08, boost: 0.12, knock: 0.25 }, t2: { speed: 0.04, boost: 0.08 } },
   { id: 'd.aggresome', character: 'dynein', skin: 6, t1: { aggDamage: 0.4, backlash: 0.25 }, t2: { aggDamage: 0.3, backlash: 0.15 } },
-  { id: 'd.cortex', character: 'dynein', skin: 8, t1: { pull: { every: 7, radius: 9, dist: 3 } }, t2: { pull: { every: 5, radius: 11, dist: 4.5 }, area: 0.1 } },
+  { id: 'd.cortex', character: 'dynein', skin: 8, t1: { pull: { every: 7, radius: 9, dist: 3, stun: 1.5 } }, t2: { pull: { every: 5, radius: 11, dist: 4.5, stun: 2.5 }, area: 0.1 } },
   { id: 'r.pol1', character: 'rnap', skin: 1, t1: { xp: 0.12, magnet: 0.4 }, t2: { xp: 0.1, magnet: 0.4, hp: 0.08 } },
   { id: 'r.pol2', character: 'rnap', skin: 2, t1: { speed: 0.08, boost: 0.1 }, t2: { speed: 0.04, boost: 0.08 } },
   { id: 'r.pol3', character: 'rnap', skin: 3, t1: { trail: 0.4, keep: 0.5 }, t2: { trail: 0.4, keep: 0.5 } },
