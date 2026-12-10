@@ -14,7 +14,7 @@ import { BoardView } from './ui/board.ts';
 import { BOARD_CONFIG } from './net/config.ts';
 import { deriveIdentity, signingSupported, type Identity } from './net/identity.ts';
 import { boardEnabled, byRank, cleanName, NAME_MAX, nameKey, nameStatus, submitRun, type Run } from './net/leaderboard.ts';
-import { encodeSave } from './net/save.ts';
+import { worthOf } from './net/save.ts';
 import { CloudSync, TAKEN, type Outcome } from './ui/cloud.ts';
 import { BOSS_LINES, characterView, familyView, DUTY_NAMES, formatTime, INFECTION_TEXT, investigate, LANDMARKS, trackLine, WEAPON_NAMES } from './ui/text.ts';
 
@@ -131,9 +131,13 @@ let alpha = 1;
 
 const show = (id: string, visible: boolean): void => { $(id).hidden = !visible; };
 
+/** Replaced once the cloud sync exists; until then there is nothing to compare against. */
+let refreshPending: () => void = () => {};
+
 function refreshBest(): void {
   $('best').textContent = meta.best > 0 ? formatTime(meta.best) : '尚無紀錄';
   $('crystals').textContent = String(meta.crystals);
+  refreshPending();
 }
 refreshBest();
 
@@ -308,10 +312,18 @@ async function signIn(rawName: string, pass: string, note: (text: string) => voi
 const revStore = {
   get: (name: string): number => Number(store.get('coo.rev.' + name) ?? 0) || 0,
   set: (name: string, rev: number): void => store.set('coo.rev.' + name, String(rev)),
+  saved: (name: string): string | null => store.get('coo.saved.' + name),
+  keep: (name: string, text: string): void => store.set('coo.saved.' + name, text),
 };
 const cloud = new CloudSync(meta, revStore);
-/** What this browser held when it last agreed with the cloud, to tell whether a sync is worth making. */
-let synced: string | null = null;
+refreshPending = (): void => {
+  // Judged for the nickname in use: the signed-in one, else the one typed, else the last one used on this browser.
+  const name = session?.name ?? (cleanName(cloudName.value) || myName);
+  const pending = boardEnabled() && worthOf(meta.snapshot()) > 0 && (name === '' || !cloud.isSynced(name));
+  $('cPending').hidden = !pending;
+  $('cSave').classList.toggle('pending', pending);
+};
+refreshPending();
 const cloudNote = (text: string): void => { $('cNote').textContent = text; };
 
 /** Where a report's sync note goes: onto the report while it is open, onto the title screen once the player has gone back to it. */
@@ -323,10 +335,10 @@ const reportCloudNote = (serial: number) => (text: string): void => {
 /** Writes the progress to the cloud when someone is signed in and it has changed; never asks, and says so when it skips. */
 async function autoSave(note: (text: string) => void): Promise<void> {
   if (!session || !boardEnabled()) return;
-  const now = encodeSave(meta.snapshot());
-  if (now === synced) return;
+  if (cloud.isSynced(session.name)) return;
+  note('正在自動存檔…');
   const result = await cloud.save(session);
-  if (result.kind === 'ok') synced = now;
+  refreshPending();
   note(result.kind === 'confirm' ? '雲端有比這台更新的存檔，沒有自動上傳；到「能力養成」讀取後再繼續。' : result.kind === 'ok' ? `進度已同步。${result.message}` : result.message);
 }
 
@@ -447,7 +459,6 @@ async function cloudAction(which: 'load' | 'save'): Promise<void> {
     cloudNote(which === 'load' ? '讀取中…' : '儲存中…');
     result = await (which === 'load' ? cloud.load(id, force) : cloud.save(id, force));
     if (result.kind === 'ok') {
-      synced = encodeSave(meta.snapshot());
       myName = id.name;
       store.set('coo.name', id.name);
       cloudPass.value = '';
@@ -460,12 +471,13 @@ async function cloudAction(which: 'load' | 'save'): Promise<void> {
   if (result.kind === 'confirm') setArmed(which);
   cloudNote(result.message);
   if (which === 'load' && result.kind === 'ok') refreshBest();
+  refreshPending();
 }
 
 function signOut(): void {
   setSession(null);
-  synced = null;
   setArmed(null);
+  refreshPending();
   cloudPass.value = '';
   cloudNote('已登出。這台瀏覽器裡的進度還在，下次存檔需要再輸入密語。');
 }
@@ -557,6 +569,7 @@ $('cloud').addEventListener('submit', (ev) => {
   void cloudAction('load');
 });
 for (const input of [cloudName, cloudPass]) input.addEventListener('input', () => setArmed(null));
+cloudName.addEventListener('input', () => refreshPending());
 $('start').addEventListener('click', begin);
 $('again').addEventListener('click', begin);
 $('toTitle').addEventListener('click', toTitle);

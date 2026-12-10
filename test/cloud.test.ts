@@ -14,9 +14,10 @@ const CFG: BoardConfig = {
 };
 const ORDER = Object.keys(QUESTIONS) as (keyof typeof QUESTIONS)[];
 
-/** A form and the sheet it fills: a post adds a row, a read returns every row as CSV. */
-function sheetOnTheWeb(): { fetch: Fetch; rows: string[][] } {
+/** A form and the sheet it fills: a post adds a row, a read returns every row as CSV. With `lag` set, a read leaves out that many of the newest rows, as the real sheet does for some seconds. */
+function sheetOnTheWeb(): { fetch: Fetch; rows: string[][]; lag: number } {
   const rows: string[][] = [];
+  const web = { fetch: null as unknown as Fetch, rows, lag: 0 };
   const head = ['時間戳記', ...ORDER.map((k) => QUESTIONS[k])];
   const fetchFn: Fetch = async (url, init) => {
     if (init?.method === 'POST') {
@@ -24,10 +25,11 @@ function sheetOnTheWeb(): { fetch: Fetch; rows: string[][] } {
       rows.push(['t', ...ORDER.map((k) => body.get(CFG.entries[k]) ?? '')]);
       return {} as Response;
     }
-    const csv = [head, ...rows].map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = [head, ...rows.slice(0, Math.max(0, rows.length - web.lag))].map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(',')).join('\n');
     return { ok: true, status: 200, text: async () => csv } as Response;
   };
-  return { fetch: fetchFn, rows };
+  web.fetch = fetchFn;
+  return web;
 }
 
 class Memory {
@@ -42,8 +44,8 @@ function device(web: ReturnType<typeof sheetOnTheWeb>): { use(): void; meta: Met
   const use = (): void => { (globalThis as unknown as { localStorage: Memory }).localStorage = memory; };
   use();
   const meta = new MetaStore();
-  const revs = new Map<string, number>();
-  const known: RevStore = { get: (n) => revs.get(n) ?? 0, set: (n, r) => { revs.set(n, r); } };
+  const revs = new Map<string, number>(), texts = new Map<string, string>();
+  const known: RevStore = { get: (n) => revs.get(n) ?? 0, set: (n, r) => { revs.set(n, r); }, saved: (n) => texts.get(n) ?? null, keep: (n, s) => { texts.set(n, s); } };
   return { use, meta, known, sync: new CloudSync(meta, known, CFG, web.fetch, [0]) };
 }
 
@@ -179,8 +181,8 @@ describe('cloud save', () => {
     expect((await a.sync.save(ada)).kind).toBe('ok');
     const again = await a.sync.save(ada);
     expect(again.kind).toBe('ok');
-    expect(again.message).toContain('沒有重複');
-    expect((await a.sync.save(ada, true)).message).toContain('沒有重複');
+    expect(again.message).toContain('已經是最新');
+    expect((await a.sync.save(ada, true)).message).toContain('已經是最新');
     expect(web.rows).toHaveLength(1);
 
     a.meta.noteBest(1883.4);
@@ -227,6 +229,45 @@ describe('cloud save', () => {
     c.meta.noteBest(5000);
     expect((await c.sync.load(ada, true)).kind).toBe('ok');
     expect(c.meta.best).toBe(5000);
+  });
+
+  it('does not post the same save twice while the sheet has not shown the first one yet', async () => {
+    const web = sheetOnTheWeb();
+    const a = device(web);
+    const ada = await ID('Ada', 'secret');
+    a.meta.award(100);
+    expect((await a.sync.save(ada)).kind).toBe('ok');
+    a.meta.buy('damage');
+    expect((await a.sync.save(ada)).kind).toBe('ok');
+    expect(web.rows).toHaveLength(2);
+    web.lag = 1;
+    const again = await a.sync.save(ada);
+    expect(again.kind).toBe('ok');
+    expect(again.message).toContain('沒有重複送出');
+    expect(web.rows).toHaveLength(2);
+    a.meta.buy('area');
+    expect((await a.sync.save(ada)).kind).toBe('ok');
+    expect(web.rows).toHaveLength(3);
+    expect(web.rows[2]![ORDER.indexOf('rev') + 1]).toBe('3');
+  });
+
+  it('knows when this browser holds progress the cloud does not, per nickname', async () => {
+    const web = sheetOnTheWeb();
+    const a = device(web);
+    const ada = await ID('Ada', 'secret');
+    a.meta.award(100);
+    expect(a.sync.isSynced('Ada')).toBe(false);
+    await a.sync.save(ada);
+    expect(a.sync.isSynced('ADA')).toBe(true);
+    expect(a.sync.isSynced('Bob')).toBe(false);
+    a.meta.buy('damage');
+    expect(a.sync.isSynced('Ada')).toBe(false);
+    await a.sync.save(ada);
+    expect(a.sync.isSynced('Ada')).toBe(true);
+    const b = device(web);
+    b.use();
+    await b.sync.load(await ID('Ada', 'secret'));
+    expect(b.sync.isSynced('Ada')).toBe(true);
   });
 
   it('keeps nicknames apart by their folded form', () => {

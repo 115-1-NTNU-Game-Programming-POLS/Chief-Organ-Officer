@@ -534,6 +534,9 @@ table.board tr.mine td:nth-child(1) { color: var(--teal); }
 .save-head .textbtn { padding: 2px 4px; }
 .save-state { margin: 0 0 0 auto; padding: 2px 10px; font-size: 12px; color: var(--dim); border: 1px solid var(--edge); border-radius: 99px; }
 .save-state[data-in="true"] { color: var(--teal); }
+.save-pending { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--gold); }
+.save-pending::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; vertical-align: 1px; border-radius: 50%; background: var(--gold); }
+.save-actions button.pending { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 14px rgba(255, 210, 120, 0.25); }
 .save-form { display: grid; gap: 6px; }
 .save-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
 .field { display: grid; flex: 1 1 150px; gap: 3px; min-width: 0; }
