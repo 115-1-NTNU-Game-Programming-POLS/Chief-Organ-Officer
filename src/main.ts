@@ -208,6 +208,18 @@ function begin(): void {
   if (debug) exposeDebug();
 }
 
+/** Leaves the report for the title screen with a fresh world, so the next run starts from the same place a page load does. */
+function toTitle(): void {
+  if (phase !== 'over') return;
+  reportSerial++;
+  phase = 'title';
+  chooseCharacter(character);
+  show('over', false);
+  show('title', true);
+  refreshBest();
+  $('start').focus({ preventScroll: true });
+}
+
 function pause(): void {
   if (phase !== 'playing' || hud.cardsOpen) return;
   phase = 'paused';
@@ -302,6 +314,12 @@ const cloud = new CloudSync(meta, revStore);
 let synced: string | null = null;
 const cloudNote = (text: string): void => { $('cNote').textContent = text; };
 
+/** Where a report's sync note goes: onto the report while it is open, onto the title screen once the player has gone back to it. */
+const reportCloudNote = (serial: number) => (text: string): void => {
+  if (serial === reportSerial) $('oCloudNote').textContent = text;
+  else if (phase === 'title') cloudNote(text);
+};
+
 /** Writes the progress to the cloud when someone is signed in and it has changed; never asks, and says so when it skips. */
 async function autoSave(note: (text: string) => void): Promise<void> {
   if (!session || !boardEnabled()) return;
@@ -352,7 +370,7 @@ async function upload(): Promise<void> {
   nameInput.value = name;
   passInput.value = '';
   uploadNote('已送出，正在確認榜單…');
-  void autoSave((text) => { if (serial === reportSerial) $('oCloudNote').textContent = text; });
+  void autoSave(reportCloudNote(serial));
   // The form answers nothing this page may read, so the board itself says whether the run arrived.
   for (const delay of [1500, 3500, 6000]) {
     await wait(delay);
@@ -392,7 +410,7 @@ function finish(): void {
   const earned = crystalsFor(world);
   meta.award(earned);
   const reportAt = reportSerial + 1;
-  void autoSave((text) => { if (reportSerial === reportAt) $('oCloudNote').textContent = text; });
+  void autoSave(reportCloudNote(reportAt));
   $('oCrystals').textContent = `獲得 ${earned} 養成點數（累計 ${meta.crystals}）`;
   refreshBest();
   hud.show(false);
@@ -545,6 +563,7 @@ $('cloud').addEventListener('submit', (ev) => {
 for (const input of [cloudName, cloudPass]) input.addEventListener('input', () => setArmed(null));
 $('start').addEventListener('click', begin);
 $('again').addEventListener('click', begin);
+$('toTitle').addEventListener('click', toTitle);
 $('resume').addEventListener('click', resume);
 for (const id of ['treeOpen', 'pauseTree', 'cardsTree']) $(id).addEventListener('click', () => openReference('tree'));
 $('manualOpen').addEventListener('click', () => openReference('tree', 'manual'));
