@@ -5,7 +5,7 @@ import {
 } from './data.ts';
 import { damageEnemy, pushEvent, xpMul } from './combat.ts';
 import { hpMax, openLoan, repayLoan } from './loan.ts';
-import { sanitizeMeta, type MetaLevels } from './meta.ts';
+import { META_STEP, sanitizeMeta, type MetaLevels } from './meta.ts';
 import { baseStats, createWorld, type World } from './world.ts';
 
 /** Weight of the upgrade cards of one owned weapon or duty in a draw, shared out over the routes it still has open. */
@@ -41,12 +41,16 @@ export function deriveStats(w: World): Stats {
   s.markDamage += 0.15 * l.mark;
   s.markSlow *= 1 - 0.07 * l.mark;
   const m = w.meta;
-  s.damage *= 1 + 0.03 * m.damage;
-  s.area *= 1 + 0.03 * m.area;
-  s.xpGain *= 1 + 0.04 * m.xp;
-  s.cooldown *= Math.pow(0.98, m.cooldown);
-  s.maxHp += 8 * m.maxhp;
-  s.speed *= 1 + 0.02 * m.speed;
+  s.damage *= 1 + META_STEP.damage * m.damage;
+  s.area *= 1 + META_STEP.area * m.area;
+  s.xpGain *= 1 + META_STEP.xp * m.xp;
+  s.cooldown *= Math.pow(1 - META_STEP.cooldown, m.cooldown);
+  s.maxHp += META_STEP.maxhp * m.maxhp;
+  s.speed *= 1 + META_STEP.speed * m.speed;
+  s.knock *= 1 + META_STEP.knock * m.knock;
+  s.magnet *= 1 + META_STEP.magnet * m.magnet;
+  s.regen += META_STEP.regen * m.regen;
+  s.gemHeal += META_STEP.gemheal * m.gemheal;
   const a = w.adv;
   s.speed *= 1 + a.speed;
   s.magnet *= 1 + a.magnet;
@@ -369,6 +373,7 @@ export function addXp(w: World, amount: number, raw = false): void {
     w.xp -= xpNeeded(w.level);
     w.level++;
     w.pendingLevels++;
+    if (w.meta.levelheal > 0) w.player.hp = Math.min(hpMax(w), w.player.hp + META_STEP.levelheal * w.meta.levelheal);
   }
   if (w.status === 'running' && w.pendingLevels > 0) {
     w.pendingLevels--;

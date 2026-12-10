@@ -1,27 +1,45 @@
-export const META_IDS = ['damage', 'area', 'xp', 'cooldown', 'maxhp', 'speed', 'reroll', 'warning'] as const;
+export const META_IDS = ['damage', 'area', 'cooldown', 'knock', 'maxhp', 'speed', 'regen', 'levelheal', 'xp', 'magnet', 'gemheal', 'reroll', 'warning'] as const;
 export type MetaId = (typeof META_IDS)[number];
 export type MetaLevels = Record<MetaId, number>;
 
+export const META_LINES = ['function', 'metabolism', 'uptake', 'quality'] as const;
+export type MetaLine = (typeof META_LINES)[number];
+
 export interface MetaDef {
   id: MetaId;
-  line: 'immune' | 'fitness' | 'alert';
+  line: MetaLine;
   max: number;
 }
 
 /**
  * Permanent upgrades bought with crystals between runs. None of them may lower what an overdraft costs or switch off a
- * side effect: the alert line only buys information and choices, never a discount.
+ * side effect: the quality line only buys information and choices, never a discount.
  */
 export const META_DEFS: readonly MetaDef[] = [
-  { id: 'damage', line: 'immune', max: 5 },
-  { id: 'area', line: 'immune', max: 5 },
-  { id: 'xp', line: 'immune', max: 5 },
-  { id: 'cooldown', line: 'fitness', max: 5 },
-  { id: 'maxhp', line: 'fitness', max: 5 },
-  { id: 'speed', line: 'fitness', max: 5 },
-  { id: 'reroll', line: 'alert', max: 3 },
-  { id: 'warning', line: 'alert', max: 3 },
+  { id: 'damage', line: 'function', max: 5 },
+  { id: 'area', line: 'function', max: 5 },
+  { id: 'cooldown', line: 'function', max: 5 },
+  { id: 'knock', line: 'function', max: 5 },
+  { id: 'maxhp', line: 'metabolism', max: 5 },
+  { id: 'speed', line: 'metabolism', max: 5 },
+  { id: 'regen', line: 'metabolism', max: 5 },
+  { id: 'levelheal', line: 'metabolism', max: 5 },
+  { id: 'xp', line: 'uptake', max: 5 },
+  { id: 'magnet', line: 'uptake', max: 5 },
+  { id: 'gemheal', line: 'uptake', max: 5 },
+  { id: 'reroll', line: 'quality', max: 3 },
+  { id: 'warning', line: 'quality', max: 3 },
 ];
+
+/**
+ * What one level of an upgrade is worth, read by `deriveStats` and by the card text alike so the two cannot drift apart.
+ * Fractions are per level, `cooldown` is the share each level cuts, `maxhp` is ATP, `regen` is ATP per second, `levelheal`
+ * is ATP restored on each level-up, `gemheal` is ATP per crystal and `warning` is seconds of earlier alert. Nothing here
+ * touches the post-hit protection window, because a longer one would swallow every other tick of a periodic hazard.
+ */
+export const META_STEP = {
+  damage: 0.03, area: 0.03, cooldown: 0.02, knock: 0.04, maxhp: 8, speed: 0.02, regen: 0.08, levelheal: 2, xp: 0.04, magnet: 0.04, gemheal: 0.01, warning: 3,
+} as const;
 
 export function emptyMeta(): MetaLevels {
   const m = {} as MetaLevels;

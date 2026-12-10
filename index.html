@@ -81,8 +81,13 @@
   <section id="meta" class="overlay" hidden>
     <div class="titlebox metabox">
       <h2>能力養成</h2>
-      <p class="hint">用每局得到的養成點數永久強化你的角色。強化只提升你自己的能力，不會改變借貸的數值：扣押的 ATP、受傷的放大、蛋白質聚集體的數量，以及各種副作用的強度與持續時間都不變。</p>
-      <p id="metaCrystals" class="best"></p>
+      <p class="hint">每局結束後，依存活時間、擊殺數與擊敗 Boss 的次數發放養成點數，用來永久強化你的角色。強化只提升你自己的能力，不會改變借貸的數值：扣押的 ATP、受傷的放大、蛋白質聚集體的數量，以及各種副作用的強度與持續時間都不變。</p>
+      <div class="wallet">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3 L27 13 L16 29 L5 13 z"/><path d="M5 13 H27 M12 13 L16 3 L20 13 M12 13 L16 29 L20 13"/></svg>
+        <b id="metaCrystals">0</b>
+        <span>養成點數</span>
+        <small id="metaTally"></small>
+      </div>
       <div id="metaRows"></div>
       <div class="actions"><button id="metaClose" class="primary">返回</button></div>
     </div>

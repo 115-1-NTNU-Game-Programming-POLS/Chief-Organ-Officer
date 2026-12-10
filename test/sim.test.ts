@@ -21,7 +21,7 @@ import { addXp, applyCard, drawCards, drawDecisions, updateAdaptation, xpNeeded 
 import { createGrid, queryGrid, rebuildGrid } from '../src/sim/spatial.ts';
 import { ADAPT, COUNTER } from '../src/sim/data.ts';
 import {
-  chooseCard, createGame, createWorld, crystalsFor, discScale, ENEMY_DEFS, emptyMeta, META_DEFS, metaCost, onTrack, LANES, laneAt, laneHeading, lanePoint, rerollChoices, sanitizeMeta, stepWorld,
+  chooseCard, createGame, createWorld, crystalsFor, discScale, ENEMY_DEFS, emptyMeta, META_DEFS, META_IDS, META_LINES, META_STEP, metaCost, onTrack, LANES, laneAt, laneHeading, lanePoint, rerollChoices, sanitizeMeta, stepWorld,
 } from '../src/sim/index.ts';
 
 function started(seed: number) {
@@ -1617,6 +1617,48 @@ describe('fixes from the adversarial review', () => {
     expect(r.n).toBe(COLONY_CELLS);
   });
 
+  it('define every upgrade once, on a known line, with a worthwhile step', () => {
+    expect(META_DEFS.map((d) => d.id).sort()).toEqual([...META_IDS].sort());
+    for (const d of META_DEFS) {
+      expect(META_LINES).toContain(d.line);
+      expect(d.max).toBeGreaterThan(0);
+      expect(META_STEP[d.id as keyof typeof META_STEP] ?? 1).toBeGreaterThan(0);
+    }
+    for (const line of META_LINES) expect(META_DEFS.some((d) => d.line === line)).toBe(true);
+  });
+  it('raise the pickup, regeneration and knockback stats and leave overdraft and timers alone at full level', () => {
+    const base = createGame(5);
+    const full = emptyMeta();
+    for (const d of META_DEFS) full[d.id] = d.max;
+    const maxed = createGame(5, full);
+    expect(maxed.stats.magnet).toBeCloseTo(base.stats.magnet * (1 + META_STEP.magnet * full.magnet), 6);
+    expect(maxed.stats.knock).toBeCloseTo(base.stats.knock * (1 + META_STEP.knock * full.knock), 6);
+    expect(maxed.stats.regen).toBeCloseTo(META_STEP.regen * full.regen, 6);
+    expect(maxed.stats.gemHeal).toBeCloseTo(META_STEP.gemheal * full.gemheal, 6);
+    expect(maxed.stats.guard).toBe(base.stats.guard);
+    expect(maxed.rerolls).toBe(full.reroll);
+    expect(maxed.loan).toBeNull();
+    expect(maxed.timers).toEqual(base.timers);
+  });
+  it('restore ATP on a level-up, never past the maximum and never without the upgrade', () => {
+    const plain = createGame(5);
+    chooseCard(plain, 0);
+    plain.player.hp = 10;
+    addXp(plain, xpNeeded(plain.level) + 1, true);
+    expect(plain.player.hp).toBe(10);
+
+    const w = createGame(5, { ...emptyMeta(), levelheal: 3 });
+    chooseCard(w, 0);
+    w.player.hp = 10;
+    addXp(w, xpNeeded(w.level) + 1, true);
+    expect(w.player.hp).toBe(10 + META_STEP.levelheal * 3);
+
+    const near = createGame(5, { ...emptyMeta(), levelheal: 5 });
+    chooseCard(near, 0);
+    near.player.hp = hpMax(near) - 1;
+    addXp(near, xpNeeded(near.level) + 1, true);
+    expect(near.player.hp).toBe(hpMax(near));
+  });
   it('keeps a run sane when handed incomplete or hostile upgrade levels', () => {
     const odd = createGame(3, { damage: 2 } as never);
     expect(Number.isFinite(odd.stats.maxHp)).toBe(true);

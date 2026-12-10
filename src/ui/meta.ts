@@ -1,22 +1,37 @@
-import { emptyMeta, META_DEFS, metaCost, sanitizeMeta, type MetaDef, type MetaId, type MetaLevels } from '../sim/index.ts';
+import { emptyMeta, META_DEFS, META_LINES, META_STEP, metaCost, sanitizeMeta, type MetaDef, type MetaId, type MetaLevels, type MetaLine } from '../sim/index.ts';
+import { ICONS } from './text.ts';
 
 const KEY = 'coo.meta';
 
-const LINES: Record<MetaDef['line'], string> = {
-  immune: '功能強化',
-  fitness: '馬達強化',
-  alert: '品質管控',
+/** Total levels on offer, for the progress tally. */
+export const META_TOTAL = META_DEFS.reduce((sum, d) => sum + d.max, 0);
+
+const LINES: Record<MetaLine, { name: string; note: string }> = {
+  function: { name: '功能強化', note: '武器的輸出與控場' },
+  metabolism: { name: '代謝強化', note: '生存、機動與回復' },
+  uptake: { name: '攝取吸收', note: '經驗與養分的取得' },
+  quality: { name: '品質管控', note: '只買資訊與選擇，不減免任何代價' },
 };
 
-const TEXT: Record<MetaId, { title: string; body: (lv: number) => string }> = {
-  damage: { title: '強化標靶辨識', body: (lv) => `所有武器傷害 +${3 * lv}%` },
-  area: { title: '擴大作用範圍', body: (lv) => `武器範圍 +${3 * lv}%` },
-  xp: { title: '提高吸收效率', body: (lv) => `獲得的經驗值 +${4 * lv}%` },
-  cooldown: { title: '縮短週轉時間', body: (lv) => `武器與勤務冷卻 -${100 - Math.round(Math.pow(0.98, lv) * 100)}%` },
-  maxhp: { title: '擴充 ATP 儲備', body: (lv) => `最大 ATP +${8 * lv}` },
-  speed: { title: '加快步伐', body: (lv) => `移動速度 +${2 * lv}%` },
-  reroll: { title: '再折疊一次', body: (lv) => `每局可重抽 ${lv} 次升級或細胞決策的卡` },
-  warning: { title: '壓力感測', body: (lv) => `借貸到期倒數提早 ${3 * lv} 秒轉為醒目警示` },
+const pct = (v: number): string => `${Math.round(v * 100)}%`;
+
+const sign = (v: number): string => `+${pct(v)}`;
+
+/** `label` names what changes and `value` is how much it is worth at a level, so a card can show "now to next". */
+const TEXT: Record<MetaId, { title: string; icon: string; label: string; value: (lv: number) => string }> = {
+  damage: { title: '強化標靶辨識', icon: 'damage', label: '所有武器傷害', value: (lv) => sign(META_STEP.damage * lv) },
+  area: { title: '擴大作用範圍', icon: 'area', label: '武器作用範圍', value: (lv) => sign(META_STEP.area * lv) },
+  cooldown: { title: '縮短週轉時間', icon: 'cooldown', label: '武器與勤務冷卻', value: (lv) => `-${100 - Math.round(Math.pow(1 - META_STEP.cooldown, lv) * 100)}%` },
+  knock: { title: '增強推力', icon: 'push', label: '武器與勤務的擊退距離', value: (lv) => sign(META_STEP.knock * lv) },
+  maxhp: { title: '擴充 ATP 儲備', icon: 'maxhp', label: '最大 ATP', value: (lv) => `+${META_STEP.maxhp * lv}` },
+  speed: { title: '加快步伐', icon: 'speed', label: '移動速度', value: (lv) => sign(META_STEP.speed * lv) },
+  regen: { title: '基礎代謝', icon: 'regen', label: '每秒自然回復', value: (lv) => `${(META_STEP.regen * lv).toFixed(2)} ATP` },
+  levelheal: { title: '升級回補', icon: 'advance', label: '每次升級回復', value: (lv) => `${META_STEP.levelheal * lv} ATP` },
+  xp: { title: '提高吸收效率', icon: 'xp', label: '獲得的經驗值', value: (lv) => sign(META_STEP.xp * lv) },
+  magnet: { title: '延伸吸附範圍', icon: 'magnet', label: '經驗結晶的吸附範圍', value: (lv) => sign(META_STEP.magnet * lv) },
+  gemheal: { title: '養分再利用', icon: 'heal', label: '每顆經驗結晶回復', value: (lv) => `${(META_STEP.gemheal * lv).toFixed(2)} ATP` },
+  reroll: { title: '再折疊一次', icon: 'bed', label: '每局可重抽升級或決策的卡', value: (lv) => `${lv} 次` },
+  warning: { title: '壓力感測', icon: 'gauge', label: '借貸到期的醒目警示提早', value: (lv) => `${META_STEP.warning * lv} 秒` },
 };
 
 interface Stored {
@@ -37,6 +52,7 @@ function read(): Stored {
 /** Permanent upgrades and the crystals that buy them, kept in the browser's local storage. */
 export class MetaStore {
   private state: Stored = read();
+  private lastBought: MetaId | null = null;
 
   get crystals(): number {
     return this.state.crystals;
@@ -44,6 +60,11 @@ export class MetaStore {
 
   get levels(): MetaLevels {
     return { ...this.state.levels };
+  }
+
+  /** Levels bought so far, across every upgrade. */
+  get owned(): number {
+    return META_DEFS.reduce((sum, d) => sum + this.state.levels[d.id], 0);
   }
 
   /** Another tab may have saved since this one loaded, so every change starts from what is stored. */
@@ -69,36 +90,58 @@ export class MetaStore {
     return true;
   }
 
+  /** `onChange` runs after a purchase and must call `render` again, which flashes the card that was just bought. */
   render(into: HTMLElement, onChange: () => void): void {
+    const bought = this.lastBought;
+    this.lastBought = null;
     into.replaceChildren();
-    for (const line of Object.keys(LINES) as Array<MetaDef['line']>) {
-      const group = document.createElement('div');
+    for (const line of META_LINES) {
+      const defs = META_DEFS.filter((d) => d.line === line);
+      const group = document.createElement('section');
       group.className = 'metaLine';
-      const h = document.createElement('h3');
-      h.textContent = LINES[line];
-      group.append(h);
-      for (const def of META_DEFS.filter((d) => d.line === line)) {
-        const lv = this.state.levels[def.id];
-        const full = lv >= def.max;
-        const cost = metaCost(lv);
-        const row = document.createElement('button');
-        row.className = 'metaRow';
-        row.disabled = full || this.state.crystals < cost;
-        const body = lv === 0 ? `下一級：${TEXT[def.id].body(1)}` : full ? TEXT[def.id].body(lv) : `${TEXT[def.id].body(lv)}　→　${TEXT[def.id].body(lv + 1)}`;
-        row.innerHTML =
-          `<span class="mt">${TEXT[def.id].title}<small>Lv ${lv} / ${def.max}</small></span>` +
-          `<span class="mb">${body}</span>` +
-          `<span class="mc">${full ? '已滿' : `${cost} 點`}</span>`;
-        row.addEventListener('click', () => {
-          if (this.buy(def.id)) {
-            this.render(into, onChange);
-            onChange();
-          }
-        });
-        group.append(row);
-      }
+      group.dataset.line = line;
+
+      const head = document.createElement('header');
+      head.className = 'metaLineHead';
+      const have = defs.reduce((sum, d) => sum + this.state.levels[d.id], 0);
+      const all = defs.reduce((sum, d) => sum + d.max, 0);
+      head.innerHTML = `<h3>${LINES[line].name}</h3><span class="mSub">${LINES[line].note}</span><span class="mTally">${have} / ${all}</span>`;
+      group.append(head);
+
+      const grid = document.createElement('div');
+      grid.className = 'metaGrid';
+      for (const def of defs) grid.append(this.card(def, onChange, bought === def.id));
+      group.append(grid);
       into.append(group);
     }
+  }
+
+  private card(def: MetaDef, onChange: () => void, flash: boolean): HTMLButtonElement {
+    const text = TEXT[def.id];
+    const lv = this.state.levels[def.id];
+    const full = lv >= def.max;
+    const cost = metaCost(lv);
+    const short = !full && this.state.crystals < cost;
+
+    const effect = full ? `<b>${text.value(lv)}</b>` : `<span>${text.value(lv)}</span><em>→</em><b>${text.value(lv + 1)}</b>`;
+    const tail = full ? '已滿級' : short ? `還差 ${cost - this.state.crystals} 點` : `${cost} 點`;
+    const pips = Array.from({ length: def.max }, (_, k) => `<i${k < lv ? ' class="on"' : ''}></i>`).join('');
+
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `metaCard${full ? ' maxed' : short ? ' short' : ' ready'}${flash ? ' bought' : ''}`;
+    card.setAttribute('aria-disabled', String(full || short));
+    card.innerHTML =
+      `<span class="mHead"><span class="mIcon">${ICONS[text.icon] ?? ''}</span><span class="mName">${text.title}</span><span class="mLv">Lv ${lv}/${def.max}</span></span>` +
+      `<span class="pips" aria-hidden="true">${pips}</span>` +
+      `<span class="mEffect"><small>${text.label}</small><span class="mDelta">${effect}</span></span>` +
+      `<span class="mFoot"><span class="mCost">${tail}</span></span>`;
+    card.addEventListener('click', () => {
+      if (!this.buy(def.id)) return;
+      this.lastBought = def.id;
+      onChange();
+    });
+    return card;
   }
 
   private save(): void {

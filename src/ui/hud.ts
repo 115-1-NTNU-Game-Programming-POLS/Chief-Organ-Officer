@@ -1,4 +1,4 @@
-import { BACKLASH_WARNING, backlashCount, hpMax, LOAN_EXTEND, LOAN_REFUND, LOAN_SIZES, MAX_DUTIES, MAX_WEAPONS, OVERTIME_AT, REGION, regionAt, REST_RADIUS, REST_STAND, weaponSlotsUsed, xpNeeded, type World } from '../sim/index.ts';
+import { BACKLASH_WARNING, backlashCount, hpMax, LOAN_EXTEND, META_STEP, LOAN_REFUND, LOAN_SIZES, MAX_DUTIES, MAX_WEAPONS, OVERTIME_AT, REGION, regionAt, REST_RADIUS, REST_STAND, weaponSlotsUsed, xpNeeded, type World } from '../sim/index.ts';
 import { ADVANCE_TEXT, BOSS_LINES, BOSS_PHASES, buildSummary, cardMarkup, decisionTitle, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, infectionView, LANDMARK_ICONS, LANDMARKS, REGION_TEXT, TERRAIN_LINES, WEAPON_NAMES, type Line } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
@@ -222,7 +222,7 @@ export class Hud {
     const l = w.loan;
     this.debtBox.hidden = !l;
     if (l) {
-      const warn = l.left <= BACKLASH_WARNING + 3 * w.meta.warning;
+      const warn = l.left <= BACKLASH_WARNING + META_STEP.warning * w.meta.warning;
       this.loanName.textContent = `借貸：${decisionTitle(l.id)}`;
       this.debtN.textContent = `${Math.ceil(l.left)} 秒`;
       this.loanFill.style.width = `${Math.max(0, Math.min(100, (l.left / (LOAN_SIZES[l.size].secs + (l.extended ? LOAN_EXTEND : 0))) * 100))}%`;

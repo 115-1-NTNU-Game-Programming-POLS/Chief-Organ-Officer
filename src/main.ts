@@ -8,7 +8,7 @@ import { Hud } from './ui/hud.ts';
 import { TreeView } from './ui/tree.ts';
 import type { TabId } from './ui/treedata.ts';
 import { BestiaryView } from './ui/bestiary.ts';
-import { MetaStore } from './ui/meta.ts';
+import { META_TOTAL, MetaStore } from './ui/meta.ts';
 import { BoardView } from './ui/board.ts';
 import { BOARD_CONFIG } from './net/config.ts';
 import { boardEnabled, byRank, cleanName, NAME_MAX, nameKey, submitRun, type Run } from './net/leaderboard.ts';
@@ -320,7 +320,8 @@ function openMeta(): void {
   show('title', false);
   show('meta', true);
   const draw = (): void => {
-    $('metaCrystals').textContent = `養成點數：${meta.crystals}`;
+    $('metaCrystals').textContent = String(meta.crystals);
+    $('metaTally').textContent = `已強化 ${meta.owned} / ${META_TOTAL} 級`;
     meta.render($('metaRows'), draw);
   };
   draw();
