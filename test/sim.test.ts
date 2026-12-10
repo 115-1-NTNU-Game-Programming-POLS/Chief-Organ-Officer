@@ -845,7 +845,7 @@ describe('duties', () => {
       w.player.invuln = 1;
       stepWorld(w, idle);
       for (let i = 0; i < w.enemies.n; i++) {
-        if (!w.enemies.alive[i] || w.zones.n === 0) continue;
+        if (!w.enemies.alive[i] || w.zones.n === 0 || z.delay[0]! > 0) continue;
         const d = Math.hypot(w.enemies.x[i]! - z.x[0]!, w.enemies.z[i]! - z.z[0]!);
         closest = Math.min(closest, d);
         if (d < z.r[0]! - 0.05) inside++;

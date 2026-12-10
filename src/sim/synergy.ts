@@ -82,15 +82,22 @@ export function synergyHitMul(w: World, i: number, src: string | undefined): num
   return m;
 }
 
-/** Whatever a marking coat kills leaves a digesting net behind where it fell. */
+/** Seconds the autophagosome takes to fly from the walker to where the marked enemy fell. */
+const WRAP_FLIGHT = 0.3;
+
+/** Whatever a marking coat kills leaves a digesting net behind where it fell, thrown there from the walker. */
 export function wrapNet(w: World, x: number, z: number): void {
   const zn = w.zones;
   if (zn.n >= MAX_ZONES || w.synCd[synergyIndex('xeno')]! > 0) return;
   const k = zn.n++;
   zn.kind[k] = 3;
-  zn.x[k] = x; zn.z[k] = z; zn.r[k] = SYN.xeno.radius; zn.life[k] = SYN.xeno.life; zn.delay[k] = 0.1; zn.tick[k] = 0; zn.hp[k] = zn.hpMax[k] = 0;
+  zn.x[k] = x; zn.z[k] = z; zn.r[k] = SYN.xeno.radius; zn.life[k] = SYN.xeno.life; zn.delay[k] = WRAP_FLIGHT; zn.tick[k] = 0; zn.hp[k] = zn.hpMax[k] = 0;
+  zn.ox[k] = w.player.x; zn.oz[k] = w.player.z; zn.fly[k] = WRAP_FLIGHT;
   showSynergy(w, 'xeno', x, z, SYN.xeno.radius, SYN.xeno.every);
 }
+
+/** Seconds the acid takes to fly from the walker to where the lysosome struck. */
+const POOL_FLIGHT = 0.22;
 
 /** Where a lysosome strike landed, a pool of acid keeps working for a few seconds; a pool already there is topped up instead. */
 export function acidPool(w: World, x: number, z: number): void {
@@ -101,7 +108,8 @@ export function acidPool(w: World, x: number, z: number): void {
   if (zn.n >= MAX_ZONES) return;
   const k = zn.n++;
   zn.kind[k] = 5;
-  zn.x[k] = x; zn.z[k] = z; zn.r[k] = SYN.acidify.pool.radius; zn.life[k] = SYN.acidify.pool.life; zn.delay[k] = 0.05; zn.tick[k] = 0; zn.hp[k] = zn.hpMax[k] = 0;
+  zn.x[k] = x; zn.z[k] = z; zn.r[k] = SYN.acidify.pool.radius; zn.life[k] = SYN.acidify.pool.life; zn.delay[k] = POOL_FLIGHT; zn.tick[k] = 0; zn.hp[k] = zn.hpMax[k] = 0;
+  zn.ox[k] = w.player.x; zn.oz[k] = w.player.z; zn.fly[k] = POOL_FLIGHT;
   showSynergy(w, 'acidify', x, z, SYN.acidify.pool.radius, 0.3);
 }
 

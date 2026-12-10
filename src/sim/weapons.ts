@@ -4,6 +4,14 @@ import { BILE_ENEMY_DAMAGE, BILE_PLAYER_DAMAGE, BILE_TICK, MAX_PROJECTILES, MAX_
 const PLUG_SLOW = 0.6;
 /** Damage, scaled with the enemies' hit points over time, that the barrier deals every half second to what it holds. */
 const PLUG_DAMAGE = 1;
+/** Seconds a plug takes to fly from the walker to the spot ahead of it. */
+const PLUG_FLIGHT = 0.25;
+
+/** Marks zone `k` as thrown from where the walker stands now: it flies for its whole delay. */
+export function thrown(w: World, k: number): void {
+  const z = w.zones;
+  z.ox[k] = w.player.x; z.oz[k] = w.player.z; z.fly[k] = z.delay[k]!;
+}
 import { contactScale, hpScale } from './difficulty.ts';
 import {
   ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, chaperone, CLATHRIN_COAT_SLOW, complement, cortisol, cough, cytokine, ENEMY_DEFS, fever, hasDutyMod, hasMod, inflammation, isStrong, macrophage, MACROPHAGE_NOVA, MACROPHAGE_SHOVE, nets, ORBIT_SHOVE, plug, present,
@@ -132,6 +140,7 @@ function fire(w: World, wp: BaseWeapon): boolean {
         const z = w.zones, k = z.n++;
         z.kind[k] = kind;
         z.x[k] = e.x[best]!; z.z[k] = e.z[best]!; z.r[k] = radius; z.life[k] = life; z.delay[k] = 0.45; z.tick[k] = 0; z.hp[k] = z.hpMax[k] = 0;
+        thrown(w, k);
         pushEvent(w, { t: 'netThrow', x: p.x, z: p.z, tx: z.x[k]!, tz: z.z[k]!, radius, skin });
         placed++;
       }
@@ -217,6 +226,7 @@ function fire(w: World, wp: BaseWeapon): boolean {
         const z = w.zones, k = z.n++;
         z.kind[k] = 4;
         z.x[k] = e.x[best]!; z.z[k] = e.z[best]!; z.r[k] = radius; z.life[k] = life; z.delay[k] = 0.2; z.tick[k] = 0; z.hp[k] = z.hpMax[k] = 0;
+        thrown(w, k);
         pushEvent(w, { t: 'netThrow', x: p.x, z: p.z, tx: z.x[k]!, tz: z.z[k]!, radius, skin });
         placed++;
       }
@@ -374,8 +384,9 @@ export function updateDuties(w: World, dt: number): void {
           const z = w.zones, k = z.n++;
           z.kind[k] = 1;
           z.x[k] = p.x + p.dirX * reach * side; z.z[k] = p.z + p.dirZ * reach * side;
-          z.r[k] = radius; z.life[k] = life; z.delay[k] = 0; z.tick[k] = 0;
+          z.r[k] = radius; z.life[k] = life; z.delay[k] = PLUG_FLIGHT; z.tick[k] = 0;
           z.hp[k] = z.hpMax[k] = s.hp * radius;
+          thrown(w, k);
         }
         fired = true;
         break;
@@ -624,7 +635,10 @@ export function updateZones(w: World, dt: number): void {
   for (let k = z.n - 1; k >= 0; k--) {
     if (z.delay[k]! > 0) {
       z.delay[k] = z.delay[k]! - dt;
-    } else {
+      if (z.delay[k]! <= 0 && z.fly[k]! > 0) pushEvent(w, { t: 'land', x: z.x[k]!, z: z.z[k]!, radius: z.r[k]!, kind: z.kind[k]! });
+    }
+    // A zone starts working on the tick it lands, so a thrown plug never lets an enemy stand inside it for a frame.
+    if (z.delay[k]! <= 0) {
       z.life[k] = z.life[k]! - dt;
       z.tick[k] = z.tick[k]! - dt;
       const strike = z.tick[k]! <= 0;
@@ -682,6 +696,7 @@ export function updateZones(w: World, dt: number): void {
         z.kind[k] = z.kind[last]!;
         z.x[k] = z.x[last]!; z.z[k] = z.z[last]!; z.r[k] = z.r[last]!; z.life[k] = z.life[last]!;
         z.delay[k] = z.delay[last]!; z.tick[k] = z.tick[last]!; z.hp[k] = z.hp[last]!; z.hpMax[k] = z.hpMax[last]!;
+        z.ox[k] = z.ox[last]!; z.oz[k] = z.oz[last]!; z.fly[k] = z.fly[last]!;
       }
     }
   }

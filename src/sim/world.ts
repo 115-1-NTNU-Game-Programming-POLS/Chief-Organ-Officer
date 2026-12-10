@@ -22,6 +22,7 @@ export type SimEvent =
   | { t: 'beam'; x: number; z: number; dir: number; range: number; half: number; skin: number }
   | { t: 'ring'; x: number; z: number; radius: number; skin: number; source: 'inflammation' | 'protonpump' }
   | { t: 'netThrow'; x: number; z: number; tx: number; tz: number; radius: number; skin: number }
+  | { t: 'land'; x: number; z: number; radius: number; kind: number }
   | { t: 'shot'; x: number; z: number; skin: number }
   | { t: 'hit'; x: number; z: number; marked: boolean; immune: boolean }
   | { t: 'kill'; x: number; z: number; type: number }
@@ -174,6 +175,10 @@ export interface Zones {
   /** Strength left in a plug, and what it started with; every other kind leaves both at 0. */
   hp: Float32Array;
   hpMax: Float32Array;
+  /** Where a thrown zone left the walker, and how long its flight lasts; it lands, and starts working, when `delay` runs out. `fly` is 0 for a zone nobody threw. */
+  ox: Float32Array;
+  oz: Float32Array;
+  fly: Float32Array;
 }
 
 export interface Reforms {
@@ -442,7 +447,7 @@ export function createWorld(seed: number): World {
       targetUid: new Uint32Array(p), lastUid: new Uint32Array(p),
     },
     trail: { n: 0, x: new Float32Array(TRAIL_CAP), z: new Float32Array(TRAIL_CAP), r: new Float32Array(TRAIL_CAP), life: new Float32Array(TRAIL_CAP), lastX: 0, lastZ: 0 },
-    zones: { n: 0, kind: new Uint8Array(z), x: new Float32Array(z), z: new Float32Array(z), r: new Float32Array(z), life: new Float32Array(z), delay: new Float32Array(z), tick: new Float32Array(z), hp: new Float32Array(z), hpMax: new Float32Array(z) },
+    zones: { n: 0, kind: new Uint8Array(z), x: new Float32Array(z), z: new Float32Array(z), r: new Float32Array(z), life: new Float32Array(z), delay: new Float32Array(z), tick: new Float32Array(z), hp: new Float32Array(z), hpMax: new Float32Array(z), ox: new Float32Array(z), oz: new Float32Array(z), fly: new Float32Array(z) },
     reforms: { n: 0, time: new Float32Array(r), x: new Float32Array(r), z: new Float32Array(r), type: new Uint8Array(r) },
     blasts: { n: 0, x: new Float32Array(MAX_BLASTS), z: new Float32Array(MAX_BLASTS), r: new Float32Array(MAX_BLASTS), time: new Float32Array(MAX_BLASTS), dmg: new Float32Array(MAX_BLASTS), fromX: new Float32Array(MAX_BLASTS), fromZ: new Float32Array(MAX_BLASTS) },
     boss: { active: false, uid: 0, variant: 0, defeated: 0, maxHp: 1, hp: 1, phase: 0, blastClock: 0, attack: 0, laser: null, summonClock: 0, nextAt: BOSS_FIRST_AT },

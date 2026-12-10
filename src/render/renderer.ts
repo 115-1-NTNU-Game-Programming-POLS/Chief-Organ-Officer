@@ -10,7 +10,7 @@ import { createMitochondrion, STATION_MODELS } from './organelle.ts';
 import { createAvatar, type Avatar } from './avatar.ts';
 import { createContactShadow, Membrane } from './cellscape.ts';
 import { DualBloomPass } from './dualbloom.ts';
-import { Fx, LANDMARK_COLORS, SYNERGY_LOOK, skinColor } from './fx.ts';
+import { Fx, LANDMARK_COLORS, SYNERGY_LOOK, skinColor, type Rgb } from './fx.ts';
 import { createHazardLayer } from './hazard.ts';
 import { createInstancedLayer, type InstancedLayer } from './instanced.ts';
 import { createSpectacleGround } from './spectacle-ground.ts';
@@ -244,6 +244,22 @@ export class GameRenderer {
   handleEvents(events: readonly SimEvent[]): void {
     this.fx.handle(events);
     this.terrain.handle(events);
+    for (const e of events) {
+      if (e.t !== 'land') continue;
+      const c = this.zoneTint(e.kind);
+      this.fx.emit(e.x, 0.3, e.z, this.fx.reduceFlash ? 7 : 16, 4.5, 0.42, 0.24, c, 0.9, 1.5);
+      this.fx.ring(e.x, e.z, e.radius * 1.15, 0.32, c);
+    }
+  }
+
+  /** Colours of the zones the walker throws, kept from the last frame so that a landing can be coloured before the next one. */
+  private readonly tints = { net: [0.35, 0.8, 1.0] as Rgb, leash: [0.95, 0.85, 0.35] as Rgb };
+
+  private zoneTint(kind: number): Rgb {
+    if (kind === 4) return this.tints.leash;
+    if (kind === 1) return [1.0, 0.28, 0.4];
+    if (kind === 5) return [0.85, 1.0, 0.25];
+    return this.tints.net;
   }
 
   render(w: World, alpha: number, dt: number, time: number): void {
@@ -470,6 +486,24 @@ export class GameRenderer {
         }
       }
     }
+    // A thrown zone is a glowing glob on an arc from where it left the walker, with a short trail, until it lands.
+    const zn = w.zones;
+    for (let i = 0; i < zn.n; i++) {
+      const fly = zn.fly[i]!;
+      if (fly <= 0 || zn.delay[i]! <= 0) continue;
+      const c = this.zoneTint(zn.kind[i]!);
+      const ox = zn.ox[i]!, oz = zn.oz[i]!, tx = zn.x[i]!, tz = zn.z[i]!;
+      const lob = Math.min(4.2, 1.3 + Math.hypot(tx - ox, tz - oz) * 0.2);
+      const head = THREE.MathUtils.clamp(1 - (zn.delay[i]! - alpha * DT) / fly, 0, 1);
+      for (let j = 4; j >= 0; j--) {
+        const f = head - j * 0.06;
+        if (f < 0) continue;
+        const y = 0.9 * (1 - f) + 0.2 * f + lob * 4 * f * (1 - f);
+        const x = ox + (tx - ox) * f, z = oz + (tz - oz) * f, k = 1 - j / 5;
+        put(x, y, z, (j === 0 ? 2.4 : 1.5) * k, c[0] * k, c[1] * k, c[2] * k, 2);
+        if (j === 0) put(x, y, z, 0.8, 1.0, 1.0, 1.0, 0);
+      }
+    }
     const sh = w.shots;
     for (let i = 0; i < sh.n; i++) {
       put(sh.x[i]!, 0.7, sh.z[i]!, 1.2 * sh.power[i]!, 0.5, 1.0, 0.2, 2);
@@ -502,7 +536,9 @@ export class GameRenderer {
     const z = w.zones;
     const netColor = skinColor(w.weapons.find((x) => x.id === 'nets')?.skin ?? 0, [0.35, 0.8, 1.0]);
     const leashColor = skinColor(w.weapons.find((x) => x.id === 'tetherin')?.skin ?? 0, [0.95, 0.85, 0.35]);
+    this.tints.net = netColor; this.tints.leash = leashColor;
     for (let i = 0; i < z.n; i++) {
+      if (z.fly[i]! > 0 && z.delay[i]! > 0) continue;
       const life = z.life[i]!;
       const prog = life > 0.8 ? 0.2 : 0.2 + 0.8 * (1 - life / 0.8);
       if (z.kind[i] === 2) continue;

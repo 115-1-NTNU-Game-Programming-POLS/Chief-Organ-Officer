@@ -261,14 +261,9 @@ export class Fx {
           this.shake = Math.max(this.shake, 0.12 * rf);
           break;
         }
-        case 'netThrow': {
-          const steps = 6;
-          for (let s = 1; s <= steps; s++) {
-            const f = s / steps;
-            this.emit(e.x + (e.tx - e.x) * f, 0.9 - 0.5 * f, e.z + (e.tz - e.z) * f, 1, 0.5, 0.25, 0.2, skinColor(e.skin, [0.4, 0.8, 1.0]), 0.3);
-          }
+        case 'netThrow':
+          this.emit(e.x, 0.9, e.z, 4, 2.2, 0.25, 0.2, skinColor(e.skin, [0.4, 0.8, 1.0]), 0.6);
           break;
-        }
         case 'shot':
           this.emit(e.x, 0.8, e.z, 3, 3, 0.2, 0.18, skinColor(e.skin, [0.5, 1.0, 0.8]));
           break;
