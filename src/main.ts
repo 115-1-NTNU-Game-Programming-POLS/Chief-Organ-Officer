@@ -251,11 +251,21 @@ const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(don
 function refreshBoardButton(): void {
   const on = boardEnabled();
   $('boardOpen').hidden = !on;
-  $('cloud').hidden = !on;
-  $('cState').hidden = !on;
-  $('saveHelp').hidden = !on;
+  $('saveOpen').hidden = !on;
 }
 refreshBoardButton();
+
+for (const [opener, dialog] of [['saveOpen', 'saveDialog'], ['settingsOpen', 'settingsDialog']] as const) {
+  const box = $<HTMLDialogElement>(dialog);
+  $(opener).addEventListener('click', () => box.showModal());
+  box.querySelector('[data-close]')!.addEventListener('click', () => box.close());
+  // A click on the backdrop lands on the dialog itself, outside its content box.
+  box.addEventListener('click', (ev) => {
+    const r = box.getBoundingClientRect();
+    if (ev.target === box && (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom)) box.close();
+  });
+}
+$<HTMLDialogElement>('saveDialog').addEventListener('close', () => { setArmed(null); cloudNote(''); });
 
 function prepareUpload(): void {
   reportSerial++;
@@ -321,6 +331,7 @@ refreshPending = (): void => {
   const name = session?.name ?? (cleanName(cloudName.value) || myName);
   const pending = boardEnabled() && worthOf(meta.snapshot()) > 0 && (name === '' || !cloud.isSynced(name));
   $('cPending').hidden = !pending;
+  $('cPendingNote').hidden = !pending;
   $('cSave').classList.toggle('pending', pending);
 };
 refreshPending();
@@ -593,6 +604,8 @@ const typing = (target: EventTarget | null): boolean =>
 
 addEventListener('keydown', (ev) => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey || typing(ev.target)) return;
+  // An open dialog handles its own keys, Esc included.
+  if (document.querySelector('dialog[open]')) return;
   const k = ev.key.toLowerCase();
   if (referenceOpen) {
     if ((k === 'escape' || (k === 't' && referenceOpen === 'tree') || (k === 'g' && referenceOpen === 'forge')) && !ev.repeat) {

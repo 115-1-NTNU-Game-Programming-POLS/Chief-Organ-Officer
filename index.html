@@ -78,57 +78,61 @@
         </div>
       </div>
 
-      <section class="home-save" aria-labelledby="saveTitle">
-        <div class="save-head">
-          <h2 id="saveTitle">我的進度</h2>
-          <p class="save-stats">
-            <span>養成點數 <b id="crystals">0</b></span>
-            <span>最長存活 <b id="best">尚無紀錄</b></span>
-          </p>
-          <button id="saveHelp" type="button" class="textbtn" popovertarget="saveWhy" hidden>存檔怎麼運作？</button>
-          <p id="cState" class="save-state" hidden></p>
-          <p id="cPending" class="save-pending" role="status" hidden>有尚未存到雲端的進度，記得按「儲存存檔」。</p>
-        </div>
-        <form id="cloud" class="save-form" aria-label="雲端存檔" hidden>
-          <div class="save-fields">
-            <div class="field">
-              <label for="cName">暱稱</label>
-              <input id="cName" name="nickname" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" />
-            </div>
-            <div class="field">
-              <label for="cPass">密語</label>
-              <input id="cPass" name="passphrase" type="password" autocomplete="current-password" enterkeyhint="done" />
-            </div>
-            <div class="save-actions">
-              <button id="cLoad" type="submit" class="ghost">讀取存檔</button>
-              <button id="cSave" type="button" class="ghost">儲存存檔</button>
-              <button id="cOut" type="button" class="textbtn" hidden>登出</button>
-            </div>
-          </div>
-          <p id="cNote" class="save-note" role="status" aria-live="polite"></p>
-        </form>
-        <div id="saveWhy" class="save-why" popover>
-          <h3>雲端存檔怎麼運作</h3>
-          <p>養成點數、能力養成與技能精通可以存到雲端，換瀏覽器或電腦也能接著玩。</p>
-          <p>密語只用來在你的瀏覽器裡產生簽章，不會送出；沒有簽章的人無法覆寫你的暱稱與存檔。</p>
-          <p>存檔內容是公開的。密語忘記了沒有人能幫你找回，請取一個別人猜不到的。</p>
-          <p>登入之後，每局結束與關閉能力養成、技能樹時會自動存檔。</p>
-        </div>
-      </section>
-
-      <footer class="home-foot">
-        <p class="keys">
-          <span>選角 <kbd>←</kbd><kbd>→</kbd> <kbd>1</kbd><kbd>2</kbd></span>
-          <span>移動 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向鍵</span>
-          <span>暫停 <kbd>Esc</kbd></span>
-          <span>技能樹 <kbd>T</kbd></span>
+      <div class="home-bar">
+        <p class="save-stats">
+          <span>養成點數 <b id="crystals">0</b></span>
+          <span>最長存活 <b id="best">尚無紀錄</b></span>
         </p>
-        <div class="opts">
-          <label class="opt"><input type="checkbox" id="reduce" /> 減少閃光與震動</label>
-          <label class="opt"><input type="checkbox" id="mute" /> 靜音（遊戲中按 M 切換）</label>
+        <div class="bar-actions">
+          <button id="saveOpen" type="button" class="barbtn" aria-haspopup="dialog" hidden>
+            雲端存檔<span id="cState" class="save-state">尚未登入</span><span id="cPending" class="pending-badge" hidden>未存檔</span>
+          </button>
+          <button id="settingsOpen" type="button" class="barbtn" aria-haspopup="dialog">設定與操作</button>
         </div>
-      </footer>
+      </div>
     </div>
+
+    <dialog id="saveDialog" class="sheet" aria-labelledby="saveTitle">
+      <header class="sheet-head">
+        <h2 id="saveTitle">雲端存檔</h2>
+        <button type="button" class="ghost" data-close>關閉</button>
+      </header>
+      <p id="cPendingNote" class="save-pending" hidden>這台瀏覽器有尚未存到雲端的進度。</p>
+      <form id="cloud" class="save-form" aria-label="雲端存檔">
+        <div class="field">
+          <label for="cName">暱稱</label>
+          <input id="cName" name="nickname" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" />
+        </div>
+        <div class="field">
+          <label for="cPass">密語</label>
+          <input id="cPass" name="passphrase" type="password" autocomplete="current-password" enterkeyhint="done" />
+        </div>
+        <div class="save-actions">
+          <button id="cLoad" type="submit" class="ghost">讀取存檔</button>
+          <button id="cSave" type="button" class="ghost">儲存存檔</button>
+          <button id="cOut" type="button" class="textbtn" hidden>登出</button>
+        </div>
+        <p id="cNote" class="save-note" role="status" aria-live="polite"></p>
+      </form>
+    </dialog>
+
+    <dialog id="settingsDialog" class="sheet" aria-labelledby="settingsTitle">
+      <header class="sheet-head">
+        <h2 id="settingsTitle">設定與操作</h2>
+        <button type="button" class="ghost" data-close>關閉</button>
+      </header>
+      <div class="opts">
+        <label class="opt"><input type="checkbox" id="reduce" /> 減少閃光與震動</label>
+        <label class="opt"><input type="checkbox" id="mute" /> 靜音（遊戲中按 M 切換）</label>
+      </div>
+      <h3>操作</h3>
+      <dl class="keys">
+        <dt>移動</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向鍵</dd>
+        <dt>選角</dt><dd><kbd>←</kbd><kbd>→</kbd> 換家族，<kbd>1</kbd><kbd>2</kbd> 選成員</dd>
+        <dt>暫停</dt><dd><kbd>Esc</kbd></dd>
+        <dt>技能樹</dt><dd><kbd>T</kbd></dd>
+      </dl>
+    </dialog>
   </section>
 
   <section id="meta" class="overlay" hidden>
