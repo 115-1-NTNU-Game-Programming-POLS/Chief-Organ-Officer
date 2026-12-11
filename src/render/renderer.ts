@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import {
-  activeFights, ADVANCE_DEF, BOSS_LASER_WARNING, SYNERGY_IDS, CELL_RADIUS, CHARACTER_DEFS, chromosomeAt, pressPath, SPEC, SPECTACLE_KINDS, CHARACTER_IDS, DT, EnemyType, HELPER_RADIUS, hasMod, LANDMARK_LIFE, LANDMARK_MAX, LANDMARK_RADIUS, LANES, protonpump, REST_STAND, stepsOf, type CharacterId, type SimEvent, type World,
+  activeFights, ADVANCE_DEF, BOSS_LASER_WARNING, SYNERGY_IDS, CELL_RADIUS, CHARACTER_DEFS, chromosomeAt, pressPath, SPEC, SPECTACLE_KINDS, CHARACTER_IDS, DT, EnemyType, HELPER_RADIUS, isBossType, PRION, hasMod, LANDMARK_LIFE, LANDMARK_MAX, LANDMARK_RADIUS, LANES, protonpump, REST_STAND, stepsOf, type CharacterId, type SimEvent, type World,
 } from '../sim/index.ts';
 import { barrelAngle, isOrbit, orbitBaseHit, orbitHit, orbitRings, orbitSpin } from '../sim/orbit.ts';
 import { createMitochondrion, STATION_MODELS } from './organelle.ts';
@@ -33,7 +33,10 @@ const CYTOPLASM_PARTICLES = 70;
 const CYTOPLASM_DYES = [[0.09, 0.27, 0.29], [0.27, 0.13, 0.21]] as const;
 const hash01 = (n: number): number => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
 const ORBIT_TINT = { proteasome: [1.0, 0.78, 0.4], peroxisome: [0.4, 0.95, 1.0], clathrin: [0.7, 1.0, 0.45] } as const;
-const ENEMY_SIZE = [2.0, 1.7, 1.9, 2.5, 3.0, 7.0, 2.1, 2.7, 2.4, 2.7, 3.0, 2.7] as const;
+const ENEMY_SIZE = [2.0, 1.7, 1.9, 2.5, 3.0, 7.0, 2.1, 2.7, 2.4, 2.7, 3.0, 2.7, 6.2, 6.4] as const;
+const LANE_COLOR = [1.0, 0.38, 0.8] as const;
+const LASH_COLOR = [0.72, 1.0, 0.36] as const;
+const MISFOLD_COLOR = [0.78, 0.4, 1.0] as const;
 
 function noiseNormalMap(size: number): THREE.DataTexture {
   const hash = (x: number, y: number, seed: number): number => {
@@ -120,6 +123,7 @@ export class GameRenderer {
   private lastZ = NaN;
   private readonly cam = new THREE.Vector3();
   private bossUid = -1;
+  private readonly bossOrder: number[] = [];
   private bossPhase = -1;
   private bossPhaseTime = 2;
   private scale = 1;
@@ -378,7 +382,8 @@ export class GameRenderer {
   }
 
   private updateBoss(w: World, dt: number): void {
-    const boss = activeFights(w)[0];
+    // The shared uniform drives the giant virus's capsid only; the later bosses animate from their own state.
+    const boss = activeFights(w).find((f) => f.kind === 'virus');
     if (!boss) { this.bossPhase = -1; return; }
     if (boss.uid !== this.bossUid || boss.phase !== this.bossPhase) {
       this.bossUid = boss.uid;
@@ -395,18 +400,20 @@ export class GameRenderer {
     const e = w.enemies;
     const L = this.enemyLayer;
     const pos = L.arrays.iPos!, st = L.arrays.iState!;
-    let n = 0, boss = -1;
-    // The boss capsid covers the ordinary crowd, while the hazard layer still paints over both.
-    for (let index = 0; index <= e.n; index++) {
-      const i = index === e.n ? boss : index;
-      if (i < 0 || !e.alive[i]) continue;
-      if (index < e.n && e.type[i] === EnemyType.Boss) { boss = i; continue; }
+    let n = 0;
+    const bosses = this.bossOrder;
+    bosses.length = 0;
+    // Bosses cover the ordinary crowd, while the hazard layer still paints over both.
+    for (let index = 0; index < e.n + bosses.length; index++) {
+      const i = index < e.n ? index : bosses[index - e.n]!;
+      if (!e.alive[i]) continue;
+      if (index < e.n && isBossType(e.type[i]!)) { bosses.push(i); continue; }
       const o = n * 4;
       pos[o] = e.px[i]! + (e.x[i]! - e.px[i]!) * alpha;
       pos[o + 1] = e.pz[i]! + (e.z[i]! - e.pz[i]!) * alpha;
       pos[o + 2] = (ENEMY_SIZE[e.type[i]!] ?? 1.5) * e.power[i]!;
       pos[o + 3] = e.type[i]!;
-      if (e.type[i] === EnemyType.Boss) this.fx.bossPosition.set(pos[o]!, pos[o + 1]!);
+      if (index >= e.n) this.fx.bossPosition.set(pos[o]!, pos[o + 1]!);
       st[o] = e.flash[i]!;
       st[o + 1] = e.mark[i]!;
       st[o + 2] = e.stun[i]! > 0 ? -e.stun[i]! : e.slow[i]!;
@@ -560,6 +567,7 @@ export class GameRenderer {
       ring++;
     }
     this.putSpindleGlow(w, put);
+    this.putBossMoves(w, put);
     if (CHARACTER_DEFS[w.character].run && w.player.run > 0.01) put(11, px, pz, 1.4, 0, 0, w.player.run, 1.0, w.character === 'dnap' ? [0.5, 0.75, 1.0] : [1.0, 0.62, 0.3]);
     if (w.ward > 0) put(10, w.player.x, w.player.z, 1.9, 0, 0, 0, 1.0, [0.45, 0.9, 1.0]);
     if (w.ward > 1) put(10, w.player.x, w.player.z, 2.3, 0, 0, 0, 1.0, [0.45, 0.9, 1.0]);
@@ -578,6 +586,27 @@ export class GameRenderer {
     }
     L.setCount(n);
     L.commit();
+  }
+
+  /** The prion's lane and misfolding ring and the giant bacterium's lash, drawn from the same numbers the simulation tests. */
+  private putBossMoves(w: World, put: (kind: number, x: number, z: number, r: number, dir: number, half: number, prog: number, k: number, c: readonly number[]) => void): void {
+    const e = w.enemies;
+    for (const f of activeFights(w)) {
+      const m = f.move;
+      if (m?.kind === 'charge' && m.stage !== 'rest') {
+        const hl = m.length * 0.5;
+        const aiming = m.stage === 'aim';
+        put(22, m.x + m.dx * hl, m.z + m.dz * hl, hl + m.half, Math.atan2(m.dz, m.dx), m.half, aiming ? 1 - m.time / m.full : 1, aiming ? 1 : 0.35, LANE_COLOR);
+      } else if (m?.kind === 'lash') {
+        put(23, m.x, m.z, m.length, Math.atan2(m.dz, m.dx), m.half, 1 - m.time / m.full, 1, LASH_COLOR);
+      }
+      if (f.misfold <= 0) continue;
+      for (let i = 0; i < e.n; i++) {
+        if (e.uid[i] !== f.uid || !e.alive[i]) continue;
+        put(24, e.x[i]!, e.z[i]!, PRION.pulseRadius * e.power[i]!, 0, 0, 1 - f.misfold / PRION.pulseWarn, 1, MISFOLD_COLOR);
+        break;
+      }
+    }
   }
 
   private putSpindleGlow(w: World, put: (kind: number, x: number, z: number, r: number, dir: number, half: number, prog: number, k: number, c: readonly number[]) => void): void {

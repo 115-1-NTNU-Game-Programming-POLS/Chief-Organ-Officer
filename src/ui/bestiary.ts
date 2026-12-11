@@ -1,6 +1,8 @@
 import { EnemyPortrait } from '../render/enemy-portrait.ts';
-import { EnemyType, type EnemyTypeId } from '../sim/index.ts';
-import { BOSS_FIRST_HP, BOSS_GUIDE, BOSS_REWARD, ENEMY_CATALOG } from './enemydata.ts';
+import { EnemyType, isBossType, type BossKind, type EnemyTypeId } from '../sim/index.ts';
+import { BOSS_FIRST_HP, BOSS_GUIDES, BOSS_REWARD, ENEMY_CATALOG, laterBossHp } from './enemydata.ts';
+
+const KIND_OF: Partial<Record<number, BossKind>> = { [EnemyType.Boss]: 'virus', [EnemyType.Prion]: 'prion', [EnemyType.Fission]: 'fission' };
 
 type Entry = (typeof ENEMY_CATALOG)[number];
 const NUMBER = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 2 });
@@ -27,15 +29,17 @@ function stats(entry: Entry): HTMLElement {
   }
   const note = entry.id === EnemyType.Boss
     ? '生命、移速與接觸傷害隨出戰時間成長。首次登場有 ' + NUMBER.format(BOSS_FIRST_HP) + ' 點生命。'
-    : '生命、移速與接觸傷害會隨出戰時間成長。';
+    : isBossType(entry.id)
+      ? '生命、移速與接觸傷害隨出戰時間成長。最早在第二隻 Boss 時登場，約有 ' + NUMBER.format(laterBossHp(entry.id)) + ' 點生命。'
+      : '生命、移速與接觸傷害會隨出戰時間成長。';
   section.append(element('h4', '', '基礎數值'), list, element('p', 'enemy-stat-note', note));
   return section;
 }
 
-function bossStages(): HTMLElement {
+function bossStages(kind: BossKind): HTMLElement {
   const section = element('section', 'enemy-boss-guide');
   const stages = element('ol', 'enemy-phases');
-  for (const [i, phase] of BOSS_GUIDE.entries()) {
+  for (const [i, phase] of BOSS_GUIDES[kind].entries()) {
     const stage = element('li');
     const number = element('span', 'enemy-phase-step', String(i + 1));
     number.setAttribute('aria-hidden', 'true');
@@ -78,9 +82,10 @@ function tactics(entry: Entry): HTMLElement {
 }
 
 const GROUP_LABEL = { bacterial: '細菌類，細菌感染時更常見', viral: '病毒類，病毒感染時更常見', neutral: '不屬於細菌或病毒，與感染類型無關' } as const;
+const BOSS_GROUP_LABEL = { bacterial: '細菌類，出場與生命不受感染類型影響', viral: '病毒類，出場時間不受感染類型影響', neutral: '不屬於細菌或病毒，與感染類型無關' } as const;
 
-/** The boss comes on its own clock, so an infection does not make it more common even though it is a virus. */
-const groupLabel = (id: number, group: keyof typeof GROUP_LABEL): string => (id === EnemyType.Boss ? '病毒類，出場時間不受感染類型影響' : GROUP_LABEL[group]);
+/** Bosses come on their own clock, so an infection makes none of them more common, whatever group it belongs to. */
+const groupLabel = (id: number, group: keyof typeof GROUP_LABEL): string => (isBossType(id) ? BOSS_GROUP_LABEL : GROUP_LABEL)[group];
 
 export class BestiaryView {
   private readonly list: HTMLElement;
@@ -149,7 +154,8 @@ export class BestiaryView {
     hero.append(heading, this.canvas);
 
     this.panel.replaceChildren(hero, stats(entry));
-    if (id === EnemyType.Boss) this.panel.append(bossStages());
+    const kind = KIND_OF[id];
+    if (kind) this.panel.append(bossStages(kind));
     this.panel.append(tactics(entry));
     this.panel.scrollTop = 0;
     if (this.portraitUnavailable) return;

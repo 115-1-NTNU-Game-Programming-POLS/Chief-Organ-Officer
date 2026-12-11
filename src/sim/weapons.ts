@@ -16,7 +16,7 @@ import { contactScale, hpScale } from './difficulty.ts';
 import {
   ADRENALINE_TRIGGER, adrenaline, antibody, CAUSE, chaperone, CLATHRIN_COAT_SLOW, complement, cortisol, cough, cytokine, ENEMY_DEFS, fever, hasDutyMod, hasMod, inflammation, isStrong, macrophage, MACROPHAGE_NOVA, MACROPHAGE_SHOVE, nets, ORBIT_SHOVE, plug, present,
   PLUG_WALL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, summon, gbp, GBP_PIERCE, GBP_REACH, TETHER, tetherin, EnemyType,
-  stepsOf, type BaseWeaponId, type DutyId, type DutyModId, type ModId, type StrongWeaponId, type Steps,
+  stepsOf, isBossType, type BaseWeaponId, type DutyId, type DutyModId, type ModId, type StrongWeaponId, type Steps,
 } from './data.ts';
 import { damageEnemy, hurtPlayer, pushEvent } from './combat.ts';
 import { calciumRing, chainPulse, fusionBurst } from './combos.ts';
@@ -616,7 +616,7 @@ export function updateProjectiles(w: World, dt: number): void {
 }
 
 /** A leash is thrown only at viruses, and the giant virus is too big to be held (it still takes the beats of a leash laid next to it). */
-const leashable = (type: number): boolean => ENEMY_DEFS[type]!.group === 'viral' && type !== EnemyType.Boss;
+const leashable = (type: number): boolean => ENEMY_DEFS[type]!.group === 'viral' && !isBossType(type);
 
 /** What one beat of a leash deals: the weapon's own numbers, since a zone carries none. */
 function leashDamage(w: World): number {
@@ -668,7 +668,7 @@ export function updateZones(w: World, dt: number): void {
         }
         if (leash) {
           if (ENEMY_DEFS[e.type[i]!]!.group !== 'viral') continue;
-          if (e.type[i] !== EnemyType.Boss) e.pin[i] = Math.max(e.pin[i]!, TETHER.pin);
+          if (!isBossType(e.type[i]!)) e.pin[i] = Math.max(e.pin[i]!, TETHER.pin);
           if (strike) damageEnemy(w, i, leashDamage(w), { src: 'tetherin', area: true });
           if (strike && e.alive[i] && synOn(w, 'tether')) e.mark[i] = Math.max(e.mark[i]!, SYN.tether.mark * w.stats.markDuration);
           continue;

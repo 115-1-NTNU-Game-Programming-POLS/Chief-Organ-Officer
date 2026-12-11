@@ -8,9 +8,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-/** Gzipped bytes allowed per file type. Three.js alone is about 150 kB gzipped; the script was 255 kB before the endgame forge, masteries and signed saves, and the limit moved with them. */
+/** Gzipped bytes allowed per file type. Three.js alone is about 150 kB gzipped; the script was 255 kB before the endgame forge, masteries and signed saves, and 274 kB before the prion and giant bacterium bosses; the limit moved with them. */
 export const BUDGET: Readonly<Record<string, number>> = {
-  '.js': 275 * 1024,
+  '.js': 285 * 1024,
   '.css': 20 * 1024,
   '.html': 20 * 1024,
 };

@@ -1,5 +1,5 @@
 import { CELL_RADIUS } from './config.ts';
-import { EnemyType } from './data.ts';
+import { EnemyType, isBossType } from './data.ts';
 import { pushEvent } from './combat.ts';
 import { discScale } from './geometry.ts';
 import type { World } from './world.ts';
@@ -16,7 +16,7 @@ export function updateAdvance(w: World, dt: number): void {
   const e = w.enemies, p = w.player, r2 = spec.radius * spec.radius;
   let moved = 0;
   for (let i = 0; i < e.n; i++) {
-    if (!e.alive[i] || e.type[i] === EnemyType.Boss) continue;
+    if (!e.alive[i] || isBossType(e.type[i]!)) continue;
     const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z, q = dx * dx + dz * dz;
     if (q > r2) continue;
     const d = Math.sqrt(q) || 0.01;

@@ -93,6 +93,31 @@ export const BLAST_WARNING = 1.4;
 export const BOSS_LASER_WARNING = 1.16;
 export const BOSS_LASER_LIFE = 0.38;
 
+/**
+ * The prion boss walks at the walker for `chase` seconds (by phase, shortened by its power), then aims a charge for `aim` seconds
+ * down a lane locked on where the walker stood, running `overshoot` past that point at `dashSpeed`. Its later phases chain `chain`
+ * charges with `reaim` seconds between them, and it rests `rest` seconds after the last. Each charge's end leaves `aggregates`
+ * misfolded clumps (an aggregate at `aggregateHp` of its hit points). From its last phase on, every `pulseEvery` seconds a ring of
+ * `pulseRadius` warns for `pulseWarn` seconds and then misfolds up to `pulseMax` enemies inside: their power and hit points grow
+ * by `pulseBoost` and their hit points refill.
+ */
+export const PRION = {
+  chase: [2.6, 2.0, 1.6], chaseFloor: 1.2, aim: 1.15, reaim: 0.6, rest: 1.1, dashSpeed: 30, overshoot: 9, chain: [1, 2, 3],
+  damage: 30, damageStep: 5, aggregates: [1, 1, 2], aggregateHp: 0.35,
+  pulseEvery: 9, pulseWarn: 1.3, pulseRadius: 9, pulseMax: 10, pulseBoost: 1.3,
+} as const;
+/**
+ * The giant bacterium divides when a piece falls to `split` of its hit points, until a piece has divided twice: each half has
+ * `scale` of the parent's power (size, reach and damage) and `childHp` of its full hit points. Pieces walk `pace` times the base
+ * speed by generation, whatever their power. A lash aims for `aim` seconds at a fan `reach` long (times power) and `half` wide on
+ * each side, and is tried whenever the walker is within `reach` plus `slack`; every `spinEvery`th lash of an undivided bacterium is
+ * a full circle `spinReach` long. Lashes come `wait` seconds apart by generation.
+ */
+export const FISSION = {
+  split: 0.5, scale: 0.78, childHp: 0.5, pace: [1, 1.3, 1.65], wait: [3.0, 2.6, 2.3], aim: 0.95,
+  reach: 7.2, half: 0.95, slack: 2.5, spinEvery: 3, spinReach: 6.2, damage: 22, damageStep: 4,
+} as const;
+
 /** Colonies join the mix at this time and burst into small fast cells when killed. */
 export const COLONY_FIRST_AT = 450;
 export const COLONY_CELLS = 3;

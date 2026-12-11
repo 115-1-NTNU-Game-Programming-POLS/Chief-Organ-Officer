@@ -2,7 +2,7 @@ import {
   BOSS_FIRST_AT, DT, MAX_BLASTS, MAX_ENEMIES, MAX_GEMS, MAX_PROJECTILES, MAX_SHOTS, MAX_ZONES, REFORM_CAPACITY, TRAIL_CAP, TERRAIN_FIRST_AT, PLAYER_MAGNET, PLAYER_MAX_HP, PLAYER_SPEED,
   REST_FIRST_AT, LANDMARK_FIRST_AT,
 } from './config.ts';
-import { CAUSE_COUNT, NO_ADVANCE, PERK_IDS, WEAPON_IDS, type AdvanceId, type Card, type CharacterId, type DecisionId, type DutyId, type InfectionId, type PerkId, type ResolvedAdvance, type Stats, type Steps, type WeaponId } from './data.ts';
+import { CAUSE_COUNT, NO_ADVANCE, PERK_IDS, WEAPON_IDS, type AdvanceId, type BossKind, type Card, type CharacterId, type DecisionId, type DutyId, type InfectionId, type PerkId, type ResolvedAdvance, type Stats, type Steps, type WeaponId } from './data.ts';
 import { emptyMastery, type MasteryLevels } from './mastery.ts';
 import { emptyMeta, type MetaLevels } from './meta.ts';
 import { emptySpectacle } from './spectacle.ts';
@@ -28,8 +28,9 @@ export type SimEvent =
   | { t: 'kill'; x: number; z: number; type: number }
   | { t: 'pickup'; x: number; z: number }
   | { t: 'hurt'; x: number; z: number }
-  | { t: 'boss'; variant: number }
-  | { t: 'bossDown'; x: number; z: number; summoned?: boolean }
+  | { t: 'boss'; variant: number; kind: BossKind }
+  | { t: 'bossMove'; x: number; z: number; kind: 'aim' | 'dash' | 'impact' | 'lash' | 'split' | 'misfold'; radius: number; dir: number; half: number }
+  | { t: 'bossDown'; x: number; z: number; summoned?: boolean; kind?: BossKind }
   | { t: 'blast'; x: number; z: number; radius: number }
   | { t: 'bossLaser'; x: number; z: number; stage: 'charge' | 'fire' }
   | { t: 'plugBreak'; x: number; z: number; radius: number }
@@ -206,9 +207,29 @@ export interface BossLaser {
   time: number; damage: number; hitPlayer: boolean; swept: Set<number>;
 }
 
+/**
+ * What a prion or a giant bacterium is doing besides walking. A charge aims down a lane, runs it, then rests; a lash aims a fan of
+ * flagella (a full circle for a spin), then strikes. `time` is the seconds left in the stage and `full` the stage's length.
+ */
+export interface BossMove {
+  kind: 'charge' | 'lash';
+  stage: 'aim' | 'go' | 'rest';
+  time: number;
+  full: number;
+  x: number; z: number; dx: number; dz: number;
+  /** A charge's lane length or a lash's reach. */
+  length: number;
+  /** A charge's lane half width or a lash's half angle. */
+  half: number;
+  /** Charges still to run in this chain, this one included. */
+  left: number;
+  hit: boolean;
+}
+
 /** One boss fight: the scheduled boss and every boss summoned from the forge each carry their own. */
 export interface BossFight {
   uid: number;
+  kind: BossKind;
   /** How strong this boss is; for the scheduled boss it is also the count of bosses that came before it. */
   variant: number;
   maxHp: number;
@@ -219,6 +240,15 @@ export interface BossFight {
   attack: number;
   laser: BossLaser | null;
   summonClock: number;
+  move: BossMove | null;
+  /** Seconds left before a prion's misfolding pulse goes off; 0 when none is coming. */
+  misfold: number;
+  /** How many times a giant bacterium has divided to make this piece. */
+  gen: number;
+  /** The uid of the giant bacterium every piece of a division came from, so the pieces can be shown as one boss. */
+  root?: number;
+  /** A piece of the scheduled boss that divided: the scheduled fight is over only when every such piece is down. */
+  brood?: boolean;
   /** Kill value added when a boss called from the forge goes down; the scheduled boss has none. */
   bounty?: number;
 }
@@ -450,7 +480,7 @@ export function createWorld(seed: number): World {
     zones: { n: 0, kind: new Uint8Array(z), x: new Float32Array(z), z: new Float32Array(z), r: new Float32Array(z), life: new Float32Array(z), delay: new Float32Array(z), tick: new Float32Array(z), hp: new Float32Array(z), hpMax: new Float32Array(z), ox: new Float32Array(z), oz: new Float32Array(z), fly: new Float32Array(z) },
     reforms: { n: 0, time: new Float32Array(r), x: new Float32Array(r), z: new Float32Array(r), type: new Uint8Array(r) },
     blasts: { n: 0, x: new Float32Array(MAX_BLASTS), z: new Float32Array(MAX_BLASTS), r: new Float32Array(MAX_BLASTS), time: new Float32Array(MAX_BLASTS), dmg: new Float32Array(MAX_BLASTS), fromX: new Float32Array(MAX_BLASTS), fromZ: new Float32Array(MAX_BLASTS) },
-    boss: { active: false, uid: 0, variant: 0, defeated: 0, maxHp: 1, hp: 1, phase: 0, blastClock: 0, attack: 0, laser: null, summonClock: 0, nextAt: BOSS_FIRST_AT },
+    boss: { active: false, uid: 0, kind: 'virus', variant: 0, defeated: 0, maxHp: 1, hp: 1, phase: 0, blastClock: 0, attack: 0, laser: null, summonClock: 0, move: null, misfold: 0, gen: 0, nextAt: BOSS_FIRST_AT },
     grid: createGrid(MAX_ENEMIES),
     weapons: [],
     duties: [],

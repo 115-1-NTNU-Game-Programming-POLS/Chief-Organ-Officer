@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bossVolleySize, COUNTER, ENEMY_DEFS, EnemyType, WEAPON_IDS } from '../src/sim/index.ts';
-import { BOSS_FIRST_HP, BOSS_GUIDE, ENEMY_CATALOG } from '../src/ui/enemydata.ts';
-import { BOSS_PHASES, CAUSE_NAMES } from '../src/ui/text.ts';
+import { BOSS_FIRST_HP, BOSS_GUIDES, ENEMY_CATALOG } from '../src/ui/enemydata.ts';
+import { BOSS_KIND_PHASES, BOSS_PHASES, CAUSE_NAMES } from '../src/ui/text.ts';
 
 describe('enemy bestiary', () => {
   it('covers each playable enemy once with the combat stats and in-game name', () => {
@@ -22,7 +22,8 @@ describe('enemy bestiary', () => {
           .map((id) => [id, COUNTER[entry.id]![id]]));
     }
     expect(BOSS_FIRST_HP).toBe(2820);
-    expect(BOSS_GUIDE.map((phase) => phase.name)).toEqual([...BOSS_PHASES]);
-    BOSS_GUIDE.forEach((phase, i) => expect(phase.behavior).toContain(String(bossVolleySize(0, i))));
+    expect(BOSS_GUIDES.virus.map((phase) => phase.name)).toEqual([...BOSS_PHASES]);
+    BOSS_GUIDES.virus.forEach((phase, i) => expect(phase.behavior).toContain(String(bossVolleySize(0, i))));
+    for (const kind of ['prion', 'fission'] as const) expect(BOSS_GUIDES[kind].map((phase) => phase.name)).toEqual([...BOSS_KIND_PHASES[kind]]);
   });
 });

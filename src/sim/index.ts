@@ -11,6 +11,7 @@ export { BOSS_CHROMOSOME_REFILL, CHROMOSOME_BOOST, chromosomeAt, fingerDepth, pr
 export { backlashCount, backlashSize, hpMax } from './loan.ts';
 export { bossAttackWait, bossBlastCount, bossHpFactor, bossVolleySize, summonBosses } from './boss.ts';
 export { activeFights, fightOf } from './fights.ts';
+export { fissionShare } from './boss-kinds.ts';
 export { applyForge, bountyFor, forgeBlock, forgeCost, forgeReady, forgeUnit, refundFor, type ForgeAction } from './endgame.ts';
 export { infectionRate, pickFromWeights, spawnWeights } from './spawnmix.ts';
 export { OVERTIME_AT } from './difficulty.ts';

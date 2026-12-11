@@ -45,7 +45,10 @@ export const ENEMY_COLORS: readonly Rgb[] = [
   [0.7, 0.55, 1.0],
   [0.92, 0.32, 0.55],
   [0.25, 0.85, 0.8],
+  [0.96, 0.36, 0.78],
+  [0.66, 0.93, 0.32],
 ];
+const BOSS_DOWN_COLOR = { virus: [1.0, 0.76, 0.39], prion: [1.0, 0.45, 0.85], fission: [0.72, 1.0, 0.4] } as const;
 
 interface Transient {
   kind: number; // matches the effect IDs in createGroundFxMaterial
@@ -218,8 +221,8 @@ export class Fx {
         case 'bossDown': {
           const x = Number.isFinite(this.bossPosition.x) ? this.bossPosition.x : e.x;
           const z = Number.isFinite(this.bossPosition.y) ? this.bossPosition.y : e.z;
-          const color = [1.0, 0.76, 0.39] as const;
-          if (!this.reduceFlash) this.addTransient({ kind: 13, x, z, radius: 7.6, dir: 0, half: 0, t: 0, dur: 1.15, follow: false, color });
+          const color = BOSS_DOWN_COLOR[e.kind ?? 'virus'];
+          if (!this.reduceFlash && (e.kind ?? 'virus') === 'virus') this.addTransient({ kind: 13, x, z, radius: 7.6, dir: 0, half: 0, t: 0, dur: 1.15, follow: false, color });
           this.emit(x, 0.8, z, this.reduceFlash ? 38 : 90, 9, 1.4, 0.38, color, 1.2, 2);
           this.flashLight(x, z, color, 25, 0.75);
           this.shake = Math.max(this.shake, 0.6 * rf);
@@ -230,6 +233,30 @@ export class Fx {
             this.emit(e.x, 0.85, e.z, this.reduceFlash ? 14 : 34, 8.0, 0.54, 0.31, [1.0, 0.47, 0.34], 1.45, 1.2);
             this.flashLight(e.x, e.z, [1.0, 0.34, 0.22], 31, 0.36);
             this.shake = Math.max(this.shake, 0.8 * rf);
+          }
+          break;
+        case 'bossMove':
+          if (e.kind === 'aim') this.flashLight(e.x, e.z, e.half > 0 ? [0.7, 1.0, 0.35] : [1.0, 0.4, 0.85], 8, 0.3);
+          else if (e.kind === 'dash') {
+            this.emit(e.x, 0.6, e.z, this.reduceFlash ? 10 : 26, 7, 0.45, 0.25, [1.0, 0.45, 0.85], 1.3, 1);
+            this.shake = Math.max(this.shake, 0.3 * rf);
+          } else if (e.kind === 'impact') {
+            this.addTransient({ kind: 12, x: e.x, z: e.z, radius: e.radius * 1.6, dir: 0, half: 0, t: 0, dur: 0.45, follow: false, color: [1.0, 0.4, 0.8] });
+            this.emit(e.x, 0.6, e.z, this.reduceFlash ? 14 : 34, 8, 0.6, 0.3, [1.0, 0.5, 0.85], 1.2, 2);
+            this.flashLight(e.x, e.z, [1.0, 0.35, 0.8], 16, 0.35);
+            this.shake = Math.max(this.shake, 0.45 * rf);
+          } else if (e.kind === 'lash') {
+            this.addTransient({ kind: 1, x: e.x, z: e.z, radius: e.radius, dir: e.dir, half: Math.min(Math.PI, e.half), t: 0, dur: 0.3, follow: false, color: [0.72, 1.0, 0.38] });
+            this.emit(e.x, 0.5, e.z, this.reduceFlash ? 8 : 20, 6, 0.4, 0.22, [0.7, 1.0, 0.4], 1.1, 1);
+            this.shake = Math.max(this.shake, 0.2 * rf);
+          } else if (e.kind === 'split') {
+            this.emit(e.x, 0.8, e.z, this.reduceFlash ? 20 : 54, 8, 0.8, 0.32, [0.7, 1.0, 0.4], 1.3, 2);
+            this.ring(e.x, e.z, e.radius, 0.6, [0.72, 1.0, 0.4]);
+            this.flashLight(e.x, e.z, [0.6, 1.0, 0.35], 20, 0.5);
+            this.shake = Math.max(this.shake, 0.4 * rf);
+          } else {
+            this.addTransient({ kind: 0, x: e.x, z: e.z, radius: e.radius, dir: 0, half: 0, t: 0, dur: 0.6, follow: false, color: [0.8, 0.4, 1.0] });
+            this.flashLight(e.x, e.z, [0.75, 0.35, 1.0], 18, 0.45);
           }
           break;
         case 'blast':

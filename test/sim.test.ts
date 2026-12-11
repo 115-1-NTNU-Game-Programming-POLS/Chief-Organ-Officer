@@ -767,8 +767,8 @@ describe('boss', () => {
   it('never draws a circle wider than the cap, however strong the boss has grown', () => {
     const w = running(12);
     w.time = BOSS_FIRST_AT;
-    w.boss.variant = 12;
     updateBoss(w, DT);
+    w.boss.variant = 12;
     w.enemies.power[bossIndex(w)] = 1.5 ** 4;
     w.boss.attack = 0; w.boss.blastClock = 0;
     updateBoss(w, DT);
@@ -996,7 +996,7 @@ describe('sound', () => {
     expect(perFlood).toBeLessThan(10);
     s.setMuted(true);
     const muted = made.nodes;
-    s.handle([{ t: 'hurt', x: 0, z: 0 }, { t: 'boss', variant: 0 }]);
+    s.handle([{ t: 'hurt', x: 0, z: 0 }, { t: 'boss', variant: 0, kind: 'virus' }]);
     expect(made.nodes).toBe(muted);
   });
 });

@@ -265,6 +265,14 @@ export class Sound {
           this.tone('sawtooth', 55, 40, 1.6, 0.22);
           this.tone('sawtooth', 58, 43, 1.6, 0.16);
           break;
+        case 'bossMove':
+          if (e.kind === 'aim') this.tone('triangle', e.half > 0 ? 160 : 90, e.half > 0 ? 420 : 380, e.half > 0 ? 0.8 : 1.0, 0.09);
+          else if (e.kind === 'dash') { this.burst('lowpass', 400, 2200, 0.35, 0.14); this.tone('sawtooth', 70, 140, 0.35, 0.08); }
+          else if (e.kind === 'impact') { this.tone('sine', 90, 35, 0.4, 0.25); this.burst('lowpass', 900, 100, 0.35, 0.15); }
+          else if (e.kind === 'lash') { this.burst('highpass', 3000, 900, 0.22, 0.1); this.tone('triangle', 300, 120, 0.2, 0.05); }
+          else if (e.kind === 'split') { this.tone('sine', 220, 440, 0.3, 0.1); this.tone('sine', 330, 660, 0.3, 0.08, 0.08); }
+          else { this.tone('sawtooth', 160, 90, 0.6, 0.08); this.tone('sine', 500, 250, 0.5, 0.05); }
+          break;
         case 'bossDown':
           for (const [i, f] of [392, 523, 659, 784, 1047].entries()) this.tone('triangle', f, f, 0.5, 0.1, i * 0.1);
           break;

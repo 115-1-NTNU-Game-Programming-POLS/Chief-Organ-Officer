@@ -1,9 +1,9 @@
 import {
   DESPAWN_DIST, ENEMY_DAMP, ENEMY_SOFT_CAP, HELPER_BOOST, HELPER_MAX, HELPER_RADIUS, HELPER_RANGE_MAX, HELPER_RANGE_MIN, LISTERIA_EVERY,
   LISTERIA_LUNGE, LISTERIA_WIND, MAX_ENEMIES, PLAYER_RADIUS, SALMONELLA_COPY_HP, SALMONELLA_EVERY, SALMONELLA_MAX, SNEEZER_EVERY,
-  SNEEZER_RANGE_MAX, SNEEZER_RANGE_MIN, SPAWN_RING_MAX, SPAWN_RING_MIN, CELL_RADIUS, REFORM_SPAWN_HP_FACTOR,
+  SNEEZER_RANGE_MAX, SNEEZER_RANGE_MIN, SPAWN_RING_MAX, SPAWN_RING_MIN, CELL_RADIUS, REFORM_SPAWN_HP_FACTOR, FISSION,
 } from './config.ts';
-import { ENEMY_DEFS, EnemyType, type EnemyTypeId } from './data.ts';
+import { ENEMY_DEFS, EnemyType, isBossType, type EnemyTypeId } from './data.ts';
 import { burstSize, contactScale, hpScale, spawnRate, speedScale } from './difficulty.ts';
 import { hurtPlayer } from './combat.ts';
 import { fightOf } from './fights.ts';
@@ -28,7 +28,8 @@ export function spawnEnemy(w: World, type: number, x: number, z: number, hpFacto
   const def = ENEMY_DEFS[type]!;
   place(e, i, x, z, true);
   e.vx[i] = 0; e.vz[i] = 0;
-  e.maxHp[i] = e.hp[i] = def.hp * hpScale(w.time) * hpFactor * infectionHp(w.infection, def.group);
+  // A boss's toughness is set by its own schedule, whatever the infection.
+  e.maxHp[i] = e.hp[i] = def.hp * hpScale(w.time) * hpFactor * (isBossType(type) ? 1 : infectionHp(w.infection, def.group));
   e.power[i] = 1;
   e.chromosomes[i] = 0;
   e.type[i] = type;
@@ -65,7 +66,7 @@ function recycleFarthest(w: World, x: number, z: number): void {
   const e = w.enemies, p = w.player;
   let best = -1, bestD = 14 * 14;
   for (let i = 0; i < e.n; i++) {
-    if (!e.alive[i] || e.type[i] === EnemyType.Boss) continue;
+    if (!e.alive[i] || isBossType(e.type[i]!)) continue;
     const dx = e.x[i]! - p.x, dz = e.z[i]! - p.z, d = dx * dx + dz * dz;
     if (d > bestD) { bestD = d; best = i; }
   }
@@ -143,18 +144,22 @@ export function moveEnemies(w: World, dt: number): void {
     const pinned = e.pin[i]! > 0;
     if (pinned) e.pin[i] = e.pin[i]! - dt;
     const def = ENEMY_DEFS[e.type[i]!]!;
+    const boss = isBossType(e.type[i]!);
+    const fight = boss ? fightOf(w, e.uid[i]!) : null;
     const power = e.power[i]!, rate = dt * power * (e.slow[i]! > 0 ? 0.35 : 1);
     let dx = p.x - e.x[i]!, dz = p.z - e.z[i]!;
     const d2 = dx * dx + dz * dz;
-    if (d2 > despawn2 && e.type[i] !== EnemyType.Boss) {
+    if (d2 > despawn2 && !boss) {
       const [x, z] = ringPoint(w, w.rng.next() * Math.PI * 2);
       place(e, i, x, z, true);
       continue;
     }
     const d = Math.sqrt(d2) || 1;
     dx /= d; dz /= d;
-    let sp = def.speed * power * speedMul * (e.slow[i]! > 0 ? 0.35 : 1) * (e.type[i] === EnemyType.Opportunist ? ironLock : 1) * (e.mark[i]! > 0 && e.type[i] !== EnemyType.Boss ? w.stats.markSlow : 1);
-    if (HELPERS.length > 0 && e.type[i] !== EnemyType.Boss && e.type[i] !== EnemyType.Helper) {
+    let sp = def.speed * power * speedMul * (e.slow[i]! > 0 ? 0.35 : 1) * (e.type[i] === EnemyType.Opportunist ? ironLock : 1) * (e.mark[i]! > 0 && !boss ? w.stats.markSlow : 1);
+    // A divided piece is smaller but no slower: its pace goes by generation, not by power.
+    if (fight?.kind === 'fission') sp *= FISSION.pace[fight.gen]! / power;
+    if (HELPERS.length > 0 && !boss && e.type[i] !== EnemyType.Helper) {
       for (const h of HELPERS) {
         const hx = e.x[i]! - e.x[h]!, hz = e.z[i]! - e.z[h]!;
         const helperPower = e.power[h]!;
@@ -208,7 +213,7 @@ export function moveEnemies(w: World, dt: number): void {
         spawnShot(w, e.x[i]!, e.z[i]!, power);
       }
     }
-    if (pinned || (e.type[i] === EnemyType.Boss && fightOf(w, e.uid[i]!)?.laser)) { sp = 0; e.vx[i] = 0; e.vz[i] = 0; }
+    if (pinned || fight?.laser || fight?.move) { sp = 0; e.vx[i] = 0; e.vz[i] = 0; }
     place(e, i, e.x[i]! + (dx * sp + e.vx[i]!) * dt, e.z[i]! + (dz * sp + e.vz[i]!) * dt, false);
     e.vx[i] = e.vx[i]! * damp; e.vz[i] = e.vz[i]! * damp;
     const touch = def.radius * power + PLAYER_RADIUS;

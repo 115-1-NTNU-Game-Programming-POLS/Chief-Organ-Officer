@@ -110,6 +110,48 @@ export function createEnemyMaterial(portrait = false): THREE.ShaderMaterial {
             vec2 dir = vec2(cos(a), sin(a));
             d = min(d, sdCapsule(p, dir * 0.36, dir * 0.6, 0.014));
           }
+        } else if (vType > 12.5) {    // giant rod bacterium: a long rod pinching at a septum, two nucleoids and flagella all round
+          col = vec3(0.66, 0.93, 0.32);
+          vec2 q = rot(t * 0.1 + ph * 6.28) * p;
+          float rod = sdCapsule(q, vec2(-0.36, 0.0), vec2(0.36, 0.0), 0.27);
+          rod += smoothstep(0.2, 0.0, abs(q.x)) * (0.05 + 0.03 * sin(t * 1.4));
+          d = rod;
+          seam = smoothstep(0.03, 0.0, abs(rod + 0.07)) * 0.32 + smoothstep(0.025, 0.0, abs(q.x)) * step(rod, -0.02) * 0.55;
+          core = max(smoothstep(0.06, -0.06, length(q - vec2(-0.2, 0.0)) - 0.09), smoothstep(0.06, -0.06, length(q - vec2(0.2, 0.0)) - 0.09));
+          for (int k = 0; k < 8; k++) {
+            float fk = float(k);
+            float a = fk * 0.7854 + 0.2;
+            vec2 base = vec2(cos(a) * 0.6, sin(a) * 0.27);
+            vec2 dir = normalize(vec2(cos(a), sin(a) * 0.8));
+            vec2 rr = q - base;
+            float along = dot(rr, dir), across = dot(rr, vec2(-dir.y, dir.x));
+            if (along > 0.0 && along < 0.36) d = min(d, abs(across - 0.05 * sin(along * 17.0 - t * 8.0 + fk * 1.3)) * 0.8 - 0.011);
+          }
+        } else if (vType > 11.5) {    // prion: a knot of misfolded protein in cross-beta bands with twisted amyloid fibrils growing out of it
+          col = vec3(0.96, 0.36, 0.78);
+          vec2 q = rot(t * 0.07) * p;
+          float knot = 1e3;
+          for (int k = 0; k < 6; k++) {
+            float fk = float(k);
+            vec2 o = 0.2 * vec2(cos(fk * 1.047 + 0.3), sin(fk * 1.047 + 0.3)) * (0.7 + 0.5 * hash21(vec2(fk, 4.1)));
+            o += 0.02 * vec2(sin(t * 1.1 + fk), cos(t * 0.9 + fk * 1.7));
+            knot = smin(knot, length(q - o) - (0.2 + 0.05 * hash21(vec2(fk, 8.3))), 0.12);
+          }
+          d = knot;
+          vec2 sb = rot(0.6) * q;
+          float band = abs(fract(sb.y * 6.0 + abs(fract(sb.x * 3.0) - 0.5) * 0.9) - 0.5);
+          seam = smoothstep(0.36, 0.46, band) * step(knot, -0.03) * 0.5;
+          for (int k = 0; k < 5; k++) {
+            float fk = float(k);
+            float a = fk * 1.2566 + 0.5 + 0.15 * sin(t * 0.6 + fk);
+            vec2 dir = vec2(cos(a), sin(a));
+            float len = 0.62 + 0.14 * hash21(vec2(fk, 2.7)) + 0.04 * sin(t * 0.8 + fk * 2.0);
+            float along = dot(q, dir), across = dot(q, vec2(-dir.y, dir.x));
+            float tw = 0.035 * sin(along * 26.0 - t * 2.0 + fk);
+            if (along > 0.25 && along < len) d = min(d, min(abs(across - tw), abs(across + tw)) - 0.016);
+            d = min(d, length(q - dir * len) - 0.04);
+          }
+          core = smoothstep(0.08, -0.12, knot + 0.18) * (0.55 + 0.45 * sin(t * 3.0));
         } else if (vType > 10.5) {    // salmonella: a short rod with flagella all round it, waving, and the nucleoid showing through
           col = vec3(0.25, 0.85, 0.8);
           p = rot(t * 0.3 + ph * 6.28) * p;
@@ -371,6 +413,27 @@ export function createGroundFxMaterial(): THREE.ShaderMaterial {
           vec2 f = fract(pc) - 0.5 - (hash22(id) - 0.5) * 0.5;
           float dots = smoothstep(0.26, 0.06, length(f)) * step(0.4, hash21(id));
           v = (dots * 1.0 + 0.06) * inside * (1.0 - r * 0.55) * (1.0 - prog) * step(r, 1.0);
+        } else if (kind > 23.5) {               // prion misfolding warning: a dashed rim and a second ring closing in on the prion as it counts down
+          float rimM = smoothstep(0.035, 0.0, abs(r - 0.96));
+          float squeeze = smoothstep(0.04, 0.0, abs(r - (1.0 - prog) * 0.96)) * step(0.02, 1.0 - prog);
+          float dashM = step(0.45, fract(ang * (10.0 / PI) + uTime * 0.6));
+          v = (rimM * (0.55 + 0.45 * dashM) + squeeze * 0.7 + (1.0 - r) * 0.1 * prog) * step(r, 1.0);
+        } else if (kind > 22.5) {               // giant bacterium lash warning: a fan (a disc for a spin) filling outward from the body as it winds up
+          float inside = vA.y > 3.0 ? 1.0 : 1.0 - smoothstep(vA.y - 0.03, vA.y, da);
+          float rimL = smoothstep(0.04, 0.0, abs(r - 0.97));
+          float frontL = smoothstep(0.05, 0.0, abs(r - prog)) * 0.8;
+          float sides = vA.y > 3.0 ? 0.0 : smoothstep(0.035, 0.0, abs(da - vA.y) * r) * 0.8;
+          v = ((step(r, prog) * 0.07 + frontL * 0.7 + rimL * 0.7) * inside + sides * 0.8) * (1.0 - smoothstep(0.98, 1.0, r));
+        } else if (kind > 21.5) {               // prion charge lane: rails, chevrons running the way it will charge, a fill thickening as the aim runs out
+          float cs = cos(vA.x), sn = sin(vA.x);
+          vec2 wq = vLocal * vPos.z;
+          vec2 q = vec2(cs * wq.x + sn * wq.y, -sn * wq.x + cs * wq.y);
+          float hw = vA.y, hl = vPos.z - vA.y;
+          float span = step(abs(q.x), hl);
+          float inside = step(abs(q.y), hw) * span;
+          float railC = smoothstep(0.14, 0.0, abs(abs(q.y) - hw)) * span;
+          float chev = smoothstep(0.12, 0.0, abs(fract((q.x - abs(q.y) * 0.8) * 0.3 - uTime * 1.6) - 0.5) - 0.18);
+          v = railC * 0.75 + inside * (0.015 + 0.05 * prog + chev * 0.12 * (0.4 + 0.6 * prog));
         } else if (kind > 20.5) {               // soft light under a spindle: its body, the two poles and the plate; prog 0 to 1 builds, 1 to 2 is anaphase, 2 to 3 fades
           float cs = cos(vA.x), sn = sin(vA.x);
           vec2 wq = vLocal * vPos.z;

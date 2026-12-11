@@ -59,7 +59,7 @@ export function forgeBlock(w: World, a: ForgeAction): 'locked' | 'busy' | 'poor'
   if ((a.kind === 'refine' || a.kind === 'dismantle') && !owned(w, a.weapon)) return 'missing';
   if (a.kind === 'refine' && w.refine[a.weapon] >= FORGE.refineMax) return 'maxed';
   if (a.kind === 'heal' && w.player.hp >= hpMax(w) - 0.5) return 'full';
-  if (a.kind === 'summon' && w.summoned.length > 0) return 'ongoing';
+  if (a.kind === 'summon' && w.summoned.some((f) => !f.brood)) return 'ongoing';
   if (w.bank < forgeCost(w, a)) return 'poor';
   return null;
 }

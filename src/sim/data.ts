@@ -1,4 +1,4 @@
-export const EnemyType = { Salesman: 0, Flyer: 1, Opportunist: 2, Virus: 3, Collector: 4, Boss: 5, Sneezer: 6, Colony: 7, Listeria: 8, Helper: 9, Mycobacterium: 10, Salmonella: 11 } as const;
+export const EnemyType = { Salesman: 0, Flyer: 1, Opportunist: 2, Virus: 3, Collector: 4, Boss: 5, Sneezer: 6, Colony: 7, Listeria: 8, Helper: 9, Mycobacterium: 10, Salmonella: 11, Prion: 12, Fission: 13 } as const;
 export type EnemyTypeId = (typeof EnemyType)[keyof typeof EnemyType];
 
 /** Which kind of infection an enemy belongs to: a run's infection makes its own group more common. Neutral enemies come with any. */
@@ -21,7 +21,8 @@ export interface EnemyDef {
  * flyer = virion, opportunist = invading bacterium, virus = latent virus, collector = backlash (renamed in a later
  * phase), boss = giant virus, sneezer = budding virus, colony = virus factory. The two added in the cell phase are named for
  * what they are: listeria rides an actin tail and lunges, helper is a helper virus that speeds up the enemies around it,
- * mycobacterium is the tuberculosis bacillus and salmonella splits in two while the field has room.
+ * mycobacterium is the tuberculosis bacillus and salmonella splits in two while the field has room. The two later bosses are a prion
+ * that charges and a giant rod bacterium that divides in two, then in two again (see src/sim/boss-kinds.ts).
  */
 export const ENEMY_DEFS: readonly EnemyDef[] = [
   { key: 'salesman', group: 'neutral', hp: 5, speed: 2.2, radius: 0.45, contact: 4, xp: 1, immune: false, reforms: false },
@@ -36,7 +37,16 @@ export const ENEMY_DEFS: readonly EnemyDef[] = [
   { key: 'helper', group: 'viral', hp: 30, speed: 1.8, radius: 0.5, contact: 4, xp: 6, immune: false, reforms: false },
   { key: 'mycobacterium', group: 'bacterial', hp: 48, speed: 1.3, radius: 0.52, contact: 9, xp: 8, immune: false, reforms: false },
   { key: 'salmonella', group: 'bacterial', hp: 12, speed: 2.1, radius: 0.4, contact: 5, xp: 3, immune: false, reforms: false },
+  { key: 'prion', group: 'neutral', hp: 1300, speed: 1.9, radius: 1.25, contact: 18, xp: 60, immune: false, reforms: false },
+  // Only the last pieces of a division ever die, four of them and each smaller, so a piece is worth a quarter of a boss.
+  { key: 'fission', group: 'bacterial', hp: 780, speed: 1.7, radius: 1.4, contact: 16, xp: 25, immune: false, reforms: false },
 ];
+
+/** The bosses there are: the giant virus first, then from the second boss on any of the three. */
+export const BOSS_KINDS = ['virus', 'prion', 'fission'] as const;
+export type BossKind = (typeof BOSS_KINDS)[number];
+export const BOSS_TYPE: Record<BossKind, EnemyTypeId> = { virus: EnemyType.Boss, prion: EnemyType.Prion, fission: EnemyType.Fission };
+export const isBossType = (type: number): boolean => type === EnemyType.Boss || type === EnemyType.Prion || type === EnemyType.Fission;
 
 /** What a run's infection is: bacteria, viruses or both. `mixed` leaves the spawn mix as it was before infections existed. */
 export const INFECTION_IDS = ['bacterial', 'viral', 'mixed'] as const;
@@ -94,6 +104,8 @@ export const COUNTER: ReadonlyArray<Partial<Record<WeaponId, number>>> = [
   {},
   { macrophage: 0.7, protonpump: 0.7, complement: 1.3, nets: 1.3 },
   { complement: 1.6, nets: 1.6, gbp: 1.5 },
+  {},
+  {},
 ];
 
 export const ADAPT = {

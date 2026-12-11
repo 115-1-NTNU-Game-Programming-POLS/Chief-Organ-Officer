@@ -1,6 +1,7 @@
-import { BLAST_WARNING, BOSS_EVERY, BOSS_LASER_LIFE, BOSS_LASER_WARNING, BOSS_PHASE_HP, BOSS_VICTORY_HEAL, CELL_RADIUS, ENEMY_DAMP, MAX_BLASTS } from './config.ts';
+import { BLAST_WARNING, BOSS_EVERY, BOSS_FIRST_AT, BOSS_LASER_LIFE, BOSS_LASER_WARNING, BOSS_PHASE_HP, BOSS_VICTORY_HEAL, CELL_RADIUS, ENEMY_DAMP, MAX_BLASTS } from './config.ts';
 import { discScale } from './geometry.ts';
-import { CAUSE, ENEMY_DEFS, EnemyType } from './data.ts';
+import { BOSS_KINDS, BOSS_TYPE, CAUSE, ENEMY_DEFS, EnemyType, isBossType, type BossKind } from './data.ts';
+import { newFight, shoveAside, stepFission, stepPrion } from './boss-kinds.ts';
 import { pushEvent, hurtPlayer } from './combat.ts';
 import { spawnEnemy } from './enemies.ts';
 import { hpMax } from './loan.ts';
@@ -123,17 +124,10 @@ function stepLaser(w: World, f: BossFight, dt: number): void {
   const e = w.enemies;
   for (let i = 0; i < e.n; i++) {
     const uid = e.uid[i]!;
-    if (!e.alive[i] || e.type[i] === EnemyType.Boss || beam.swept.has(uid)) continue;
-    const ex = e.x[i]!, ez = e.z[i]!;
-    if (distance(ex, ez) > radius + ENEMY_DEFS[e.type[i]!]!.radius * e.power[i]!) continue;
+    if (!e.alive[i] || isBossType(e.type[i]!) || beam.swept.has(uid)) continue;
+    if (distance(e.x[i]!, e.z[i]!) > radius + ENEMY_DEFS[e.type[i]!]!.radius * e.power[i]!) continue;
     beam.swept.add(uid);
-    const lateral = (ez - z) * dx - (ex - x) * dz;
-    const side = Math.abs(lateral) < 1e-5 ? (uid % 2 ? 1 : -1) : Math.sign(lateral);
-    const px = ex + dx * 0.75 - dz * side * 0.63, pz = ez + dz * 0.75 + dx * side * 0.63;
-    const scale = discScale(px, pz, CELL_RADIUS);
-    e.x[i] = px * scale; e.z[i] = pz * scale;
-    e.vx[i] = e.vx[i]! + ENEMY_DAMP * (dx * 3.7 - dz * side * 2.25);
-    e.vz[i] = e.vz[i]! + ENEMY_DAMP * (dz * 3.7 + dx * side * 2.25);
+    shoveAside(w, i, x, z, dx, dz);
   }
 }
 
@@ -145,14 +139,10 @@ function summon(w: World, at: number, type: number, count: number, hpFactor: num
   }
 }
 
-function resetFight(f: BossFight, uid: number, hp: number): void {
-  f.uid = uid;
-  f.maxHp = f.hp = hp;
-  f.phase = 0;
-  f.blastClock = 3;
-  f.attack = 0;
-  f.laser = null;
-  f.summonClock = 6;
+/** The kind of a boss after the first: any of them except the one just fought, so two fights in a row always differ. */
+function nextKind(w: World, last: BossKind): BossKind {
+  const choices = BOSS_KINDS.filter((k) => k !== last);
+  return choices[w.rng.int(choices.length)]!;
 }
 
 export function updateBoss(w: World, dt: number): void {
@@ -160,28 +150,38 @@ export function updateBoss(w: World, dt: number): void {
   if (!s.active) {
     if (w.time >= s.nextAt) {
       const [x, z] = ringPosition(w, 27);
-      if (spawnEnemy(w, EnemyType.Boss, x, z, bossHpFactor(s.variant))) {
+      const kind = s.variant === 0 ? 'virus' : nextKind(w, s.kind);
+      if (spawnEnemy(w, BOSS_TYPE[kind], x, z, bossHpFactor(s.variant))) {
         const e = w.enemies;
-        s.active = true;
-        resetFight(s, e.uid[e.n - 1]!, e.hp[e.n - 1]!);
-        pushEvent(w, { t: 'boss', variant: s.variant });
+        Object.assign(s, newFight(kind, s.variant, e.uid[e.n - 1]!, e.hp[e.n - 1]!), { active: true });
+        pushEvent(w, { t: 'boss', variant: s.variant, kind });
       }
     }
-  } else if (!stepFight(w, s, dt)) {
+  } else if (!stepFight(w, s, dt, true)) {
+    // A divided boss goes on in its remaining pieces; the fight is won when the last is down.
+    const piece = w.summoned.findIndex((f) => f.brood);
+    if (piece >= 0) {
+      Object.assign(s, w.summoned.splice(piece, 1)[0]!, { brood: undefined });
+      return updateSummoned(w, dt);
+    }
     s.active = false;
     s.laser = null;
     s.defeated++;
     s.variant++;
     s.nextAt = Math.max(w.time + 30, s.nextAt + BOSS_EVERY);
     w.player.hp = Math.min(hpMax(w), w.player.hp + w.stats.maxHp * BOSS_VICTORY_HEAL);
-    pushEvent(w, { t: 'bossDown', x: w.player.x, z: w.player.z });
+    pushEvent(w, { t: 'bossDown', x: w.player.x, z: w.player.z, kind: s.kind });
   }
+  updateSummoned(w, dt);
+}
+
+function updateSummoned(w: World, dt: number): void {
   for (let k = w.summoned.length - 1; k >= 0; k--) {
     const f = w.summoned[k]!;
-    if (stepFight(w, f, dt)) continue;
+    if (stepFight(w, f, dt, false)) continue;
     w.killValue += f.bounty ?? 0;
     w.summoned.splice(k, 1);
-    pushEvent(w, { t: 'bossDown', x: w.player.x, z: w.player.z, summoned: true });
+    if (!f.brood) pushEvent(w, { t: 'bossDown', x: w.player.x, z: w.player.z, summoned: true, kind: f.kind });
   }
 }
 
@@ -190,29 +190,41 @@ export function summonBosses(w: World, bounty = 0): number {
   const count = 2 + w.rng.int(2);
   const start = w.rng.next() * Math.PI * 2;
   let made = 0;
+  // The later bosses join the forge's call from the time they join the schedule.
+  const mixed = w.time >= BOSS_FIRST_AT + BOSS_EVERY;
   for (let k = 0; k < count; k++) {
     const [x, z] = ringPosition(w, 27, start + (k * Math.PI * 2) / count);
-    if (!spawnEnemy(w, EnemyType.Boss, x, z, bossHpFactor(w.boss.variant))) break;
+    const kind: BossKind = mixed ? BOSS_KINDS[w.rng.int(BOSS_KINDS.length)]! : 'virus';
+    if (!spawnEnemy(w, BOSS_TYPE[kind], x, z, bossHpFactor(w.boss.variant))) break;
     const e = w.enemies;
-    const f: BossFight = { uid: 0, variant: w.boss.variant, maxHp: 1, hp: 1, phase: 0, blastClock: 0, attack: 0, laser: null, summonClock: 0, bounty };
-    resetFight(f, e.uid[e.n - 1]!, e.hp[e.n - 1]!);
+    const f = newFight(kind, w.boss.variant, e.uid[e.n - 1]!, e.hp[e.n - 1]!);
+    f.bounty = bounty;
     f.blastClock += k * 1.3;
     w.summoned.push(f);
-    pushEvent(w, { t: 'boss', variant: f.variant });
+    pushEvent(w, { t: 'boss', variant: f.variant, kind });
     made++;
   }
   return made;
 }
 
 /** Advances one fight by a tick. Returns false once its boss is gone. */
-function stepFight(w: World, s: BossFight, dt: number): boolean {
+function stepFight(w: World, s: BossFight, dt: number, scheduled: boolean): boolean {
   const i = findFight(w, s);
   if (i < 0) return false;
   const e = w.enemies;
   const power = e.power[i]!;
   s.hp = e.hp[i]!;
+  if (s.kind === 'fission') {
+    stepFission(w, s, i, dt, scheduled);
+    s.hp = e.hp[i]!;
+    return true;
+  }
   const frac = s.hp / s.maxHp;
   s.phase = frac > BOSS_PHASE_HP[0] ? 0 : frac > BOSS_PHASE_HP[1] ? 1 : 2;
+  if (s.kind === 'prion') {
+    stepPrion(w, s, i, dt);
+    return true;
+  }
   s.blastClock -= dt;
   if (s.blastClock <= 0 && !s.laser) {
     const pattern = s.phase === 2 ? [0, 2, 1, 2][s.attack % 4]! : s.attack % 3;

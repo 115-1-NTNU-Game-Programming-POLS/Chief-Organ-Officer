@@ -1,5 +1,5 @@
-import { activeFights, BACKLASH_WARNING, backlashCount, hpMax, LEVEL_CAP, LOAN_EXTEND, META_STEP, LOAN_REFUND, LOAN_SIZES, MAX_DUTIES, MAX_WEAPONS, OVERTIME_AT, REGION, regionAt, REST_RADIUS, REST_STAND, weaponSlotsUsed, xpNeeded, type World } from '../sim/index.ts';
-import { ADVANCE_TEXT, BOSS_LINES, BOSS_PHASES, buildSummary, cardMarkup, decisionTitle, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, infectionView, LANDMARK_ICONS, LANDMARKS, REGION_TEXT, TERRAIN_LINES, WEAPON_NAMES, type Line } from './text.ts';
+import { activeFights, fissionShare, type BossFight, BACKLASH_WARNING, backlashCount, hpMax, LEVEL_CAP, LOAN_EXTEND, META_STEP, LOAN_REFUND, LOAN_SIZES, MAX_DUTIES, MAX_WEAPONS, OVERTIME_AT, REGION, regionAt, REST_RADIUS, REST_STAND, weaponSlotsUsed, xpNeeded, type World } from '../sim/index.ts';
+import { ADVANCE_TEXT, BOSS_INTRO, BOSS_KIND_PHASES, BOSS_LINES, BOSS_NAMES, buildSummary, cardMarkup, decisionTitle, describeCard, DUTY_NAMES, FIRST_LANDMARK_LINE, formatTime, ICONS, infectionView, LANDMARK_ICONS, LANDMARKS, REGION_TEXT, TERRAIN_LINES, WEAPON_NAMES, type Line } from './text.ts';
 import { WEAPON_IDS, type WeaponId } from '../sim/index.ts';
 
 function el<T extends HTMLElement>(id: string): T {
@@ -57,6 +57,8 @@ export class Hud {
   private readonly line = el('line');
   private lineUntil = 0;
   private phaseShown = -1;
+  /** Later boss kinds already introduced this run. */
+  private readonly kindsMet = new Set<string>();
   private chipKey = '';
   private statusKey = '';
 
@@ -102,6 +104,7 @@ export class Hud {
     this.line.hidden = true;
     this.lineUntil = 0;
     this.phaseShown = -1;
+    this.kindsMet.clear();
     this.regionShown = -1;
     this.regionSeen.clear();
     this.landmarkSeen = false;
@@ -216,10 +219,21 @@ export class Hud {
     if (!b) { this.phaseShown = -1; return; }
     if (b.phase !== this.phaseShown) {
       this.phaseShown = b.phase;
-      if (b.phase === 0 && b.variant === 0) this.say(w, BOSS_LINES.intro);
-      else if (b.phase === 1 && b.variant === 0) this.say(w, BOSS_LINES.guards);
+      if (b.kind === 'virus' && b.phase === 0 && b.variant === 0) this.say(w, BOSS_LINES.intro);
+      else if (b.kind === 'virus' && b.phase === 1 && b.variant === 0) this.say(w, BOSS_LINES.guards);
     }
-    while (this.bossRows.length < fights.length) {
+    for (const f of fights) {
+      if (f.kind === 'virus' || this.kindsMet.has(f.kind)) continue;
+      this.kindsMet.add(f.kind);
+      this.say(w, BOSS_INTRO[f.kind], 9);
+    }
+    // Pieces of one divided bacterium share a row: one boss, with a bar that only falls and a count of what is left.
+    const rows: BossFight[][] = [];
+    for (const f of fights) {
+      const same = f.root !== undefined ? rows.find((r) => r[0]!.root === f.root) : undefined;
+      if (same) same.push(f); else rows.push([f]);
+    }
+    while (this.bossRows.length < rows.length) {
       const row = document.createElement('div');
       row.className = 'boss-row';
       row.innerHTML = '<div class="name"><span></span><em></em></div><div class="bar"><i></i></div>';
@@ -227,13 +241,16 @@ export class Hud {
       this.bossRows.push({ row, name: row.querySelector('span')!, phase: row.querySelector('em')!, fill: row.querySelector('i')! });
     }
     for (const [k, r] of this.bossRows.entries()) {
-      const f = fights[k];
-      r.row.hidden = !f;
-      if (!f) continue;
-      r.row.dataset.phase = String(f.phase);
-      r.name.textContent = `${f.bounty !== undefined ? '召喚的巨型病毒' : '巨型病毒'}${f.variant > 0 ? `　變異 ${f.variant + 1} 號` : ''}`;
-      r.phase.textContent = BOSS_PHASES[f.phase] ?? '';
-      r.fill.style.width = `${Math.max(0, Math.min(100, (f.hp / f.maxHp) * 100))}%`;
+      const group = rows[k];
+      r.row.hidden = !group;
+      if (!group) continue;
+      const f = group[0]!;
+      const phase = Math.max(...group.map((x) => x.phase));
+      const share = f.kind === 'fission' ? fissionShare(group) : f.hp / f.maxHp;
+      r.row.dataset.phase = String(phase);
+      r.name.textContent = `${f.bounty !== undefined ? '召喚的' : ''}${BOSS_NAMES[f.kind]}${f.variant > 0 ? `　變異 ${f.variant + 1} 號` : ''}${group.length > 1 ? `　剩 ${group.length} 隻` : ''}`;
+      r.phase.textContent = BOSS_KIND_PHASES[f.kind][phase] ?? '';
+      r.fill.style.width = `${Math.max(0, Math.min(100, share * 100))}%`;
     }
   }
 

@@ -1,6 +1,6 @@
 import { MASTERY_STEP } from './mastery.ts';
 import { BACTERIA_REFORM_DELAY, BOSS_KNOCK, COLONY_CELLS, CORTEX_GUARD, ENEMY_DAMP, ER_XP_BONUS, FORGE, MAX_GEMS, MAX_REFORMS, PLAYER_HURT_INVULN, REFORM_CAPACITY } from './config.ts';
-import { CHAPERONE_REFOLD, CHARACTER_DEFS, COUNTER, ENEMY_DEFS, EnemyType, hasDutyMod, IRON_LOCK_DAMAGE, OVERDRIVE_DAMAGE, SURGE_XP, type WeaponId } from './data.ts';
+import { CHAPERONE_REFOLD, CHARACTER_DEFS, COUNTER, ENEMY_DEFS, EnemyType, hasDutyMod, isBossType, IRON_LOCK_DAMAGE, OVERDRIVE_DAMAGE, SURGE_XP, type WeaponId } from './data.ts';
 import { REGION, regionAt } from './geometry.ts';
 import { synergyHitMul, synOn, wrapNet } from './synergy.ts';
 import { hpMax, type SimEvent, type World } from './world.ts';
@@ -59,7 +59,7 @@ export function damageEnemy(w: World, i: number, amount: number, opts: HitOpts):
   e.hp[i] = e.hp[i]! - dealt;
   e.flash[i] = 0.12;
   if (opts.knock) {
-    const k = (opts.knock * ENEMY_DAMP * w.stats.knock * (e.type[i] === EnemyType.Boss ? BOSS_KNOCK : 1)) / (1 + def.radius * e.power[i]! * 2);
+    const k = (opts.knock * ENEMY_DAMP * w.stats.knock * (isBossType(e.type[i]!) ? BOSS_KNOCK : 1)) / (1 + def.radius * e.power[i]! * 2);
     e.vx[i] = e.vx[i]! + (opts.kx ?? 0) * k;
     e.vz[i] = e.vz[i]! + (opts.kz ?? 0) * k;
   }

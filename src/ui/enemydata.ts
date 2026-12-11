@@ -1,12 +1,12 @@
 import {
-  BACTERIA_REFORM_DELAY, BLAST_WARNING, BOSS_EVERY, BOSS_FIRST_AT, BOSS_PHASE_HP, BOSS_VICTORY_HEAL, bossHpFactor, bossVolleySize,
+  BACTERIA_REFORM_DELAY, BLAST_WARNING, BOSS_EVERY, BOSS_FIRST_AT, FISSION, PRION, type BossKind, BOSS_PHASE_HP, BOSS_VICTORY_HEAL, bossHpFactor, bossVolleySize,
   COLONY_CELLS, COLONY_FIRST_AT, COUNTER, ENEMY_DEFS, EnemyType, HELPER_BOOST, HELPER_FIRST_AT, HELPER_MAX, HELPER_RADIUS,
   HELPER_RANGE_MAX, HELPER_RANGE_MIN, INVADER_FIRST_AT, LATENT_FIRST_AT, LISTERIA_EVERY, LISTERIA_FIRST_AT, LISTERIA_LUNGE, LISTERIA_WIND,
   MTB_FIRST_AT, REFORM_SPAWN_HP_FACTOR, SALMONELLA_COPY_HP, SALMONELLA_EVERY, SALMONELLA_FIRST_AT, SALMONELLA_MAX, SHOT_DAMAGE, SHOT_SPEED, SNEEZER_EVERY, SNEEZER_FIRST_AT, SNEEZER_RANGE_MAX, SNEEZER_RANGE_MIN,
   VIRION_FIRST_AT, WEAPON_IDS, type EnemyTypeId,
 } from '../sim/index.ts';
 import { hpScale } from '../sim/difficulty.ts';
-import { BOSS_PHASES, CAUSE_NAMES, COUNTER_FACT, formatTime, WEAPON_NAMES } from './text.ts';
+import { BOSS_KIND_PHASES, BOSS_PHASES, CAUSE_NAMES, COUNTER_FACT, formatTime, WEAPON_NAMES } from './text.ts';
 
 type EnemyInfo = {
   role: string;
@@ -41,13 +41,23 @@ const INFO: Record<EnemyTypeId, EnemyInfo> = {
   },
   [EnemyType.Collector]: {
     role: '借貸反撲', color: '#f2cf77',
-    behavior: '借貸到期時成群來襲。出現數量依借貸規模而異，大額借貸可能引來更耐打的聚集體。',
+    behavior: '借貸到期時成群來襲。出現數量依借貸規模而異，大額借貸可能引來更耐打的聚集體。普利昂蛋白每次衝刺結束，也會在終點留下較弱的聚集體。',
     advice: '在到期前用粒線體休息點或其他還款方式還清。若已來襲，自噬體有額外傷害。',
   },
   [EnemyType.Boss]: {
     role: 'Boss', color: '#f5b178', firstAt: BOSS_FIRST_AT,
     behavior: `巨型病毒會持續投放囊泡炸彈，也會鎖定位置射出雷射。血量降到門檻時召出護衛，後續變體的生命和攻擊會提高，通常相隔 ${BOSS_EVERY / 60} 分鐘登場。`,
     advice: '和本體保持距離，看到預警圈就走出去。先準備能標記潛伏病毒的武器，以免第二階段被護衛堵住。',
+  },
+  [EnemyType.Prion]: {
+    role: 'Boss', color: '#e889d0', firstAt: BOSS_FIRST_AT + BOSS_EVERY,
+    behavior: `錯誤摺疊的蛋白質。它會追著你走，停下來閃光 ${PRION.aim} 秒鎖定一條通道，接著以每秒 ${PRION.dashSpeed} 公尺衝過你站的位置再多衝 ${PRION.overshoot} 公尺，終點留下蛋白質聚集體。生命越低，一輪衝撞的次數越多，最後還會讓身邊的敵人錯誤摺疊而變強。第二隻 Boss 起與巨型病毒、巨型桿菌輪流登場。`,
+    advice: '看到通道就往兩側走出去，別沿著通道後退。衝完一輪它會停下來，趁這時輸出；最後階段的紫色圈亮起時，把敵人帶離它身邊。',
+  },
+  [EnemyType.Fission]: {
+    role: 'Boss', color: '#b6e85f', firstAt: BOSS_FIRST_AT + BOSS_EVERY,
+    behavior: `巨型桿菌。靠近你時閃光 ${FISSION.aim} 秒，朝你的方向用鞭毛掃出扇形，未分裂時偶爾整圈掃。生命剩一半時分裂成兩隻各自滿血的小菌，小菌再分裂一次，最多四隻；越小走得越快，掃擊範圍與傷害越小。第二隻 Boss 起與巨型病毒、普利昂蛋白輪流登場。`,
+    advice: '保持在掃擊範圍外，或繞到它背後。分裂之後改用範圍武器，別讓四隻同時貼上來；全部清掉才算擊敗。',
   },
   [EnemyType.Sneezer]: {
     role: '遠距射擊', color: '#b2da79', firstAt: SNEEZER_FIRST_AT,
@@ -96,12 +106,26 @@ export const ENEMY_CATALOG = Object.values(EnemyType).map((id) => {
 }).sort((a, b) => (a.firstAt ?? Infinity) - (b.firstAt ?? Infinity));
 
 export const BOSS_FIRST_HP = Math.round(ENEMY_DEFS[EnemyType.Boss]!.hp * hpScale(BOSS_FIRST_AT) * bossHpFactor(0));
+/** Hit points of a later boss if it comes second, at the earliest time it can. */
+export const laterBossHp = (type: EnemyTypeId): number => Math.round(ENEMY_DEFS[type]!.hp * hpScale(BOSS_FIRST_AT + BOSS_EVERY) * bossHpFactor(1));
 
 const [second, third] = BOSS_PHASE_HP.map(PERCENT);
-export const BOSS_GUIDE = [
+const VIRUS_GUIDE = [
   { name: BOSS_PHASES[0], health: `高於 ${second}%`, behavior: `第一隻 Boss 每波放置 ${bossVolleySize(0, 0)} 個預警圈，${BLAST_WARNING} 秒後在圈內的人會受傷。它也會在你前進的方向前面排一列圈，或鎖定你的位置射出雷射：別往前衝，雷射往兩側移動就能躲開。後續變體每波能放更多預警圈。` },
   { name: BOSS_PHASES[1], health: `高於 ${third}%，至 ${second}%`, behavior: `每波增加到 ${bossVolleySize(0, 1)} 個圈，間隔縮短，並召出潛伏病毒。標記後再處理護衛。` },
   { name: BOSS_PHASES[2], health: `${third}% 以下`, behavior: `每波 ${bossVolleySize(0, 2)} 個圈、間隔更短，雷射也更頻繁，並改為召出有額外生命的入侵細菌。` },
 ];
+
+const PRION_GUIDE = [
+  { name: BOSS_KIND_PHASES.prion[0]!, health: `高於 ${second}%`, behavior: `每輪衝刺 ${PRION.chain[0]} 次，終點留下 ${PRION.aggregates[0]} 個聚集體，衝完停下 ${PRION.rest} 秒。` },
+  { name: BOSS_KIND_PHASES.prion[1]!, health: `高於 ${third}%，至 ${second}%`, behavior: `每輪連續衝刺 ${PRION.chain[1]} 次，兩次之間只瞄準 ${PRION.reaim} 秒。` },
+  { name: BOSS_KIND_PHASES.prion[2]!, health: `${third}% 以下`, behavior: `每輪連續衝刺 ${PRION.chain[2]} 次。每 ${PRION.pulseEvery} 秒在身邊亮起半徑 ${PRION.pulseRadius} 公尺的紫色圈，${PRION.pulseWarn} 秒後圈內最多 ${PRION.pulseMax} 個敵人錯誤摺疊：生命與威力變為 ${PRION.pulseBoost} 倍並補滿。` },
+];
+const FISSION_GUIDE = [
+  { name: BOSS_KIND_PHASES.fission[0]!, health: '一隻', behavior: `扇形掃擊每 ${FISSION.wait[0]} 秒一次，每 ${FISSION.spinEvery} 次改為整圈掃。生命剩 ${PERCENT(FISSION.split)}% 時分裂。` },
+  { name: BOSS_KIND_PHASES.fission[1]!, health: '兩隻', behavior: `每隻是原本的 ${PERCENT(FISSION.childHp)}% 生命、體型與傷害縮小，走得更快，各自再到一半時分裂。` },
+  { name: BOSS_KIND_PHASES.fission[2]!, health: '四隻', behavior: `不再分裂，移速是原本的 ${FISSION.pace[2]} 倍，掃擊間隔 ${FISSION.wait[2]} 秒。四隻都清掉才算擊敗。` },
+];
+export const BOSS_GUIDES: Record<BossKind, readonly { name: string; health: string; behavior: string }[]> = { virus: VIRUS_GUIDE, prion: PRION_GUIDE, fission: FISSION_GUIDE };
 
 export const BOSS_REWARD = `擊退後回復最大 ATP 的 ${PERCENT(BOSS_VICTORY_HEAL)}%，並掉落經驗結晶。`;

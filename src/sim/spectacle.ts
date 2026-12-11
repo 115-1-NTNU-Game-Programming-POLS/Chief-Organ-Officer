@@ -1,5 +1,5 @@
 import { CELL_RADIUS } from './config.ts';
-import { CAUSE, ENEMY_DEFS, EnemyType } from './data.ts';
+import { CAUSE, ENEMY_DEFS, EnemyType, isBossType } from './data.ts';
 import { damageEnemy, hurtPlayer, pushEvent } from './combat.ts';
 import { hpScale, contactScale } from './difficulty.ts';
 import { fightOf } from './fights.ts';
@@ -275,7 +275,7 @@ function stepPore(w: World): void {
   const e = w.enemies, g0 = w.gems.n;
   for (let i = 0; i < e.n; i++) {
     if (!e.alive[i] || Math.hypot(e.x[i]! - s.x, e.z[i]! - s.z) > P.radius) continue;
-    const boss = e.type[i] === EnemyType.Boss;
+    const boss = isBossType(e.type[i]!);
     damageEnemy(w, i, boss ? e.hp[i]! * P.boss : e.hp[i]! * 4 + 10, { area: true, raw: true, mark: 1 });
   }
   for (let k = g0; k < w.gems.n; k++) w.gems.value[k] = w.gems.value[k]! * P.bonus;
@@ -391,7 +391,7 @@ function landFinger(w: World, arm: PressArm, bossReady: boolean): void {
   const tipR = arm.radius + 1.1;
   for (let i = 0; i < e.n; i++) {
     if (!e.alive[i] || Math.hypot(e.x[i]! - tip.bx, e.z[i]! - tip.bz) > tipR) continue;
-    const boss = e.type[i] === EnemyType.Boss;
+    const boss = isBossType(e.type[i]!);
     if (boss && !bossReady) continue;
     damageEnemy(w, i, boss ? e.hp[i]! * P.boss : e.hp[i]! * 4 + 10, { area: true, raw: true, mark: 1 });
     if (boss) s.tick = 1;
@@ -430,7 +430,7 @@ function yankFinger(w: World, arm: PressArm): void {
     if (!e.alive[i] || s.pressDraggedEnemies.has(uid)) continue;
     const direction = alongLane(e.x[i]!, e.z[i]!);
     if (!direction) continue;
-    const boss = e.type[i] === EnemyType.Boss;
+    const boss = isBossType(e.type[i]!);
     const distance = P.pullDistance * (boss ? 0.38 : 1);
     s.pressDraggedEnemies.set(uid, { x: direction[0] * distance, z: direction[1] * distance, left: P.pullTime });
     damageEnemy(w, i, e.hp[i]! * (boss ? P.pullBoss : P.pullEnemy), { area: true, raw: true, mark: 1, chip: true });

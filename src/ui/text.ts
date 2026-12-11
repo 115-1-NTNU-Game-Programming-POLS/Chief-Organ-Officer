@@ -1,4 +1,4 @@
-import { masteryRoom, SPEC, ENEMY_DEFS, EnemyType, type InfectionId, CHAPERONE_REFOLD, CLATHRIN_COAT_SLOW, ORBIT_SHOVE, isStrong, MAX_WEAPONS, weaponSlotsUsed, ADRENALINE_TRIGGER, MACROPHAGE_NOVA, MACROPHAGE_SHOVE, PEROXISOME_HEAL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, CLEAR_RADIUS, IRON_LOCK_DAMAGE, LOAN_EFFECT, LOAN_EXTEND, OVERDRIVE_DAMAGE, SURGE_XP, LOAN_REFUND, LOAN_SIZES, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type BaseWeaponId, type Card, type CharacterId, type FamilyId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type Steps, type TrackKey, type WeaponId, type World, DUTY_TRACKS, WEAPON_TRACKS, adrenaline, antibody, chaperone, clathrin, complement, cough, fever, gbp, inflammation, macrophage, nets, peroxisome, plug, present, proteasome, stepsOf, summon, tetherin } from '../sim/index.ts';
+import { masteryRoom, SPEC, ENEMY_DEFS, EnemyType, isBossType, FISSION, PRION, type BossKind, type InfectionId, CHAPERONE_REFOLD, CLATHRIN_COAT_SLOW, ORBIT_SHOVE, isStrong, MAX_WEAPONS, weaponSlotsUsed, ADRENALINE_TRIGGER, MACROPHAGE_NOVA, MACROPHAGE_SHOVE, PEROXISOME_HEAL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, CLEAR_RADIUS, IRON_LOCK_DAMAGE, LOAN_EFFECT, LOAN_EXTEND, OVERDRIVE_DAMAGE, SURGE_XP, LOAN_REFUND, LOAN_SIZES, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type BaseWeaponId, type Card, type CharacterId, type FamilyId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type Steps, type TrackKey, type WeaponId, type World, DUTY_TRACKS, WEAPON_TRACKS, adrenaline, antibody, chaperone, clathrin, complement, cough, fever, gbp, inflammation, macrophage, nets, peroxisome, plug, present, proteasome, stepsOf, summon, tetherin } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -159,6 +159,24 @@ export const BOSS_LINES = {
   down: '巨型病毒被清除了。',
 } as const;
 
+export const BOSS_NAMES: Record<BossKind, string> = { virus: '巨型病毒', prion: '普利昂蛋白', fission: '巨型桿菌' };
+export const BOSS_KIND_PHASES: Record<BossKind, readonly string[]> = {
+  virus: BOSS_PHASES,
+  prion: ['單次衝撞', '連續衝撞', '錯誤摺疊擴散'],
+  fission: ['完整菌體', '一分為二', '再分為四'],
+};
+/** Said the first time each later boss turns up in a run; the rule is the game's, the fact is checked in docs/factcheck.md. */
+export const BOSS_INTRO: Record<Exclude<BossKind, 'virus'>, Line> = {
+  prion: {
+    rule: '普利昂蛋白出現了：它停下來閃光時，會沿著畫出的通道衝過來，往兩側讓開。',
+    fact: '普利昂是錯誤摺疊的蛋白質，會誘導同一種正常蛋白質也摺錯，並聚集成類澱粉纖維。',
+  },
+  fission: {
+    rule: `巨型桿菌出現了：生命剩一半時會分裂成兩隻，再分裂一次就是四隻；它閃光時，扇形範圍內會被鞭毛掃到。`,
+    fact: '細菌以二分裂繁殖：FtsZ 蛋白在細胞中央圍成環，帶動隔膜生成，把細胞一分為二。',
+  },
+};
+
 export const LANDMARKS: readonly { name: string; gain: string; line: Line }[] = [
   { name: '高爾基體包裝站', gain: '一圈經驗結晶（至少半級）', line: { rule: '高爾基體包裝站：你得到一圈經驗結晶。', fact: '高爾基體接收內質網送來的蛋白質，修飾與分類後再以囊泡送往目的地。' } },
   { name: '溶酶體回收站', gain: `回復 ${Math.round(LANDMARK_HEAL * 100)}% ATP`, line: { rule: `溶酶體回收站：你回復了 ${Math.round(LANDMARK_HEAL * 100)}% ATP。`, fact: '溶酶體含有水解酶，把大分子分解成可以再利用的小分子。' } },
@@ -193,7 +211,7 @@ export const REGION_TEXT = {
 function spawning(group: 'bacterial' | 'viral'): string[] {
   const names: string[] = [];
   ENEMY_DEFS.forEach((d, i) => {
-    if (d.group === group && i !== EnemyType.Boss) names.push(CAUSE_NAMES[i]!);
+    if (d.group === group && !isBossType(i)) names.push(CAUSE_NAMES[i]!);
   });
   return names;
 }
@@ -509,7 +527,7 @@ export const DUTY_MOD_TEXT: Record<DutyModId, { title: string; body: string }> =
 
 export const modTitle = (id: ModId): string => MOD_TEXT[id].title;
 
-export const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '蛋白質聚集體', '巨型病毒', '出芽病毒', '病毒工廠', '李斯特菌', '輔助病毒', '結核分枝桿菌', '沙門氏菌', '出芽顆粒', '巨型病毒的囊泡炸彈', '氧化壓力區', '大型事件'];
+export const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '蛋白質聚集體', '巨型病毒', '出芽病毒', '病毒工廠', '李斯特菌', '輔助病毒', '結核分枝桿菌', '沙門氏菌', '普利昂蛋白', '巨型桿菌', '出芽顆粒', '巨型病毒的囊泡炸彈', '氧化壓力區', '大型事件'];
 
 const PKR_FACT = '病毒的雙股 RNA 會啟動 PKR，使 eIF2α 磷酸化而暫停細胞製造蛋白質。';
 
@@ -552,6 +570,8 @@ export const COUNTER_FACT: ReadonlyArray<Partial<Record<WeaponId, string>>> = [
     nets: '自噬體能把細胞質裡被標記的沙門氏菌包起來，限制它在細胞質增殖。',
     gbp: 'GBP1 會包覆進入細胞質的沙門氏菌，啟動細胞死亡訊號並抑制它增殖。',
   },
+  {},
+  {},
 ];
 
 /** Fixed advice for causes where the counter table says nothing useful; the rest is built from `COUNTER`. */
@@ -564,6 +584,8 @@ const CAUSE_TIPS: Record<number, string> = {
   9: '輔助病毒本身不太危險，但它周圍的敵人會變快；它會躲在後面，優先清掉它。',
   10: '結核分枝桿菌又慢又耐打，而且會躲開溶酶體與酸；邊退邊用泛素標記、自噬體收拾它，別把輸出押在溶酶體與質子幫浦上。',
   11: '沙門氏菌會一直分裂，放著不管會越積越多；範圍武器、泛素標記、自噬體與 GBP 都能對付它。',
+  [EnemyType.Prion]: `普利昂蛋白停下來閃光的 ${PRION.aim} 秒內，通道已經鎖定：往兩側走出通道就好，往後退會被追上。它衝完一輪會停下來喘口氣，那是輸出的時機。`,
+  [EnemyType.Fission]: `巨型桿菌閃光 ${FISSION.aim} 秒後會朝閃光時的方向掃出扇形，繞到它背後或拉開距離就躲得掉；分裂之後數量變多，範圍武器比單體武器有效。`,
   [CAUSE.Droplet]: '出芽顆粒瞄準發射當下的位置，橫向移動就能躲開；直線後退通常躲不掉。',
   [CAUSE.Bomb]: `Boss 的預警圈亮起 ${BLAST_WARNING} 秒後爆炸，只有圈內會受傷；前方排成一列的圈別往前衝，雷射的直線預警則往兩側移動就能躲開。`,
   [CAUSE.Spectacle]: '大型事件都有預警：細胞毒殺的巨環與組織受壓的通道會先畫出來，看到就走出去；有絲分裂的微管會轉動，貼著中線撿染色體時要留意光束的位置。',
