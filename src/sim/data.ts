@@ -417,6 +417,11 @@ export const MOD_BIT: Record<ModId, number> = (() => {
 })();
 
 export const hasMod = (wp: { mods: number }, id: ModId): boolean => (wp.mods & MOD_BIT[id]) !== 0;
+
+/** Pairs where one mod makes the other do nothing (a ring swing has no second direction), so a weapon is never offered both. */
+export const MOD_CLASH: readonly (readonly [ModId, ModId])[] = [['macrophage.ring', 'macrophage.twin']];
+export const modClashes = (wp: { mods: number }, id: ModId): boolean =>
+  MOD_CLASH.some(([a, b]) => (a === id && hasMod(wp, b)) || (b === id && hasMod(wp, a)));
 export const modCount = (wp: { mods: number }): number => {
   let n = 0;
   for (let b = wp.mods; b > 0; b >>= 1) n += b & 1;

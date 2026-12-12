@@ -19,7 +19,7 @@ export interface RevStore {
   keep(name: string, text: string): void;
 }
 
-export const TAKEN = '這個暱稱已經被別人使用，或密語不正確。';
+export const TAKEN = '這個暱稱已被別人使用，或密語不正確。請換一個暱稱，或重新輸入密語。';
 
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
@@ -75,7 +75,7 @@ export class CloudSync {
     if (found.kind === 'none') return { kind: 'fail', message: '雲端還沒有這個暱稱的存檔。按「儲存存檔」就會建立。' };
     if (found.kind === 'taken') return { kind: 'fail', message: TAKEN, taken: true };
     const local = this.meta.snapshot();
-    if (!force && worthOf(local) > worthOf(found.data)) return { kind: 'confirm', message: '這台的進度比雲端多，再按一次「讀取存檔」會用雲端的蓋過去。' };
+    if (!force && worthOf(local) > worthOf(found.data)) return { kind: 'confirm', message: '這台裝置的進度比雲端多。再按一次「讀取存檔」，會以雲端存檔覆蓋這台的進度。' };
     this.meta.restore(found.data);
     this.known.set(nameKey(id.name), found.rev);
     this.known.keep(nameKey(id.name), encodeSave(found.data));
@@ -96,9 +96,9 @@ export class CloudSync {
     }
     // The sheet can show a new row many seconds late; this browser already sent exactly this, so sending it again would only add a copy.
     if (rev < this.known.get(key) && this.known.saved(key) === text) {
-      return { kind: 'ok', message: `已存檔（版次 ${this.known.get(key)}），雲端表格還在更新，所以沒有重複送出。` };
+      return { kind: 'ok', message: `已存檔（版次 ${this.known.get(key)}），雲端還在更新，所以沒有重複送出。` };
     }
-    if (!force && rev > this.known.get(key)) return { kind: 'confirm', message: `雲端有比這台更新的存檔（版次 ${rev}），再按一次「儲存存檔」會覆蓋它；想保留的話請先讀取。` };
+    if (!force && rev > this.known.get(key)) return { kind: 'confirm', message: `雲端有比這台裝置更新的存檔（版次 ${rev}）。再按一次「儲存存檔」會以這台的進度取代它；想保留雲端的進度，請改按「讀取存檔」。` };
     // Numbered past what this browser itself last wrote too, because the sheet it just read may not show that row yet.
     const next = Math.max(rev, this.known.get(key)) + 1;
     try {

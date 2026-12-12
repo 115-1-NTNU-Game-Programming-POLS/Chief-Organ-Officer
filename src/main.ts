@@ -41,7 +41,7 @@ function showNoWebGL(): void {
   title.textContent = '無法啟動畫面';
   const why = document.createElement('p');
   why.className = 'hint';
-  why.textContent = '這個遊戲需要 WebGL 2，但瀏覽器沒有提供。請確認瀏覽器已開啟硬體加速（設定中的「使用可用的圖形加速」），或換用較新的 Chrome、Edge、Firefox 後重新整理。';
+  why.textContent = '這個遊戲需要 WebGL 2，但瀏覽器沒有提供。請確認瀏覽器已開啟硬體加速（圖形加速），或換用較新的 Chrome、Edge、Firefox 後重新整理。';
   box.append(title, why);
   document.body.append(box);
 }
@@ -350,7 +350,7 @@ async function autoSave(note: (text: string) => void): Promise<void> {
   note('正在自動存檔…');
   const result = await cloud.save(session);
   refreshPending();
-  note(result.kind === 'confirm' ? '雲端有比這台更新的存檔，沒有自動上傳；到「能力養成」讀取後再繼續。' : result.kind === 'ok' ? `進度已同步。${result.message}` : result.message);
+  note(result.kind === 'confirm' ? '雲端有比這台更新的存檔，沒有自動上傳；請到首頁的「雲端存檔」按「讀取存檔」後再繼續。' : result.kind === 'ok' ? `進度已同步。${result.message}` : result.message);
 }
 
 async function upload(): Promise<void> {
@@ -373,7 +373,7 @@ async function upload(): Promise<void> {
       return;
     }
   } catch {
-    uploadNote('讀不到榜單，請稍後再試。');
+    uploadNote('讀不到排行榜，請稍後再試。');
     if (serial === reportSerial) button.disabled = false;
     return;
   }
@@ -392,7 +392,7 @@ async function upload(): Promise<void> {
   store.set('coo.name', name);
   nameInput.value = name;
   passInput.value = '';
-  uploadNote('已送出，正在確認榜單…');
+  uploadNote('已送出，正在確認排行榜…');
   void autoSave(reportCloudNote(serial));
   // The form answers nothing this page may read, so the board itself says whether the run arrived.
   for (const delay of [1500, 3500, 6000]) {
@@ -407,7 +407,7 @@ async function upload(): Promise<void> {
       return;
     }
   }
-  if (serial === reportSerial) uploadNote('已送出，但榜單還沒出現這筆紀錄。若暱稱已被別人用密語註冊過，這筆紀錄不會被採計。');
+  if (serial === reportSerial) uploadNote('已送出，但排行榜還沒出現這筆紀錄。若暱稱已被別人用密語註冊過，這筆紀錄不會被採計。');
 }
 
 function finish(): void {
@@ -717,7 +717,7 @@ function frame(now: number): void {
     if (hudClock <= 0) { hudClock = 0.05; hud.update(world); }
     if (!capSaid && forgeReady(world) && world.status === 'running') {
       capSaid = true;
-      hud.say(world, { rule: `已達等級上限 Lv ${LEVEL_CAP}。之後的經驗存進經驗庫，按 G 開啟終局工坊，可以淬鍊、拆除武器、召喚 Boss 或回復 ATP。` }, 12);
+      hud.say(world, { rule: `已達等級上限 Lv ${LEVEL_CAP}。之後的經驗存進經驗庫，按 G 開啟終局工坊，可以淬鍊或拆除武器、召喚 Boss、回復 ATP 或重新抽卡。` }, 12);
     }
   } else if (phase === 'title') {
     alpha = 1;

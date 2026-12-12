@@ -1,6 +1,6 @@
 import { DECLINE_HEAL, LEVEL_CAP, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, UPGRADES_PER_DECISION } from './config.ts';
 import {
-  ADAPT, ADVANCE_AT, ADVANCE_DEF, ADVANCE_DEFS, BASE_WEAPON_IDS, CHARACTER_DEFS, resolveAdvance, cortisol, DUTY_MOD_BIT, DUTY_MOD_MIN_LEVEL, DUTY_MODS, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MOD_BIT, MOD_MIN_LEVEL, modCount, MODS, DECISION_DEF, LOAN_EXTEND, DECISION_TIER_WEIGHT, DECISIONS, DUTY_IDS, EnemyType, isCharacter, isStrong, MARK_WEAPONS,
+  ADAPT, ADVANCE_AT, ADVANCE_DEF, ADVANCE_DEFS, BASE_WEAPON_IDS, CHARACTER_DEFS, resolveAdvance, cortisol, DUTY_MOD_BIT, DUTY_MOD_MIN_LEVEL, DUTY_MODS, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MOD_BIT, MOD_MIN_LEVEL, modClashes, modCount, MODS, DECISION_DEF, LOAN_EXTEND, DECISION_TIER_WEIGHT, DECISIONS, DUTY_IDS, EnemyType, isCharacter, isStrong, MARK_WEAPONS,
   INFECTION_IDS, MAX_DUTIES, DUTY_TRACKS, WEAPON_TRACKS, emptySteps, openTracks, stepsOf, totalSteps, PERK_IDS, WEAPON_IDS, type BaseWeaponId, type Steps, type TrackDef, type TrackKey, type Card, type DecisionId, type InfectionId, type PerkId, type Stats, type WeaponId,
 } from './data.ts';
 import { damageEnemy, pushEvent, xpMul } from './combat.ts';
@@ -102,7 +102,7 @@ export function drawCards(w: World): Card[] {
   }
   for (const wp of w.weapons) {
     if (isStrong(wp.id) || wp.level < MOD_MIN_LEVEL || modCount(wp) >= MAX_MODS_PER_WEAPON) continue;
-    const open = MODS.filter((m) => m.weapon === wp.id && (wp.mods & MOD_BIT[m.id]) === 0);
+    const open = MODS.filter((m) => m.weapon === wp.id && (wp.mods & MOD_BIT[m.id]) === 0 && !modClashes(wp, m.id));
     if (open.length > 0) pool.push({ card: { kind: 'mod', id: w.rng.pick(open).id }, weight: 2.2 });
   }
   for (const d of w.duties) {

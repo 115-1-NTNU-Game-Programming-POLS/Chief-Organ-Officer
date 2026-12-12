@@ -183,7 +183,7 @@ export class Hud {
     const held = w.loan ? w.loan.held : 0;
     this.hpFill.style.width = `${(hp / w.stats.maxHp) * 100}%`;
     this.hpHeld.style.width = `${(held / w.stats.maxHp) * 100}%`;
-    this.hpText.textContent = held > 0 ? `${Math.ceil(hp)} / ${hpMax(w)}（借出 ${held}）` : `${Math.ceil(hp)} / ${w.stats.maxHp}`;
+    this.hpText.textContent = held > 0 ? `${Math.ceil(hp)} / ${hpMax(w)}（扣押 ${held}）` : `${Math.ceil(hp)} / ${w.stats.maxHp}`;
     this.time.textContent = formatTime(w.time);
     this.overtime.hidden = w.time < OVERTIME_AT;
     const capped = w.level >= LEVEL_CAP;
@@ -266,9 +266,9 @@ export class Hud {
       const rule = `扣押 ${l.held} ATP・受到的傷害 ×${l.amp}${l.every > 0 ? `・下次效果 ${Math.ceil(l.clock)} 秒後` : ''}`;
       this.backlash.textContent = warn
         ? `${rule}
-${Math.ceil(l.left)} 秒後到期：歸還 ${Math.round(LOAN_REFUND * 100)}%，${backlashCount(w)} 個蛋白質聚集體來襲`
+${Math.ceil(l.left)} 秒後到期：歸還扣押的 ${Math.round(LOAN_REFUND * 100)}%，${backlashCount(w)} 個蛋白質聚集體來襲`
         : `${rule}
-到期歸還 ${Math.round(LOAN_REFUND * 100)}%，來襲 ${backlashCount(w)} 個聚集體；提早還清則全數歸還`;
+到期歸還扣押的 ${Math.round(LOAN_REFUND * 100)}%，來襲 ${backlashCount(w)} 個聚集體；提早還清則全數歸還`;
     } else {
       this.backlash.classList.remove('warn');
       this.backlash.textContent = '';
@@ -293,22 +293,22 @@ ${Math.ceil(l.left)} 秒後到期：歸還 ${Math.round(LOAN_REFUND * 100)}%，$
       [true, '病毒附著：敵群即將湧入', w.terrain.gasAt - w.time],
       [true, '發炎體過度活化：移動變慢、持續損失 ATP', t.sick],
       [true, '蛋白質合成受抑：標記失效、武器變慢', t.suppress],
-      [true, '檢查點暫停：武器停火', t.disarm],
+      [true, '檢查點暫停：武器與勤務停火', t.disarm],
       [false, '整合壓力反應：加速並增傷', t.stress],
       [false, '粒線體衝刺：加速，前一小段時間無敵', t.rush],
       [false, '全面超載：所有傷害 ×3', t.triple],
-      [false, '加速合成：傷害 +80%', t.overdrive],
+      [false, '加速蛋白質合成：所有傷害 +100%', t.overdrive],
       [false, '經驗加倍', t.xpBoost],
       [false, '略過檢查點：經驗 ×3', t.surge],
       [false, '細胞質流動：移動 +25%', t.flow],
-      [false, '鎖住鐵離子：入侵細菌無法移動，受到的傷害 +50%', t.cloak],
+      [false, '鎖住鐵離子：入侵細菌無法移動，且多受 100% 傷害', t.cloak],
       [false, '自噬回收：受到的傷害 -20%', t.shield],
     ];
     const live = items.filter((x) => x[2] > 0);
     const key = live.map((x) => `${x[1]}${Math.ceil(x[2])}`).join('|');
     if (key !== this.statusKey) {
       this.statusKey = key;
-      this.status.innerHTML = live.map((x) => `<span class="${x[0] ? 'bad' : ''}">${x[1]} ${Math.ceil(x[2])}s</span>`).join('');
+      this.status.innerHTML = live.map((x) => `<span class="${x[0] ? 'bad' : ''}">${x[1]} ${Math.ceil(x[2])} 秒</span>`).join('');
     }
     this.tint.className = t.sick > 0 ? 'sick' : t.suppress > 0 ? 'suppress' : '';
   }
@@ -343,7 +343,7 @@ ${Math.ceil(l.left)} 秒後到期：歸還 ${Math.round(LOAN_REFUND * 100)}%，$
         : '你選的方向發展到了完全體。按 1 也可以。';
     } else if (w.choiceKind === 'decision') {
       this.cardsTitle.textContent = '細胞決策';
-      this.cardsHint.textContent = `借貸會扣押一部分 ATP 並放大你受到的傷害，好處在期間內週期性觸發；到期歸還 ${Math.round(LOAN_REFUND * 100)}% 並引來蛋白質聚集體，提早還清則全數歸還。同時只能借一筆。標示「擅長」的決策出現機率較高。也可以婉拒。按 1 到 4 也可以。`;
+      this.cardsHint.textContent = `借貸會扣押一部分 ATP 並放大你受到的傷害，好處在期間內週期性觸發；到期只歸還扣押 ATP 的 ${Math.round(LOAN_REFUND * 100)}% 並引來蛋白質聚集體，提早還清則全數歸還。同時只能借一筆。標示「擅長」的決策出現機率較高。也可以婉拒。按 1 到 4 也可以。`;
     } else {
       this.cardsTitle.textContent = '升級';
       this.cardsHint.textContent = '選擇一項。按 1、2、3 也可以。';

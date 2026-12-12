@@ -1,5 +1,5 @@
 import { EnemyPortrait } from '../render/enemy-portrait.ts';
-import { EnemyType, isBossType, type BossKind, type EnemyTypeId } from '../sim/index.ts';
+import { EnemyType, INFECTION_MIX, isBossType, type BossKind, type EnemyTypeId } from '../sim/index.ts';
 import { BOSS_FIRST_HP, BOSS_GUIDES, BOSS_REWARD, ENEMY_CATALOG, laterBossHp } from './enemydata.ts';
 
 const KIND_OF: Partial<Record<number, BossKind>> = { [EnemyType.Boss]: 'virus', [EnemyType.Prion]: 'prion', [EnemyType.Fission]: 'fission' };
@@ -29,9 +29,11 @@ function stats(entry: Entry): HTMLElement {
   }
   const note = entry.id === EnemyType.Boss
     ? '生命、移速與接觸傷害隨出戰時間成長。首次登場有 ' + NUMBER.format(BOSS_FIRST_HP) + ' 點生命。'
-    : isBossType(entry.id)
-      ? '生命、移速與接觸傷害隨出戰時間成長。最早在第二隻 Boss 時登場，約有 ' + NUMBER.format(laterBossHp(entry.id)) + ' 點生命。'
-      : '生命、移速與接觸傷害會隨出戰時間成長。';
+    : entry.id === EnemyType.Fission
+      ? '生命、移速與接觸傷害隨出戰時間成長。最早在第二隻 Boss 時登場，約有 ' + NUMBER.format(laterBossHp(entry.id)) + ' 點生命。每次分裂後，各隻的生命都重設為分裂前最大生命的一半，整場需要打倒的總生命約為 ' + NUMBER.format(laterBossHp(entry.id) * 2) + ' 點。'
+      : isBossType(entry.id)
+        ? '生命、移速與接觸傷害隨出戰時間成長。最早在第二隻 Boss 時登場，約有 ' + NUMBER.format(laterBossHp(entry.id)) + ' 點生命。'
+        : '生命、移速與接觸傷害會隨出戰時間成長。';
   section.append(element('h4', '', '基礎數值'), list, element('p', 'enemy-stat-note', note));
   return section;
 }
@@ -81,7 +83,7 @@ function tactics(entry: Entry): HTMLElement {
   return columns;
 }
 
-const GROUP_LABEL = { bacterial: '細菌類，細菌感染時更常見', viral: '病毒類，病毒感染時更常見', neutral: '不屬於細菌或病毒，與感染類型無關' } as const;
+const GROUP_LABEL = { bacterial: `細菌類，細菌感染時更常見，且早 ${INFECTION_MIX.shift} 秒登場`, viral: `病毒類，病毒感染時更常見，且早 ${INFECTION_MIX.shift} 秒登場`, neutral: '不屬於細菌或病毒，與感染類型無關' } as const;
 const BOSS_GROUP_LABEL = { bacterial: '細菌類，出場與生命不受感染類型影響', viral: '病毒類，出場時間不受感染類型影響', neutral: '不屬於細菌或病毒，與感染類型無關' } as const;
 
 /** Bosses come on their own clock, so an infection makes none of them more common, whatever group it belongs to. */

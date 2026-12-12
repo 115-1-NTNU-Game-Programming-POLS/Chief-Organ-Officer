@@ -1,4 +1,4 @@
-import { masteryRoom, SPEC, ENEMY_DEFS, EnemyType, isBossType, FISSION, PRION, type BossKind, type InfectionId, CHAPERONE_REFOLD, CLATHRIN_COAT_SLOW, ORBIT_SHOVE, isStrong, MAX_WEAPONS, weaponSlotsUsed, ADRENALINE_TRIGGER, MACROPHAGE_NOVA, MACROPHAGE_SHOVE, PEROXISOME_HEAL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, CLEAR_RADIUS, IRON_LOCK_DAMAGE, LOAN_EFFECT, LOAN_EXTEND, OVERDRIVE_DAMAGE, SURGE_XP, LOAN_REFUND, LOAN_SIZES, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type BaseWeaponId, type Card, type CharacterId, type FamilyId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type Steps, type TrackKey, type WeaponId, type World, DUTY_TRACKS, WEAPON_TRACKS, adrenaline, antibody, chaperone, clathrin, complement, cough, fever, gbp, inflammation, macrophage, nets, peroxisome, plug, present, proteasome, stepsOf, summon, tetherin } from '../sim/index.ts';
+import { INFECTION_MIX, masteryRoom, SPEC, ENEMY_DEFS, EnemyType, isBossType, FISSION, PRION, type BossKind, type InfectionId, CHAPERONE_REFOLD, CLATHRIN_COAT_SLOW, ORBIT_SHOVE, isStrong, MAX_WEAPONS, weaponSlotsUsed, ADRENALINE_TRIGGER, MACROPHAGE_NOVA, MACROPHAGE_SHOVE, PEROXISOME_HEAL, PROTEASOME_MARKED, protonpump, PUMP_BURST, PUMP_SLOW, CLEAR_RADIUS, IRON_LOCK_DAMAGE, LOAN_EFFECT, LOAN_EXTEND, OVERDRIVE_DAMAGE, SURGE_XP, LOAN_REFUND, LOAN_SIZES, CHARACTER_DEFS, CORTEX_GUARD, ER_XP_BONUS, LANDMARK_HEAL, REGION, MT_BOOST, BILE_WARNING, BLAST_WARNING, CAUSE, DECLINE_HEAL, CAUSE_COUNT, COUNTER, DECISION_DEF, FLOW_DURATION, FLOW_SPEED, GAS_WARNING, ADVANCE_AT, ADVANCE_DEF, MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MEAL_DURATION, MODS, DUTY_MODS, hasDutyMod, hasMod, modCount, type AdvanceId, type BaseWeaponId, type Card, type CharacterId, type FamilyId, type DecisionId, type DutyId, type DutyModId, type ModDef, type ModId, type PerkId, type Steps, type TrackKey, type WeaponId, type World, DUTY_TRACKS, WEAPON_TRACKS, adrenaline, antibody, chaperone, clathrin, complement, cough, fever, gbp, inflammation, macrophage, nets, peroxisome, plug, present, proteasome, stepsOf, summon, tetherin } from '../sim/index.ts';
 
 export interface CardView {
   title: string;
@@ -94,21 +94,21 @@ export const WEAPONS: Record<WeaponId, { title: string; body: string; fact: stri
 interface DecisionText { title: string; body: string; fact: string; icon: string; /** Replaces the cost line when the card borrows nothing but still has a price. */ cost?: string }
 
 /** The sentence that says how much ATP each periodic effect of a loan card pays back. */
-const pulseHeal = (id: DecisionId): string => `每次並回復 ${Math.round(LOAN_SIZES[DECISION_DEF[id].loan!].pulse * 100)}% ATP。`;
+const pulseHeal = (id: DecisionId): string => `每次發動時，你也回復 ${Math.round(LOAN_SIZES[DECISION_DEF[id].loan!].pulse * 100)}% ATP。`;
 
 export const DECISION_TEXT: Record<DecisionId, DecisionText> = {
   electrolyte: { title: '分解葡萄糖', body: '立即回復 40% ATP，並解除發炎體過度活化。', fact: '糖解一個葡萄糖淨得約 2 個 ATP；經過細胞呼吸完全氧化後，教科書估計約可得 30 到 32 個。', icon: 'drop' },
   walk: { title: '檢查點暫停', body: '立即還清借貸，扣押的 ATP 全數歸還、不會有聚集體來襲，但 3 秒內武器與勤務都停止出手。', fact: '細胞週期檢查點在 DNA 受損時可以讓細胞週期暫停，留出時間讓修復機制運作。', icon: 'walk' },
   sickleave: { title: '自噬回收', body: '回復 30% ATP，之後 60 秒內受到的傷害 -20%。', fact: '養分不足等壓力下，細胞會增加自噬：把受損的胞器與蛋白質包進囊泡，送到溶酶體分解，再回收其中的原料。', icon: 'bed' },
-  doctor: { title: '補充泛素', body: '標記持續時間 +50%；若沒有泛素連接酶，獲得泛素連接酶 1 級。', fact: '泛素是細胞接在其他蛋白質上的小標籤；一串泛素通常會讓蛋白質被送去蛋白酶體分解。', icon: 'doctor' },
+  doctor: { title: '補充泛素', body: '標記持續時間 +50%；若沒有泛素連接酶且武器欄未滿，獲得泛素連接酶 1 級。', fact: '泛素是細胞接在其他蛋白質上的小標籤；一串泛素通常會讓蛋白質被送去蛋白酶體分解。', icon: 'doctor' },
   friend: { title: '伴護蛋白協助', body: '立即還清借貸，回復 20% ATP，並解除蛋白質合成受抑與發炎體過度活化。', fact: '分子伴護蛋白（例如 Hsp70）幫助蛋白質折疊成正確的形狀；Hsp70 靠 ATP 的結合與水解運作。', icon: 'chat' },
   coffee: { title: '鎖住鐵離子', body: `借貸期間每 ${DECISION_DEF.coffee.every} 秒，入侵細菌停止移動 ${LOAN_EFFECT.coffee} 秒並多受 ${Math.round((IRON_LOCK_DAMAGE - 1) * 100)}% 傷害；已經貼在身邊的仍會碰傷你。${pulseHeal('coffee')}`, fact: '宿主會用轉鐵蛋白、乳鐵蛋白與鐵蛋白把鐵綁起來，限制細菌生長所需的養分。', icon: 'cup' },
-  pushthrough: { title: '加速蛋白質合成', body: `借貸期間每 ${DECISION_DEF.pushthrough.every} 秒，所有傷害 +${Math.round((OVERDRIVE_DAMAGE - 1) * 100)}%，持續 ${LOAN_EFFECT.pushthrough} 秒。${pulseHeal('pushthrough')}`, fact: '蛋白質合成量超過內質網的折疊能力時，未折疊的蛋白質會堆積，引發內質網壓力。', icon: 'push' },
-  leftover: { title: '強制自噬清除', body: `借貸期間每 ${DECISION_DEF.leftover.every} 秒，清除 ${CLEAR_RADIUS} 公尺內所有入侵細菌（含等待重組的），第一次在拿到時立刻發生。${pulseHeal('leftover')}`, fact: '自噬能把侵入細胞質的細菌包起來分解；但有些細菌（例如志賀氏菌、李斯特菌）會用特定蛋白躲過自噬，所以自噬清不掉每一種入侵者。', icon: 'engulf' },
+  pushthrough: { title: '加速蛋白質合成', body: `借貸期間每 ${DECISION_DEF.pushthrough.every} 秒，你造成的所有傷害 +${Math.round((OVERDRIVE_DAMAGE - 1) * 100)}%，持續 ${LOAN_EFFECT.pushthrough} 秒。${pulseHeal('pushthrough')}`, fact: '蛋白質合成量超過內質網的折疊能力時，未折疊的蛋白質會堆積，引發內質網壓力。', icon: 'push' },
+  leftover: { title: '強制自噬清除', body: `借貸期間每 ${DECISION_DEF.leftover.every} 秒，清除 ${CLEAR_RADIUS} 公尺內所有入侵細菌（等待重組的不限距離也一併清除），第一次在拿到時立刻發生。${pulseHeal('leftover')}`, fact: '自噬能把侵入細胞質的細菌包起來分解；但有些細菌（例如志賀氏菌、李斯特菌）會用特定蛋白躲過自噬，所以自噬清不掉每一種入侵者。', icon: 'engulf' },
   allnighter: { title: '略過檢查點', body: `借貸期間每 ${DECISION_DEF.allnighter.every} 秒，獲得的經驗 ×${SURGE_XP}，持續 ${LOAN_EFFECT.allnighter} 秒。${pulseHeal('allnighter')}`, fact: '檢查點的功能是在 DNA 受損時讓細胞週期暫停、留出修復時間；略過它，就沒有這段修復時間。', icon: 'moon' },
   cytokine: { title: '啟動發炎體', body: '獲得強力武器：大範圍持續傷害，但每輪之後有發炎體過度活化，等級越高越重。', fact: '發炎體是蛋白質複合體，活化後會促成發炎性細胞激素的釋放，也可能引發細胞焦亡，一種會讓細胞自己死亡的發炎反應。', icon: 'cytokine' },
   cortisol: { title: '啟動整合壓力反應', body: '獲得強力武器：定時大範圍爆發，但爆發時蛋白質合成就暫停，讓標記失效、其他武器變慢。', fact: '壓力下，細胞會讓 eIF2α 被磷酸化，整體蛋白質合成因此降低，但壓力因子 ATF4 反而照常製造。', icon: 'cortisol' },
-  triple: { title: '全面超載', body: `借貸期間每 ${DECISION_DEF.triple.every} 秒，所有傷害 ×3，持續 ${LOAN_EFFECT.triple} 秒。${pulseHeal('triple')}`, fact: '蛋白質折疊出錯時會聚成聚集體；當伴護蛋白與蛋白酶體應付不來，動力蛋白可以沿微管把它們運到細胞核旁的聚集小體。', icon: 'gauge' },
+  triple: { title: '全面超載', body: `借貸期間每 ${DECISION_DEF.triple.every} 秒，你造成的所有傷害 ×3，持續 ${LOAN_EFFECT.triple} 秒。${pulseHeal('triple')}`, fact: '蛋白質折疊出錯時會聚成聚集體；當伴護蛋白與蛋白酶體應付不來，動力蛋白可以沿微管把它們運到細胞核旁的聚集小體。', icon: 'gauge' },
   rollover: { title: '暫緩降解', body: `把目前的借貸延長 ${LOAN_EXTEND} 秒，週期效果繼續；每筆借貸只能延長一次。`, fact: '', icon: 'bin', cost: '借貸 +60 秒，受傷放大更久' },
 };
 
@@ -138,11 +138,11 @@ export const TERRAIN_LINES: readonly Line[] = [
   { rule: `氧化壓力區：${BILE_WARNING} 秒後生效，你與敵人踩進去都會受傷。`, fact: '局部的活性氧濃度升高；過多的活性氧會損傷蛋白質、脂質與 DNA。' },
   { rule: `病毒附著：多個病毒顆粒附著在細胞膜表面，${GAS_WARNING} 秒後一波敵人湧入，準備好走位。` },
   {
-    rule: `細胞毒殺：${SPEC.pore.warn} 秒後巨環落下，環內的敵人幾乎全滅（巨型病毒只受一小部分傷害），環內擊殺的經驗加倍；你站在環內會損失 ${Math.round(SPEC.pore.hit * 100)}% ATP，但不會因此倒下。`,
+    rule: `細胞毒殺：${SPEC.pore.warn} 秒後巨環落下，環內的敵人幾乎全滅（Boss 只受一小部分傷害），環內擊殺的經驗加倍；你站在環內會損失 ${Math.round(SPEC.pore.hit * 100)}% ATP，但不會因此倒下。`,
     fact: '殺手淋巴球貼上被感染的細胞後，釋放穿孔素在膜上組成奈米尺度的孔（畫面中放大了許多倍），顆粒酶再促使細胞自我毀滅。',
   },
   {
-    rule: `有絲分裂：${SPEC.spindle.warn} 秒後紡錘體成形。撿起染色體可換取經驗，敵人撿到會回滿生命、各項數值 ×1.5，且可疊加。轉動的微管會傷到你與敵人。`,
+    rule: `有絲分裂：${SPEC.spindle.warn} 秒後紡錘體成形。撿起染色體可換取經驗，敵人撿到會回復生命（Boss 不會全滿）、各項數值 ×1.5，且可疊加。轉動的微管會傷到你與敵人。`,
     fact: '分裂時微管在兩極之間形成紡錘體，染色體排在中間，再被拉往兩端。',
   },
   {
@@ -152,7 +152,7 @@ export const TERRAIN_LINES: readonly Line[] = [
 ];
 
 /** Lines for the giant virus. The tip in `guards` is a game rule, not a medical claim. */
-export const BOSS_PHASES = ['囊泡轟炸', '潛伏病毒護衛', '病毒大軍'] as const;
+export const BOSS_PHASES = ['囊泡轟炸', '潛伏病毒護衛', '細菌大軍'] as const;
 export const BOSS_LINES = {
   intro: '偵測到巨型病毒，它已經在細胞裡搭起病毒工廠。',
   guards: '潛伏病毒趕來護衛：它們會躲過偵測，要先被標記，才會受到大部分武器的傷害。',
@@ -172,7 +172,7 @@ export const BOSS_INTRO: Record<Exclude<BossKind, 'virus'>, Line> = {
     fact: '普利昂是錯誤摺疊的蛋白質，會誘導同一種正常蛋白質也摺錯，並聚集成類澱粉纖維。',
   },
   fission: {
-    rule: `巨型桿菌出現了：生命剩一半時會分裂成兩隻，再分裂一次就是四隻；它閃光時，扇形範圍內會被鞭毛掃到。`,
+    rule: `巨型桿菌出現了：生命剩一半時會分裂成兩隻，再分裂一次就是四隻；它閃光時，扇形範圍內會被鞭毛掃到；尚未分裂時，每第 ${FISSION.spinEvery} 次改為掃整圈。`,
     fact: '細菌以二分裂繁殖：FtsZ 蛋白在細胞中央圍成環，帶動隔膜生成，把細胞一分為二。',
   },
 };
@@ -222,7 +222,8 @@ export function infectionView(id: InfectionId): { label: string; fact: string; r
   if (id === 'mixed') return { label: t.label, fact: t.fact, rule: '這一局細菌與病毒都有，比例如常。' };
   const own = id === 'bacterial' ? '細菌類' : '病毒類', other = id === 'bacterial' ? '病毒類' : '細菌類';
   const names = spawning(id).join('、');
-  return { label: t.label, fact: t.fact, rule: `${names}會比平常多、也來得早；${other}的入侵者會少一些。${own}敵人的剋星最值得準備。` };
+  const tough = id === 'bacterial' ? `細菌類敵人的生命也多出 ${Math.round((INFECTION_MIX.bacterialHp - 1) * 100)}%。` : '';
+  return { label: t.label, fact: t.fact, rule: `${names}會比平常多、也來得早；${other}的入侵者會少很多。${tough}${own}敵人的剋星最值得準備。` };
 }
 
 export const FIRST_LANDMARK_LINE = '地圖上出現了發亮的胞器站，走過去就能領取獎勵，箭頭指向最近的一座。';
@@ -344,7 +345,7 @@ export const MOD_AXIS: Record<ModDef['axis'], string> = {
 export const MOD_TEXT: Record<ModId, { title: string; body: string }> = {
   'macrophage.acid': { title: '強酸環境', body: '傷害 +40%。' },
   'macrophage.reach': { title: '遠端釋放', body: '範圍 +35%。' },
-  'macrophage.ring': { title: '環形釋放', body: `改成貼身的一整圈，四面八方都打，射程縮短為 ${MACROPHAGE_NOVA.range * 100}%，擊退距離 ×${MACROPHAGE_NOVA.knock}。` },
+  'macrophage.ring': { title: '環形釋放', body: `改成貼身的一整圈，四面八方都打，範圍縮短為 ${MACROPHAGE_NOVA.range * 100}%，擊退距離 ×${MACROPHAGE_NOVA.knock}；此時雙向釋放無作用。` },
   'macrophage.twin': { title: '雙向釋放', body: '同時朝相反方向再釋放一次。' },
   'macrophage.rapid': { title: '快速循環', body: '冷卻時間縮短 25%。' },
   'complement.fan': { title: '分叉標記', body: '同時朝兩側各多噴一束，共三束。' },
@@ -352,7 +353,7 @@ export const MOD_TEXT: Record<ModId, { title: string; body: string }> = {
   'complement.wide': { title: '寬幅附著', body: '扇形角度加寬 80%。' },
   'complement.deep': { title: '深度標記', body: '標記時間 +80%，傷害 +25%。' },
   'complement.rapid': { title: '快速循環', body: '冷卻時間縮短 25%。' },
-  'inflammation.echo': { title: '回波', body: '緊接著再擴散一圈更大的波，傷害為 60%。' },
+  'inflammation.echo': { title: '回波', body: '緊接著再擴散一圈更大的波，傷害為原本的 60%。' },
   'inflammation.broad': { title: '擴大波幅', body: '半徑 +35%。' },
   'inflammation.surge': { title: '強訊號', body: '傷害 +40%，擊退 +50%。' },
   'inflammation.lull': { title: '滯留抑制', body: '被波掃到的敵人減速 2 秒。' },
@@ -417,8 +418,8 @@ export const ADVANCE_TEXT: Record<AdvanceId, { title: string; first: string; sec
   },
   k5: {
     title: '驅動蛋白-5　滑移型',
-    first: '每 6 秒把 7 單位內的敵人向外推開 3.5 單位，並讓他們減速 1 秒（巨型病毒不受影響）。',
-    second: '改為每 4.5 秒、9 單位內、推開 4.5 單位；武器擊退再 +15%。',
+    first: '每 6 秒把 7 公尺內的敵人向外推開 3.5 公尺，並讓他們減速 1 秒（Boss 不受影響）。',
+    second: '改為每 4.5 秒、9 公尺內、推開 4.5 公尺；武器擊退 +15%。',
     fact: '驅動蛋白-5（例如 Eg5）形成四聚體，把方向相反的微管交聯並推開，幫助建立紡錘體。',
   },
   k14: {
@@ -441,20 +442,20 @@ export const ADVANCE_TEXT: Record<AdvanceId, { title: string; first: string; sec
   },
   'd.aggresome': {
     title: '動力蛋白　聚集體搬運型',
-    first: '對蛋白質聚集體的傷害 +40%，借貸到期時來襲的聚集體減少 25%。',
+    first: '對蛋白質聚集體的傷害 +40%，借貸到期時來襲的聚集體減少 25%（四捨五入，至少 1 個）。',
     second: '傷害再 +30%，到期的聚集體再減少 15%。',
     fact: '細胞處理不了的錯誤折疊蛋白會被運到細胞核旁的聚集小體（aggresome），這個過程需要動力蛋白。',
   },
   'd.cortex': {
     title: '動力蛋白　皮層拉動型',
-    first: '每 7 秒把 9 單位內的敵人向你拉近 3 單位並暈眩 1.5 秒，暈眩中的敵人不移動、不攻擊，碰到你也不會造成傷害（巨型病毒不受影響）。',
-    second: '改為每 5 秒、11 單位內、拉近 4.5 單位，暈眩 2.5 秒；武器範圍 +10%。',
+    first: '每 7 秒把 9 公尺內的敵人向你拉近 3 公尺並暈眩 1.5 秒，暈眩中的敵人不移動、不攻擊，碰到你也不會造成傷害（Boss 不受影響）。',
+    second: '改為每 5 秒、11 公尺內、拉近 4.5 公尺，暈眩 2.5 秒；武器範圍 +10%。',
     fact: '固定在細胞皮層的動力蛋白會拉住伸到皮層的星狀微管，這個拉力幫助決定紡錘體的位置。',
   },
   'r.pol1': {
     title: 'RNA 聚合酶 I　核仁型',
     first: '經驗獲得 +12%，經驗結晶的吸附範圍 +40%。',
-    second: '經驗再 +10%，吸附範圍再 +40%，最大 ATP +8%。',
+    second: '經驗獲得再 +10%，吸附範圍再 +40%，最大 ATP +8%。',
     fact: '真核細胞的 RNA 聚合酶 I 在核仁轉錄核糖體 RNA 的基因，核糖體 RNA 是核糖體的主要成分。',
   },
   'r.pol2': {
@@ -465,8 +466,8 @@ export const ADVANCE_TEXT: Record<AdvanceId, { title: string; first: string; sec
   },
   'r.pol3': {
     title: 'RNA 聚合酶 III　小分子型',
-    first: '新生鏈的留存時間與範圍 +40%，受傷後多保留 50% 的累積速度。',
-    second: '新生鏈再 +40%，受傷後再多保留 50%。',
+    first: '新生鏈的留存時間 +40%、半徑 +20%，受傷後多保留 50% 的累積速度。',
+    second: '新生鏈的留存時間再 +40%、半徑再 +20%，受傷後再多保留 50%。',
     fact: 'RNA 聚合酶 III 轉錄轉運 RNA 與 5S 核糖體 RNA 等小型 RNA 的基因。',
   },
   'r.mito': {
@@ -489,13 +490,13 @@ export const ADVANCE_TEXT: Record<AdvanceId, { title: string; first: string; sec
   },
   'p.eps': {
     title: 'DNA 聚合酶 ε　前導鏈型',
-    first: '持續合成的加速上限再 +10 個百分點，新生鏈的留存時間與範圍 +40%。',
-    second: '上限再 +8 個百分點，新生鏈再 +40%。',
+    first: '持續合成的加速上限再 +10 個百分點，新生鏈的留存時間 +40%、半徑 +20%。',
+    second: '上限再 +8 個百分點，新生鏈的留存時間再 +40%、半徑再 +20%。',
     fact: 'DNA 聚合酶 ε 主要負責合成複製時的前導鏈，也就是跟著複製叉移動方向連續合成的那一條。',
   },
   'p.beta': {
     title: 'DNA 聚合酶 β　鹼基修復型',
-    first: '對蛋白質聚集體的傷害 +40%，借貸到期時來襲的聚集體減少 25%。',
+    first: '對蛋白質聚集體的傷害 +40%，借貸到期時來襲的聚集體減少 25%（四捨五入，至少 1 個）。',
     second: '傷害再 +30%，到期的聚集體再減少 15%。',
     fact: 'DNA 聚合酶 β 參與鹼基切除修復，在受損的鹼基被移除之後，補上缺少的核苷酸。',
   },
@@ -527,7 +528,7 @@ export const DUTY_MOD_TEXT: Record<DutyModId, { title: string; body: string }> =
 
 export const modTitle = (id: ModId): string => MOD_TEXT[id].title;
 
-export const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '蛋白質聚集體', '巨型病毒', '出芽病毒', '病毒工廠', '李斯特菌', '輔助病毒', '結核分枝桿菌', '沙門氏菌', '普利昂蛋白', '巨型桿菌', '出芽顆粒', '巨型病毒的囊泡炸彈', '氧化壓力區', '大型事件'];
+export const CAUSE_NAMES = ['活性氧', '病毒顆粒', '入侵細菌', '潛伏病毒', '蛋白質聚集體', '巨型病毒', '出芽病毒', '病毒工廠', '李斯特菌', '輔助病毒', '結核分枝桿菌', '沙門氏菌', '普利昂蛋白', '巨型桿菌', '出芽顆粒', '巨型病毒的囊泡炸彈與雷射', '氧化壓力區', '大型事件'];
 
 const PKR_FACT = '病毒的雙股 RNA 會啟動 PKR，使 eIF2α 磷酸化而暫停細胞製造蛋白質。';
 
@@ -577,17 +578,17 @@ export const COUNTER_FACT: ReadonlyArray<Partial<Record<WeaponId, string>>> = [
 /** Fixed advice for causes where the counter table says nothing useful; the rest is built from `COUNTER`. */
 const CAUSE_TIPS: Record<number, string> = {
   3: '潛伏病毒會躲過偵測，對大部分武器免疫，要先被泛素標記、泛素連接酶或抗原呈現標記，標記期間才會受到一般傷害。',
-  4: '蛋白質聚集體是借貸到期引來的。借貸提早還清就不會來襲：粒線體休息點、檢查點暫停與伴護蛋白協助都能還清借貸。',
+  4: '蛋白質聚集體多半是借貸到期引來的，普利昂蛋白每次衝撞後也會留下。借貸提早還清，到期就不會有聚集體來襲：粒線體休息點、檢查點暫停與伴護蛋白協助都能還清借貸。',
   5: '巨型病毒的身體撞上去很痛，與它保持距離，專心躲預警圈。',
   6: '出芽病毒會保持距離射出顆粒，優先清掉它。',
   8: '李斯特菌會先停下來蓄力、閃白光，接著朝你當下的位置衝刺；看到它閃光就橫向移動，擊退武器與屏障也能擋住它。',
   9: '輔助病毒本身不太危險，但它周圍的敵人會變快；它會躲在後面，優先清掉它。',
-  10: '結核分枝桿菌又慢又耐打，而且會躲開溶酶體與酸；邊退邊用泛素標記、自噬體收拾它，別把輸出押在溶酶體與質子幫浦上。',
+  10: '結核分枝桿菌又慢又耐打，而且會躲開溶酶體與酸；邊退邊用泛素標記、自噬體收拾它，別只靠溶酶體與質子幫浦。',
   11: '沙門氏菌會一直分裂，放著不管會越積越多；範圍武器、泛素標記、自噬體與 GBP 都能對付它。',
-  [EnemyType.Prion]: `普利昂蛋白停下來閃光的 ${PRION.aim} 秒內，通道已經鎖定：往兩側走出通道就好，往後退會被追上。它衝完一輪會停下來喘口氣，那是輸出的時機。`,
-  [EnemyType.Fission]: `巨型桿菌閃光 ${FISSION.aim} 秒後會朝閃光時的方向掃出扇形，繞到它背後或拉開距離就躲得掉；分裂之後數量變多，範圍武器比單體武器有效。`,
+  [EnemyType.Prion]: `普利昂蛋白停下來閃光的 ${PRION.aim} 秒內，通道已經鎖定：往兩側走出通道就好，往後退會被追上。它衝完一輪會停下來休息 ${PRION.rest} 秒，那是反擊的時機。`,
+  [EnemyType.Fission]: `巨型桿菌閃光 ${FISSION.aim} 秒後會朝閃光時的方向掃出扇形，離開扇形或拉開距離就躲得掉；未分裂時每第 ${FISSION.spinEvery} 次改為全圓橫掃，只能靠距離躲開。分裂之後數量變多，範圍武器比單體武器有效。`,
   [CAUSE.Droplet]: '出芽顆粒瞄準發射當下的位置，橫向移動就能躲開；直線後退通常躲不掉。',
-  [CAUSE.Bomb]: `Boss 的預警圈亮起 ${BLAST_WARNING} 秒後爆炸，只有圈內會受傷；前方排成一列的圈別往前衝，雷射的直線預警則往兩側移動就能躲開。`,
+  [CAUSE.Bomb]: `巨型病毒的預警圈亮起 ${BLAST_WARNING} 秒後爆炸，只有圈內會受傷；前方排成一列的圈別往前衝，雷射的直線預警則往兩側移動就能躲開。`,
   [CAUSE.Spectacle]: '大型事件都有預警：細胞毒殺的巨環與組織受壓的通道會先畫出來，看到就走出去；有絲分裂的微管會轉動，貼著中線撿染色體時要留意光束的位置。',
   [CAUSE.Bile]: `氧化壓力區會在出現 ${BILE_WARNING} 秒後生效，預警期間就要走出去；敵人踩進去也會受傷（免疫細胞也會利用活性氧殺死入侵的微生物），可以把敵人引進去。`,
 };
@@ -608,7 +609,7 @@ export function investigate(w: World): Investigation {
   if (total <= 0 || top < 0) return { last: '', main: '沒有留下明確的受傷紀錄。', tip: '' };
   const share = Math.round((w.hurtBy[top]! / total) * 100);
   const counters = Object.entries(COUNTER[top] ?? {}).filter(([, k]) => (k ?? 1) > 1).map(([id]) => WEAPON_NAMES[id as WeaponId]);
-  const tip = CAUSE_TIPS[top] ?? (counters.length > 0 ? `${CAUSE_NAMES[top]}怕 ${counters.join('、')}，下一局可以優先選擇或升級它們。` : '');
+  const tip = CAUSE_TIPS[top] ?? (counters.length > 0 ? `${CAUSE_NAMES[top]}怕${counters.join('、')}，下一局可以優先選擇或升級它們。` : '');
   return {
     last: w.lastCause >= 0 ? `最後一擊：${CAUSE_NAMES[w.lastCause]}` : '',
     main: `受傷最多：${CAUSE_NAMES[top]}（${share}%）${w.loan ? `　倒下時仍有借貸（扣押 ${w.loan.held} ATP）` : ''}`,
@@ -744,7 +745,7 @@ export function trackLine(id: CharacterId): string {
   const d = CHARACTER_DEFS[id];
   if (d.run) {
     const keeps = d.run.keep >= 1 ? '受傷不會中斷累積。' : '受傷會中斷累積。';
-    return `不停下來地移動會累積加速，${d.run.ramp} 秒後多出 +${Math.round(d.run.boost * 100)}%，停下就掉回去，${keeps}走過的地方會留下新生鏈，踩進去的敵人減速。`;
+    return `不停下來地移動會累積加速，${d.run.ramp} 秒後多出 +${Math.round(d.run.boost * 100)}%，停下就會迅速消退，${keeps}走過的地方會留下新生鏈，踩進去的敵人減速。`;
   }
   const way = d.track > 0 ? '往細胞外圍' : '往細胞中心';
   return `地上發亮的細線是微管軌道。沿著軌道${way}走，移動 +${Math.round((MT_BOOST - 1) * 100)}%。`;
@@ -752,7 +753,7 @@ export function trackLine(id: CharacterId): string {
 
 const delta = (m: number): string => {
   const p = Math.round((m - 1) * 100);
-  return p >= 0 ? `+${p}%` : `${p}%`;
+  return p > 0 ? `+${p}%` : p === 0 ? '±0%' : `${p}%`;
 };
 
 /** The two families shown on the first step of the character screen. */
@@ -766,17 +767,17 @@ export function familyView(id: FamilyId): { name: string; latin: string; blurb: 
 export function characterView(id: CharacterId): { name: string; latin: string; blurb: string; traits: string[]; icon: string; family: FamilyId } {
   const d = CHARACTER_DEFS[id];
   const run = d.run ? `連續移動 ${d.run.ramp} 秒達 +${Math.round(d.run.boost * 100)}%` : '';
-  const trail = d.trail ? `新生鏈 ${d.trail.life} 秒` : '';
+  const trail = d.trail ? `新生鏈留存 ${d.trail.life} 秒` : '';
   switch (id) {
     case 'dynein':
       return {
         name: '動力蛋白', latin: 'Dynein', blurb: '沿微管朝細胞中心走，把貨往內拉。', family: d.family,
-        traits: [`移動 ${delta(d.speed)}`, `ATP 上限 ${delta(d.hp)}`, `拾取範圍 ${delta(d.magnet)}`], icon: CHARACTER_ICONS.dynein!,
+        traits: [`移動 ${delta(d.speed)}`, `ATP 上限 ${delta(d.hp)}`, `吸附範圍 ${delta(d.magnet)}`], icon: CHARACTER_ICONS.dynein!,
       };
     case 'rnap':
       return {
         name: 'RNA 聚合酶', latin: 'RNA polymerase', blurb: '以 DNA 為模板合成 RNA，起步快，但受傷就要重新累積。', family: d.family,
-        traits: [`移動 ${delta(d.speed)}`, `ATP 上限 ${delta(d.hp)}`, `拾取範圍 ${delta(d.magnet)}`, run, trail], icon: CHARACTER_ICONS.rnap!,
+        traits: [`移動 ${delta(d.speed)}`, `ATP 上限 ${delta(d.hp)}`, `吸附範圍 ${delta(d.magnet)}`, run, trail], icon: CHARACTER_ICONS.rnap!,
       };
     case 'dnap':
       return {

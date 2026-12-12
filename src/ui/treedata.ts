@@ -1,5 +1,5 @@
 import {
-  ADVANCE_AT, ADVANCE_DEFS, BASE_WEAPON_IDS, CHARACTER_IDS, cortisol, cytokine, DECISIONS, DUTY_IDS, DUTY_MODS, DUTY_MOD_MIN_LEVEL, DUTY_TRACKS, hasDutyMod, hasMod, MAX_DUTIES,
+  ADAPT, ADVANCE_AT, ADVANCE_DEFS, BASE_WEAPON_IDS, CHARACTER_IDS, cortisol, cytokine, DECISIONS, DUTY_IDS, DUTY_MODS, DUTY_MOD_MIN_LEVEL, DUTY_TRACKS, hasDutyMod, hasMod, MAX_DUTIES,
   MAX_MODS_PER_DUTY, MAX_MODS_PER_WEAPON, MAX_PERK_LEVEL, MAX_WEAPON_LEVEL, MAX_WEAPONS, MOD_MIN_LEVEL, modCount, MODS, PERK_IDS, STRONG_WEAPON_IDS, stepsOf,
   FORGE, LEVEL_CAP, masteryRoom, UPGRADES_PER_DECISION, weaponSlotsUsed, WEAPON_TRACKS, type BaseWeaponId, type DutyId, type MasteryId, type MasteryLevels, type Steps, type TrackDef, type WeaponId, type World,
 } from '../sim/index.ts';
@@ -51,8 +51,8 @@ type Row = [label: string, at: (lv: number) => number, unit?: string, digits?: n
 
 /** The strong weapons still grow as a whole with their level; base weapons and duties grow along routes, see `routeBranch`. */
 const STRONG_ROWS: Record<'cytokine' | 'cortisol', Row[]> = {
-  cytokine: [['傷害', (l) => cytokine(l).dmg], ['半徑', (l) => cytokine(l).radius, ' 公尺'], ['過度活化', (l) => cytokine(l).side, ' 秒']],
-  cortisol: [['傷害', (l) => cortisol(l).dmg], ['半徑', (l) => cortisol(l).radius, ' 公尺'], ['受抑', (l) => cortisol(l).suppress, ' 秒']],
+  cytokine: [['每擊傷害', (l) => cytokine(l).dmg], ['半徑', (l) => cytokine(l).radius, ' 公尺'], ['過度活化', (l) => cytokine(l).side, ' 秒']],
+  cortisol: [['爆發傷害', (l) => cortisol(l).dmg], ['半徑', (l) => cortisol(l).radius, ' 公尺'], ['受抑', (l) => cortisol(l).suppress, ' 秒']],
 };
 
 /** One node per upgrade route: what it moves, how far it has been taken, and how far it can go. */
@@ -226,7 +226,7 @@ function advanceTab(w: World): TreeTab {
   return {
     id: 'advance',
     label: '轉職',
-    intro: `${characterView(w.character).name}在 Lv ${ADVANCE_AT[0]} 從四個分支選一個，之後不能更改；到 Lv ${ADVANCE_AT[1]} 自動進階為完全體。`,
+    intro: `${characterView(w.character).name}在 Lv ${ADVANCE_AT[0]} 從四個分支中隨機出現的三個裡選一個，之後不能更改；到 Lv ${ADVANCE_AT[1]} 進階為完全體（該次只有一張確認卡）。`,
     lines: [],
     roots,
   };
@@ -236,7 +236,7 @@ function decisionTab(w: World): TreeTab {
   return {
     id: 'decisions',
     label: '細胞決策',
-    intro: `每 ${UPGRADES_PER_DECISION} 次升級會改成一次細胞決策，三張卡加上「婉拒」。借貸同時只能有一筆；越後面的決策越容易出現重大與極端的卡。`,
+    intro: `每 ${UPGRADES_PER_DECISION} 次升級會改成一次細胞決策，三張卡加上「婉拒」。借貸同時只能有一筆；重大與極端的卡要到第 2 次與第 3 次細胞決策才會開始出現。`,
     lines: [],
     roots: DECISIONS.map((d): TreeRoot => {
       const t = DECISION_TEXT[d.id];
@@ -266,8 +266,8 @@ function overviewTab(): TreeTab {
       `武器欄 ${MAX_WEAPONS} 格，每把有 3 到 4 條升級路線，升級卡每次指定一條路線升一級；取得第一次升級後可選改造，每把最多 ${MAX_MODS_PER_WEAPON} 項。欄位滿了以後，新武器的卡就不再出現，所以要在 ${MAX_WEAPONS} 把裡取捨。強力武器不占欄位，仍然整體升級，最高 Lv ${MAX_WEAPON_LEVEL}。`,
       `勤務欄 ${MAX_DUTIES} 格，每項有 1 到 4 條升級路線，升一級後（Lv ${DUTY_MOD_MIN_LEVEL} 起）可選改造，每項最多 ${MAX_MODS_PER_DUTY} 項。被動能力 ${PERK_IDS.length} 種，每種最高 Lv ${MAX_PERK_LEVEL}。`,
       `角色在 Lv ${ADVANCE_AT[0]} 轉職、Lv ${ADVANCE_AT[1]} 進階，選定後不能更改。`,
-      `等級上限是 Lv ${LEVEL_CAP}。之後吸收的經驗存進經驗庫，按 G 開啟終局工坊：淬鍊單一武器的傷害、拆除武器並返還約 ${Math.round(FORGE.refund * 100)}% 經驗、同時召喚 2 到 3 隻 Boss（每隻額外加擊殺價值），或回復 ATP、重新選擇升級卡。`,
-      `同一種武器打得越多，敵人對它的抵抗力越高，所以混搭不同的武器通常比只練一把更穩。`,
+      `等級上限是 Lv ${LEVEL_CAP}。之後吸收的經驗存進經驗庫，按 G 開啟終局工坊：淬鍊單一武器的傷害、拆除武器並返還該武器已花費經驗的約 ${Math.round(FORGE.refund * 100)}%、同時召喚 2 到 3 隻 Boss（每隻額外加擊殺價值），或回復 ATP、重新選擇升級卡。`,
+      `單一武器占近期傷害的比例超過 ${Math.round(ADAPT.freeShare * 100)}% 後，敵人會逐漸對它產生抵抗力，傷害最多 -${Math.round(ADAPT.maxCut * 100)}%，所以混搭不同的武器通常比只練一把更穩。`,
       `生化手冊整理細胞內各種機制的背景知識，可隨時翻閱。`,
     ],
     roots: [],

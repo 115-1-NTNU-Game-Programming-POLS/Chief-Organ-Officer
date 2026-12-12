@@ -5,8 +5,9 @@ import type { MetaStore } from './meta.ts';
 function effect(id: MasteryId, level: number): string {
   const kind = masteryKind(id);
   const pct = (v: number): string => `${Math.round(v * 100)}%`;
-  if (kind === 'weapon') return level === 0 ? '尚未精通' : `傷害 +${pct(MASTERY_STEP.weapon * level)}${level >= masteryMax(id) ? '，每條路線多開放 1 級' : ''}`;
-  if (kind === 'duty') return level === 0 ? '尚未精通' : `冷卻 -${pct(MASTERY_STEP.duty * level)}${level >= masteryMax(id) ? '，每條路線多開放 1 級' : ''}`;
+  const room = level >= masteryMax(id) ? (id === 'cytokine' || id === 'cortisol' ? '，最高等級 +1' : '，每條路線多開放 1 級') : '';
+  if (kind === 'weapon') return level === 0 ? '尚未精通' : `傷害 +${pct(MASTERY_STEP.weapon * level)}${room}`;
+  if (kind === 'duty') return level === 0 ? '尚未精通' : `冷卻 -${pct(MASTERY_STEP.duty * level)}${room}`;
   return level === 0 ? '尚未精通' : `最高等級多開放 ${level} 級`;
 }
 

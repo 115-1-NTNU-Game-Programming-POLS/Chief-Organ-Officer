@@ -26,13 +26,13 @@ const INFO: Record<EnemyTypeId, EnemyInfo> = {
   },
   [EnemyType.Flyer]: {
     role: '快速近戰', color: '#ebbf73', firstAt: VIRION_FIRST_AT,
-    behavior: '體型小、追擊快。病毒工廠被擊退後也會釋出一群病毒顆粒。',
+    behavior: '體型小、追擊快。病毒工廠被擊敗後也會釋出一群病毒顆粒。',
     advice: '提早轉向，留出與下一群敵人的間距。泛素連接酶對它有傷害加成。',
   },
   [EnemyType.Opportunist]: {
     role: '重組', color: '#c3a5f4', firstAt: INVADER_FIRST_AT,
-    behavior: `第一次被單體攻擊擊退後，${BACTERIA_REFORM_DELAY} 秒會以 ${PERCENT(REFORM_SPAWN_HP_FACTOR)}% 生命重組。被範圍傷害擊退時不會重組。`,
-    advice: '用溶酶體、質子幫浦、自噬體或泛素標記收尾，避免走回原路時又碰上一批。',
+    behavior: `第一次被單體攻擊擊敗後，${BACTERIA_REFORM_DELAY} 秒後會以 ${PERCENT(REFORM_SPAWN_HP_FACTOR)}% 生命重組。被範圍傷害擊敗時不會重組。`,
+    advice: '用質子幫浦或自噬體以範圍傷害擊敗，就不會重組；溶酶體與泛素標記對它傷害較高，但單體擊敗後仍會重組，避免走回原路時又碰上一批。',
   },
   [EnemyType.Virus]: {
     role: '標記解盾', color: '#bdcbd9', firstAt: LATENT_FIRST_AT,
@@ -51,12 +51,12 @@ const INFO: Record<EnemyTypeId, EnemyInfo> = {
   },
   [EnemyType.Prion]: {
     role: 'Boss', color: '#e889d0', firstAt: BOSS_FIRST_AT + BOSS_EVERY,
-    behavior: `錯誤摺疊的蛋白質。它會追著你走，停下來閃光 ${PRION.aim} 秒鎖定一條通道，接著以每秒 ${PRION.dashSpeed} 公尺衝過你站的位置再多衝 ${PRION.overshoot} 公尺，終點留下蛋白質聚集體。生命越低，一輪衝撞的次數越多，最後還會讓身邊的敵人錯誤摺疊而變強。第二隻 Boss 起與巨型病毒、巨型桿菌輪流登場。`,
+    behavior: `錯誤摺疊的蛋白質。它會追著你走，停下來閃光 ${PRION.aim} 秒鎖定一條通道，接著以每秒 ${PRION.dashSpeed} 公尺衝過你站的位置再多衝 ${PRION.overshoot} 公尺，終點留下蛋白質聚集體。生命越低，一輪衝撞的次數越多，最後還會讓身邊的敵人錯誤摺疊而變強。第二隻 Boss 起，三種 Boss 隨機登場，但不會連續兩隻相同。`,
     advice: '看到通道就往兩側走出去，別沿著通道後退。衝完一輪它會停下來，趁這時輸出；最後階段的紫色圈亮起時，把敵人帶離它身邊。',
   },
   [EnemyType.Fission]: {
     role: 'Boss', color: '#b6e85f', firstAt: BOSS_FIRST_AT + BOSS_EVERY,
-    behavior: `巨型桿菌。靠近你時閃光 ${FISSION.aim} 秒，朝你的方向用鞭毛掃出扇形，未分裂時偶爾整圈掃。生命剩一半時分裂成兩隻各自滿血的小菌，小菌再分裂一次，最多四隻；越小走得越快，掃擊範圍與傷害越小。第二隻 Boss 起與巨型病毒、普利昂蛋白輪流登場。`,
+    behavior: `巨型桿菌。靠近你時閃光 ${FISSION.aim} 秒，朝你的方向用鞭毛掃出扇形，未分裂時偶爾整圈掃。生命剩一半時分裂成兩隻各自滿血的小菌，小菌再分裂一次，最多四隻；越小走得越快，掃擊範圍與傷害越小。第二隻 Boss 起，三種 Boss 隨機登場，但不會連續兩隻相同。`,
     advice: '保持在掃擊範圍外，或繞到它背後。分裂之後改用範圍武器，別讓四隻同時貼上來；全部清掉才算擊敗。',
   },
   [EnemyType.Sneezer]: {
@@ -65,9 +65,9 @@ const INFO: Record<EnemyTypeId, EnemyInfo> = {
     advice: '顆粒瞄準發射當下的位置。橫向走位可閃避，過氧化物酶體的護盾也能攔下顆粒。',
   },
   [EnemyType.Colony]: {
-    role: '擊退分裂', color: '#96c7f1', firstAt: COLONY_FIRST_AT,
-    behavior: `緩慢逼近，被擊退後會釋出 ${COLONY_CELLS} 顆半血的病毒顆粒。`,
-    advice: '用溶酶體或鈣離子波逼退本體，留著下一次範圍攻擊處理散開的病毒。',
+    role: '擊敗分裂', color: '#96c7f1', firstAt: COLONY_FIRST_AT,
+    behavior: `緩慢逼近，被擊敗後會釋出 ${COLONY_CELLS} 顆半血的病毒顆粒。`,
+    advice: '用溶酶體或鈣離子波擊敗本體，留著下一次範圍攻擊處理散開的病毒。',
   },
   [EnemyType.Listeria]: {
     role: '蓄力衝刺', color: '#eda3d9', firstAt: LISTERIA_FIRST_AT,
@@ -76,17 +76,17 @@ const INFO: Record<EnemyTypeId, EnemyInfo> = {
   },
   [EnemyType.Helper]: {
     role: '敵群增益', color: '#c1acf9', firstAt: HELPER_FIRST_AT,
-    behavior: `通常離角色約 ${HELPER_RANGE_MIN}～${HELPER_RANGE_MAX} 公尺，場上最多 ${HELPER_MAX} 隻。圈內 ${HELPER_RADIUS} 公尺的其他敵人移速提高 ${PERCENT(HELPER_BOOST - 1)}%，Boss 與輔助病毒除外。`,
+    behavior: `通常離角色約 ${HELPER_RANGE_MIN}～${HELPER_RANGE_MAX} 公尺，平時場上最多 ${HELPER_MAX} 隻，地形事件引來的一波不受這個限制。半徑 ${HELPER_RADIUS} 公尺內的其他敵人移速提高 ${PERCENT(HELPER_BOOST - 1)}%，Boss 與輔助病毒除外。`,
     advice: '優先清掉光環中心的輔助病毒，附近敵人的加速就會消失。',
   },
   [EnemyType.Mycobacterium]: {
     role: '厚壁坦克', color: '#eb528c', firstAt: MTB_FIRST_AT,
-    behavior: `移動很慢，但生命多、碰到時很痛，基礎生命是入侵細菌的 ${ENEMY_DEFS[EnemyType.Mycobacterium]!.hp / ENEMY_DEFS[EnemyType.Opportunist]!.hp} 倍。原型結核分枝桿菌生長緩慢，細胞壁含蠟質的分枝菌酸，所以遊戲裡它又慢又耐打。`,
+    behavior: `移動很慢，但生命多、接觸傷害高，基礎生命是入侵細菌的 ${ENEMY_DEFS[EnemyType.Mycobacterium]!.hp / ENEMY_DEFS[EnemyType.Opportunist]!.hp} 倍。原型結核分枝桿菌生長緩慢，細胞壁含蠟質的分枝菌酸，所以遊戲裡它又慢又耐打。`,
     advice: '它走得慢，邊退邊打就好；溶酶體與質子幫浦對它效果差，改用泛素標記、自噬體或其他武器。',
   },
   [EnemyType.Salmonella]: {
     role: '複製增生', color: '#40d9cc', firstAt: SALMONELLA_FIRST_AT,
-    behavior: `約每 ${SALMONELLA_EVERY} 秒分裂一次，場上最多 ${SALMONELLA_MAX} 隻；分出的新菌只有 ${PERCENT(SALMONELLA_COPY_HP)}% 生命。被減速時分裂也會變慢。原型沙門氏菌能在腸上皮細胞的細胞質裡大量增殖。`,
+    behavior: `約每 ${SALMONELLA_EVERY} 秒分裂一次，場上達 ${SALMONELLA_MAX} 隻後不再分裂；分出的新菌只有 ${PERCENT(SALMONELLA_COPY_HP)}% 生命。被減速時分裂也會變慢。原型沙門氏菌能在腸上皮細胞的細胞質裡大量增殖。`,
     advice: '放著不管會越積越多，優先處理；範圍武器可以一次清掉分出的小菌。泛素標記、自噬體與 GBP 都對它有效。',
   },
 };
@@ -119,7 +119,7 @@ const VIRUS_GUIDE = [
 const PRION_GUIDE = [
   { name: BOSS_KIND_PHASES.prion[0]!, health: `高於 ${second}%`, behavior: `每輪衝刺 ${PRION.chain[0]} 次，終點留下 ${PRION.aggregates[0]} 個聚集體，衝完停下 ${PRION.rest} 秒。` },
   { name: BOSS_KIND_PHASES.prion[1]!, health: `高於 ${third}%，至 ${second}%`, behavior: `每輪連續衝刺 ${PRION.chain[1]} 次，兩次之間只瞄準 ${PRION.reaim} 秒。` },
-  { name: BOSS_KIND_PHASES.prion[2]!, health: `${third}% 以下`, behavior: `每輪連續衝刺 ${PRION.chain[2]} 次。每 ${PRION.pulseEvery} 秒在身邊亮起半徑 ${PRION.pulseRadius} 公尺的紫色圈，${PRION.pulseWarn} 秒後圈內最多 ${PRION.pulseMax} 個敵人錯誤摺疊：生命與威力變為 ${PRION.pulseBoost} 倍並補滿。` },
+  { name: BOSS_KIND_PHASES.prion[2]!, health: `${third}% 以下`, behavior: `每輪連續衝刺 ${PRION.chain[2]} 次，終點留下 ${PRION.aggregates[2]} 個聚集體。身邊的紫色圈在上一個圈引爆後每隔 ${PRION.pulseEvery} 秒亮起，半徑 ${PRION.pulseRadius} 公尺，${PRION.pulseWarn} 秒後圈內最多 ${PRION.pulseMax} 個敵人錯誤摺疊：生命、體型、移速與傷害變為 ${PRION.pulseBoost} 倍，並補滿生命。` },
 ];
 const FISSION_GUIDE = [
   { name: BOSS_KIND_PHASES.fission[0]!, health: '一隻', behavior: `扇形掃擊每 ${FISSION.wait[0]} 秒一次，每 ${FISSION.spinEvery} 次改為整圈掃。生命剩 ${PERCENT(FISSION.split)}% 時分裂。` },
@@ -128,4 +128,4 @@ const FISSION_GUIDE = [
 ];
 export const BOSS_GUIDES: Record<BossKind, readonly { name: string; health: string; behavior: string }[]> = { virus: VIRUS_GUIDE, prion: PRION_GUIDE, fission: FISSION_GUIDE };
 
-export const BOSS_REWARD = `擊退後回復最大 ATP 的 ${PERCENT(BOSS_VICTORY_HEAL)}%，並掉落經驗結晶。`;
+export const BOSS_REWARD = `依時程登場的 Boss 被擊敗後，回復最大 ATP 的 ${PERCENT(BOSS_VICTORY_HEAL)}%（終局工坊召喚的不回復），並掉落經驗結晶。`;

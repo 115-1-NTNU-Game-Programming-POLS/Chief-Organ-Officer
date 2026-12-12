@@ -6,8 +6,8 @@ type Group = 'refine' | 'dismantle' | 'summon' | 'supply';
 
 const GROUPS: Record<Group, { name: string; note: string }> = {
   refine: { name: '武器淬鍊', note: '花經驗庫替單一武器加傷害，越淬越貴' },
-  dismantle: { name: '拆除武器', note: `連同該武器的升級一起拆掉，返還約 ${Math.round(FORGE.refund * 100)}% 花費的經驗，之後可用「重新選擇」換一把` },
-  summon: { name: '召喚 Boss', note: '同時叫來 2 到 3 隻；每隻擊敗後額外加擊殺價值，只加分數不加經驗，風險自負' },
+  dismantle: { name: '拆除武器', note: `連同該武器的升級一起拆掉，返還約 ${Math.round(FORGE.refund * 100)}% 累計花費的經驗（含淬鍊），之後可用「重新選擇」換一把` },
+  summon: { name: '召喚 Boss', note: '同時叫來 2 到 3 隻，全部擊敗前不能再召喚；每隻擊敗後額外加擊殺價值，不加經驗庫，風險自負' },
   supply: { name: '補給與重選', note: '回復 ATP，或重新抽一次升級卡' },
 };
 
@@ -18,7 +18,7 @@ const REASONS: Record<Block, string> = {
   maxed: '已淬鍊到上限',
   missing: '沒有這把武器',
   full: 'ATP 已滿',
-  ongoing: 'Boss 戰進行中',
+  ongoing: '召喚的 Boss 尚未擊敗',
 };
 
 const pct = (v: number): string => `+${Math.round(v * 100)}%`;
@@ -93,7 +93,7 @@ export class ForgeView {
     }
     out.push({ group: 'summon', action: { kind: 'summon' }, icon: 'doctor', title: '召喚 Boss', label: `同時出場，每隻擊敗加 ${bountyFor()} 價值`, detail: '2 到 3 隻' });
     out.push({ group: 'supply', action: { kind: 'heal' }, icon: 'heal', title: '回復 ATP', label: '一次回復', detail: `${Math.round(FORGE.healShare * 100)}% 最大 ATP` });
-    out.push({ group: 'supply', action: { kind: 'redraw' }, icon: 'bonus', title: '重新選擇', label: '重新抽一次升級卡', detail: '可抽到新武器' });
+    out.push({ group: 'supply', action: { kind: 'redraw' }, icon: 'bonus', title: '重新選擇', label: '重新抽一次升級卡', detail: '有空位時可抽到新武器' });
     return out;
   }
 

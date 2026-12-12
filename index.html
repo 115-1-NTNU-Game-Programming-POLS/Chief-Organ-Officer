@@ -56,7 +56,7 @@
       <header class="home-head">
         <p class="kicker">人體股份有限公司 外傳</p>
         <h1 id="homeTitle">Chief Organ Officer</h1>
-        <p class="sub">你是細胞裡的分子機器，只負責移動，帶著的細胞成分會自動出擊。在倒下之前，擊殺的價值越高越好。</p>
+        <p class="sub">你是細胞裡的分子機器，只負責移動；隨身搬運的細胞成分會自動出擊。在倒下之前，擊殺的價值越高越好。</p>
       </header>
 
       <div class="loadout">
@@ -138,7 +138,7 @@
   <section id="meta" class="overlay" hidden>
     <div class="titlebox metabox">
       <h2>能力養成</h2>
-      <p class="hint">每局結束後，依存活時間、擊殺數與擊敗 Boss 的次數發放養成點數，用來永久強化你的角色。強化只提升你自己的能力，不會改變借貸的數值：扣押的 ATP、受傷的放大、蛋白質聚集體的數量，以及各種副作用的強度與持續時間都不變。</p>
+      <p class="hint">每局結束後，依存活時間、擊殺數與擊敗 Boss 的次數發放養成點數，用來永久強化你的角色。強化只增加你自己的能力、警示與選擇，不會降低借貸的代價：扣押 ATP 的比例、受傷的放大、蛋白質聚集體的數量，以及各種副作用的強度與持續時間都不變。</p>
       <div class="wallet">
         <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3 L27 13 L16 29 L5 13 z"/><path d="M5 13 H27 M12 13 L16 3 L20 13 M12 13 L16 29 L20 13"/></svg>
         <b id="metaCrystals">0</b>
@@ -206,7 +206,7 @@
       <dl>
         <div><dt>擊殺價值</dt><dd id="oValue">0</dd></div>
         <div><dt>職等</dt><dd id="oLevel">1</dd></div>
-        <div><dt>擊退 Boss</dt><dd id="oBoss">0</dd></div>
+        <div><dt>擊敗 Boss</dt><dd id="oBoss">0</dd></div>
         <div><dt>最佳紀錄</dt><dd id="oBest">00:00</dd></div>
       </dl>
       <p id="oWho" class="weaponsLine"></p>
@@ -235,11 +235,11 @@
         <h2 id="boardTitle">全球排行榜</h2>
         <button id="boardClose" class="ghost">返回 <kbd>Esc</kbd></button>
       </header>
-      <p class="hint">依擊殺總價值排名，同分時遊玩時間較短者在前。每個暱稱只列出最佳的一局。</p>
+      <p class="hint">依擊殺總價值排名，同分時遊玩時間較短者在前。每個暱稱只列出最佳的一局，榜上只顯示前 50 名。</p>
       <p id="boardNote" class="weaponsLine" role="status"></p>
       <div class="board-scroll">
         <table class="board">
-          <thead><tr><th>#</th><th>暱稱</th><th>擊殺價值</th><th>時間</th><th>職等</th><th>開局模式</th></tr></thead>
+          <thead><tr><th>#</th><th>暱稱</th><th>擊殺價值</th><th>時間</th><th>職等</th><th>感染類型</th></tr></thead>
           <tbody id="boardRows"></tbody>
         </table>
       </div>

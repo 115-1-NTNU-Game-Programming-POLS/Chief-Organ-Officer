@@ -313,6 +313,16 @@ describe('weapon mods', () => {
     for (let k = 0; k < 60; k++) for (const c of drawCards(full)) expect(c.kind).not.toBe('mod');
   });
 
+  it('never offers a mod that another mod on the same weapon would make useless, in either order', () => {
+    for (const [have, other] of [['macrophage.ring', 'macrophage.twin'], ['macrophage.twin', 'macrophage.ring']] as const) {
+      const w = armed('macrophage', [have], MOD_MIN_LEVEL);
+      const seen = new Set<string>();
+      for (let k = 0; k < 200; k++) for (const c of drawCards(w)) if (c.kind === 'mod') seen.add(c.id);
+      expect(seen.size).toBeGreaterThan(2);
+      expect(seen.has(other)).toBe(false);
+    }
+  });
+
   it('never offers mods for strong weapons', () => {
     const w = armed('macrophage', [], 3);
     w.weapons.length = 0;
