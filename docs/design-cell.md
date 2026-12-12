@@ -1,126 +1,164 @@
-# 細胞內版本：設計提案
+# Inside-the-Cell Edition: Design Proposal and Implementation Record
 
-2026-12-07 · 提案。組員已決定採用馬達蛋白、整個世界搬進細胞內、驅動蛋白與動力蛋白開局二選一、敘事與決策卡改寫成細胞尺度、並做沿微管加速的選配機制；第一階段（只換主角）、第二階段（換場景與沿微管加速）、第三階段（換敵人與 Boss）與第四階段（換武器、勤務、決策卡與被動福利）已完成，其餘階段尚未開始。本文件提議把主角由「免疫保全隊長」換成馬達蛋白，並把整個世界由腸道搬進一個細胞內部。它不取代[設計文件](design.md)；確認之後，兩份文件才會合併，設計文件的內容在此之前仍是目前實作的依據。
+Written 2026-12-07 as a proposal; status revised 2026-12-12. The team decided to adopt motor proteins as the player character, to move the whole world inside a cell, to offer kinesin and dynein as a two-way choice at the start of a run, to rewrite the narrative and the decision cards at cell scale, and to build an optional speed bonus for walking along microtubules. All five staged changes (character, scene, enemies and bosses, weapons and duties and decision cards and perks, environmental events) have been implemented, and the result has been merged into [design.md](design.md), whose section on the scene describes the cell edition as the current game. This document is therefore retained as the record of the original proposal, of the reasons for each decision, and of the places where the implementation departed from the proposal. Sections 1 to 7 reproduce the proposal, with an added column in each mapping table that states what was finally implemented. Section 8 records the staged implementation and the later development of the cell edition. Where the proposal and the current code differ, the code and [design.md](design.md) are authoritative.
 
-## 1. 起因與已做的決定
+Throughout this document, "the predecessor" means the earlier game from which the project was adapted (Body Inc., 《人體股份有限公司》), whose design set the player as a human-scale "immune security captain" (免疫保全隊長) in the gut of a person named Xiaochen (小晨). A "life decision" (生活決策) was a predecessor decision card describing a human behavior, and the "overdraft" (透支) was the cost those cards accumulated.
 
-目前的主角免疫保全隊長是一個擬人的身分，與遊戲裡其餘的內容（武器是真實的免疫成分、敵人是病原體）不在同一個層次，玩家看到的是一個發光的球，很難說出他是什麼。組員提出改用馬達蛋白，並決定整個世界搬進細胞內，原型選擇驅動蛋白與動力蛋白兩種。本文件整理這個決定帶來的設計，並指出需要查證與需要再決定的部分。
+## 1. Origin and Decisions Taken
 
-## 2. 馬達蛋白是什麼
+The predecessor's player character, the immune security captain, was an anthropomorphic identity that sat at a different level from the rest of the game, where the weapons were real immune components and the enemies were pathogens. The player saw a glowing sphere and could hardly say what it represented. A team member proposed motor proteins as the character and decided that the whole world should move inside a cell, with kinesin and dynein as the two prototypes. This document records the design that follows from that decision and identifies the points that required fact-checking or a further decision.
 
-馬達蛋白是細胞內沿著骨架纖維移動、搬運貨物的蛋白質。細胞內有一種叫微管的中空纖維，微管有方向：負端靠近中心體（細胞中央、細胞核旁的微管起點，也稱微管組織中心），正端朝向細胞邊緣。驅動蛋白大多朝正端走，把貨物由中心往外圍運，這個方向叫順向運輸；動力蛋白朝負端走，把貨物由外圍往中心運，叫逆向運輸。兩者各自只往一個方向走。搬運的貨物主要是囊泡（包著物質的小泡）與胞器。
+## 2. What a Motor Protein Is
 
-驅動蛋白-1 有兩個頭，像兩隻腳交替向前踏，每步約 8 奈米，低負載時每步約消耗一個 ATP（細胞的能量貨幣）。這個走路方式有文獻支持，但步進循環的細節仍有爭議，所以遊戲的走路動畫只取「兩隻腳交替」這個大意。
+Motor proteins are proteins that move along filaments of the cytoskeleton and carry cargo. One such filament is the microtubule, a hollow fiber with a direction: its minus end lies near the centrosome (the origin of the microtubules, beside the nucleus at the center of the cell, also called the microtubule-organizing center), and its plus end points toward the cell periphery. Most kinesins walk toward the plus end and carry cargo from the center outward, which is called anterograde transport. Dynein walks toward the minus end and carries cargo from the periphery inward, which is called retrograde transport. Each walks in one direction only. The cargo is mainly vesicles (small membrane-bound sacs holding material) and organelles.
 
-動力蛋白與病毒有一個很適合做成敵人的關係：已有研究報告腺病毒、單純皰疹病毒與 HIV-1 的外殼利用動力蛋白沿微管走向細胞核，也就是病毒「搭便車」。動力蛋白也負責把錯誤摺疊的蛋白質聚集成團、運到中心體附近，並參與自噬體（包住垃圾的囊泡）與溶酶體（含消化酶的囊泡）的融合。
+Kinesin-1 has two heads that step alternately forward like two feet, each step covering about 8 nanometers and consuming about one ATP (the energy currency of the cell) under low load. The literature supports this description, but the details of the stepping cycle remain debated, so the game's walking animation takes only the general idea of two feet alternating.
 
-以上各點目前只讀過搜尋摘要，沒有逐篇讀全文，其中 HIV-1 直接結合動力蛋白的報告是預印本，尚未經同儕審查。寫進遊戲前，每一點仍要依[查證流程](factcheck.md)重新開啟來源。
+Dynein has a relationship with viruses that suits an enemy design: studies have reported that the capsids of adenovirus, herpes simplex virus and HIV-1 use dynein to travel along microtubules to the nucleus, which amounts to the virus hitching a ride. Dynein also gathers misfolded proteins into clumps and carries them to the vicinity of the centrosome, and takes part in the fusion of autophagosomes (vesicles that enclose waste) with lysosomes (vesicles that contain digestive enzymes).
 
-## 3. 世界：一個腸道上皮細胞
+At the time of the proposal these points had been read only through search summaries and not article by article, and the report that HIV-1 binds dynein directly was a preprint that had not been peer reviewed. The verification status has since changed in part. The statement that microtubule minus ends lie near the centrosome and plus ends toward the cell edge, and that dynein walks toward the minus end while most kinesins walk toward the plus end, was verified on 2026-12-07 by opening the full text of the review PMC5411697, and is recorded in [factcheck.md](factcheck.md). The step size and the one-ATP-per-step statement remain unverified beyond a search summary and appear nowhere in the game. The dynein and virus hitchhiking statements, and the dynein statements on aggregates and autophagosome fusion other than the aggregate-transport sentence used by one decision card, were not carried into any game text. Any of them would still have to be re-checked against its opened source under the process in [factcheck.md](factcheck.md) before being written into the game.
 
-提議把場景設為小晨腸道內壁的一個上皮細胞（腸道上皮細胞）。這樣原有的世界觀「小晨」與腸道仍然相連，只是鏡頭拉近到一個細胞。地圖是一個圓盤：中央是細胞核與中心體，微管像輻條由中心放射到邊緣，邊緣是細胞膜，敵人由膜外進入。地面上的粒線體（細胞的能量工廠）、內質網與高基氏體是裝飾性的地標，其中粒線體可以取代現在的休息點：站在粒線體旁可以補充能量、降低透支。
+## 3. The World: an Intestinal Epithelial Cell
 
-唯一的新機制是選配的：玩家沿著微管走，朝自己的方向走時略微加速（驅動蛋白往外、動力蛋白往內）。這個機制讓兩個角色在地圖上有不同的偏好路線，但不增加按鍵，仍然只有移動。它需要試玩確認，所以排在較後的階段。
+The proposal set the scene in an epithelial cell of the lining of Xiaochen's intestine (an intestinal epithelial cell), so that the predecessor's setting of Xiaochen and the gut would stay connected while the camera moved in to a single cell. The map is a disc. The nucleus and the centrosome lie at the center, microtubules radiate from the center to the edge like spokes, the edge is the cell membrane, and enemies enter from outside the membrane. Mitochondria (the energy factories of the cell), the endoplasmic reticulum and the Golgi apparatus on the ground are decorative landmarks, and a mitochondrion can replace the predecessor's rest stop, so that standing beside it restores energy and reduces the overdraft.
 
-## 4. 兩個角色
+The one new mechanic is optional: the player walks along a microtubule and moves slightly faster when walking in the character's own direction (outward for kinesin, inward for dynein). The mechanic gives the two characters different preferred routes on the map without adding a button, since the only input remains movement. It needed play testing, so it was scheduled for a later stage.
 
-主角由兩種馬達蛋白擔任，開局時選一個。差異刻意放在數值與一個專屬被動，不改變只有移動的操作。
+The current game follows this design with the adjustments recorded in section 8. In particular, the scene is a generic animal cell: no player-facing text names a cell type, and the Xiaochen narrative has been removed. The only mention of intestinal epithelial cells in the game is in the bestiary entry for Salmonella, as the example of where that bacterium multiplies in the cytoplasm.
 
-| 角色 | 方向 | 外型 | 玩法傾向 | 專屬被動（提議） |
+## 4. The Two Characters
+
+The protagonist is one of two motor proteins, chosen at the start of a run. The differences were deliberately placed in numerical values and one signature passive, without changing the movement-only control scheme.
+
+| Character | Direction | Appearance | Play tendency | Signature passive (proposed) |
 | --- | --- | --- | --- | --- |
-| 驅動蛋白 | 往細胞外圍 | 兩隻細腳、長莖、頭上一個裝貨的囊泡 | 較快、較脆，適合繞圈拉開距離 | 外送：武器擊退距離增加 |
-| 動力蛋白 | 往細胞中心 | 較大、較慢，頭部是一圈環狀結構 | 較慢、較耐打，適合站著扛 | 回拉：經驗結晶吸附範圍更大 |
+| Kinesin (驅動蛋白, `kinesin`) | Toward the cell periphery | Two thin legs, a long stalk, and a cargo vesicle above the head | Faster and more fragile, suited to circling to keep distance | Delivery: weapon knockback distance increased |
+| Dynein (動力蛋白, `dynein`) | Toward the cell center | Larger and slower, with a ring-shaped structure at the head | Slower and sturdier, suited to standing and absorbing hits | Pull-back: larger experience crystal pickup range |
 
-兩個角色共用同一個世界、武器與決策卡。體力改稱 ATP，貨物囊泡浮在頭上，武器以環繞囊泡的方式呈現，使「武器是你運來的貨」這個設定可以從畫面上讀出來。
+Both characters share the same world, weapons and decision cards. Health is renamed ATP, and the cargo vesicle floats above the head. The proposal also intended weapons to appear as orbiting the vesicle, so that the setting "the weapons are cargo you carried" could be read from the screen. The code contains no general rule of that kind; only the orbiting weapons (the proteasome, the peroxisome and the clathrin cage) circle the walker, and the other weapons are independent effects. The implemented values of the two passives are given in section 8.
 
-## 5. 現有系統的對應
+## 5. Mapping of the Existing Systems
 
-遊戲的模擬層（移動、傷害、冷卻、生成、透支）與主題無關，所以搬進細胞內主要改的是名稱、外型、文字與查證，不是規則。下表列出每個系統的提議，括號內標示的是需要查證的地方。
+The simulation layer (movement, damage, cooldowns, spawning, overdraft) is independent of the theme, so moving into the cell mainly changes names, appearance, text and fact-checking, not rules. The tables below list the proposal for each system, with the points requiring verification noted, and a final column stating what was implemented.
 
-| 系統 | 現狀 | 細胞內版本（提議） |
-| --- | --- | --- |
-| 主角 | 免疫保全隊長 | 驅動蛋白或動力蛋白 |
-| 體力 | 體力 | ATP |
-| 休息點 | 站上去降低透支 | 粒線體，站在旁邊補充 ATP |
-| 透支 | 決策卡累積的代價 | ATP 透支：先借能量，之後以蛋白質聚集體的形式討回 |
-| 後遺症敵人 | 追討透支的敵人 | 錯誤摺疊的蛋白質聚集體（對應動力蛋白運往中心體的聚集物） |
-| 反撲 | 每 90 秒依透支出動後遺症 | 壓力累積後的聚集體爆發 |
-| 決策卡 | 生活決策，附知識句 | 保留，改以「小晨傳來的訊號」呈現：熬夜、咖啡、抗生素等仍是整個人的行為，細胞只是接收者，所以原有的知識句與查證可以沿用 |
-| 環境事件 | 用餐、腸液、膽汁、產氣 | 養分湧入（經驗加倍）、細胞質流動（移動加快，取代腸液）、氧化壓力區（取代膽汁池）、病毒附著（一波敵人，取代產氣）；已在第五階段實作 |
+| System | State in the predecessor | Cell edition (proposal) | Implemented |
+| --- | --- | --- | --- |
+| Protagonist | Immune security captain | Kinesin or dynein | Implemented; two polymerase characters were added later (section 8) |
+| Health | Health | ATP | Implemented |
+| Rest stop (休息點) | Standing on it lowers the overdraft | A mitochondrion, standing beside it replenishes ATP | A mitochondrion that appears only while a loan is held; standing beside it for 4 seconds repays the loan early |
+| Overdraft | The cost accumulated by decision cards | ATP overdraft: energy is borrowed first, then recovered later in the form of protein aggregates | Replaced by the loan system (借貸); see [design.md](design.md) |
+| Aftermath enemy | The enemy that collects the overdraft | Misfolded protein aggregates (corresponding to the aggregates dynein carries to the centrosome) | Protein aggregate (蛋白質聚集體, `collector`), which arrives when a loan runs to term |
+| Backlash | Every 90 seconds, aftermath enemies are sent according to the overdraft | An outburst of aggregates after accumulated stress | Replaced by the arrival of aggregates at the end of a loan; the internal name `backlash` survives in code |
+| Decision card | Life decisions with a fact line | Retained, but presented as "signals from Xiaochen": staying up late, coffee and antibiotics remain behavior of the whole person, and the cell is only the receiver, so the existing fact lines and fact-checking could be reused | Not adopted; the cards were rewritten at cell scale (section 8) |
+| Environmental event | Meal, intestinal fluid, bile, gas | Nutrient influx (double experience), cytoplasmic streaming (faster movement, replacing intestinal fluid), oxidative stress zone (replacing the bile pool), viral attachment (a wave of enemies, replacing gas) | Implemented in the fifth stage; three major events were added later (section 8) |
 
-### 敵人
+### Enemies
 
-| 現有敵人 | 細胞內版本（提議） | 備註 |
-| --- | --- | --- |
-| 前作的兩種小型近戰敵人 | 病毒顆粒、活性氧（小而快的分子） | 公司比喻在細胞尺度失去意義，改用分子名稱 |
-| 前作的會重組敵人 | 細胞內細菌 | 已有細菌入侵細胞內的真實例子，需查證選哪一種 |
-| 前作的免疫型敵人（要先標記才受傷） | 有外殼保護的病毒顆粒 | 與動力蛋白搭便車的故事直接相連；標記對應泛素標記（待查證） |
-| 前作的遠程射擊敵人 | 向外噴出病毒囊泡者 | 原名「帶原者」在台灣有污名風險，順便改名 |
-| 前作的群落敵人（爆出三隻細胞） | 病毒工廠，被清除後釋出三個小病毒 | 病毒工廠是真實的概念（待查證） |
-| 前作的 Boss | 大型劫持者病毒 | 三個階段沿用：投放預警圈、召出受保護的病毒、血量加成的大軍 |
+| Predecessor enemy | Cell edition (proposal) | Note | Implemented |
+| --- | --- | --- | --- |
+| The predecessor's two small melee enemies | Virion, reactive oxygen species (small, fast molecules) | The corporate metaphor loses its meaning at cell scale, so molecular names are used | Reactive oxygen species (活性氧, `salesman`) and virion (病毒顆粒, `flyer`); see the third stage |
+| The reforming enemy | An intracellular bacterium | Real examples of bacteria invading cells exist; the choice of species needed verification | Invading bacterium (入侵細菌, `opportunist`) |
+| The immune-type enemy (damaged only after being marked) | A virion with a protective coat | Directly connected to the story of dynein hitchhiking; the mark corresponds to ubiquitin tagging (to be verified) | Latent virus (潛伏病毒, `virus`) |
+| The ranged shooting enemy | One that spits out viral vesicles | The original name, "carrier" (帶原者), carries a stigma risk in Taiwan, so it was renamed at the same time | Budding virus (出芽病毒, `sneezer`), whose projectiles are budding particles (出芽顆粒) |
+| The colony enemy (bursts into three cells) | Viral factory, releasing three small viruses when cleared | The viral factory is a real concept (to be verified) | Viral factory (病毒工廠, `colony`), which releases three small fast cells when killed |
+| The predecessor's boss | Large hijacker virus | The three phases are retained: dropping warning circles, summoning protected viruses, and a horde with a hit point bonus | Giant virus (巨型病毒, `boss`) with the phases vesicle bombardment (囊泡轟炸), latent virus escort (潛伏病毒護衛) and bacterial horde (細菌大軍); two further bosses were added later |
 
-### 武器與勤務
+### Weapons and Duties
 
-武器的名稱改為細胞內真實存在的成分，下表是第一版的提議，每一項的生物學說法都還沒有查證，最終名稱要與查證一起決定。
+Weapon names were to be changed to components that really exist in cells. The table is the first proposal, and no biological statement in it had been verified; the final names were to be decided together with the verification. A duty (勤務) is a skill cast automatically on a cooldown.
 
-| 現有 | 細胞內版本（提議） | 待查證的點 |
-| --- | --- | --- |
-| 巨噬細胞（扇形橫掃） | 溶酶體 | 溶酶體含水解酶，由馬達蛋白運輸 |
-| 補體（錐形標記） | 泛素標記 | 蛋白質被泛素標記後送去降解；遊戲以它表達「標記」 |
-| 發炎反應（擴散波） | 干擾素波 | 干擾素使鄰近細胞進入抗病毒狀態 |
-| 嗜中性球網 | 自噬體 | 自噬體包住垃圾或入侵者，細菌也可以被自噬清除 |
-| 抗體（追蹤彈） | 蛋白酶體 | 蛋白酶體降解被標記的蛋白質 |
-| 細胞激素風暴（強力武器） | 氧化爆發 | 活性氧能殺病原體，也傷害細胞自己，對應副作用 |
-| 皮質醇（強力武器） | 整合壓力反應 | 細胞在壓力下大幅降低蛋白質合成，對應「其他武器變慢」 |
-| 勤務：細胞激素召援 | 自噬體小隊或溶酶體增援 | 待定 |
-| 勤務：血小板栓 | 肌動蛋白皮層（細胞膜下的纖維網）屏障 | 待查證 |
-| 勤務：抗原呈現 | 範圍泛素標記 | 待定 |
-| 勤務：發燒 | 熱休克反應或干擾素 | 待定 |
-| 勤務：咳嗽反射 | 胞吐（把物質排出細胞） | 待定 |
-| 勤務：腎上腺素 | 鈣離子訊號與粒線體加速 | 待定 |
+| Predecessor | Cell edition (proposal) | Point to verify | Implemented |
+| --- | --- | --- | --- |
+| Macrophage (巨噬細胞, fan-shaped sweep) | Lysosome | Lysosomes contain hydrolytic enzymes and are transported by motor proteins | Lysosome (溶酶體, `macrophage`) |
+| Complement (補體, cone-shaped mark) | Ubiquitin tag | A protein tagged with ubiquitin is sent for degradation; the game uses it to express "marking" | Ubiquitin tag (泛素標記, `complement`) |
+| Inflammatory response (發炎反應, expanding wave) | Interferon wave | Interferon puts neighboring cells into an antiviral state | Calcium wave (鈣離子波, `inflammation`); the change is explained in section 8 |
+| Neutrophil net (嗜中性球網) | Autophagosome | An autophagosome encloses waste or invaders, and bacteria can also be cleared by autophagy | Autophagosome (自噬體, `nets`) |
+| Antibody (抗體, homing projectile) | Proteasome | The proteasome degrades tagged proteins | Ubiquitin ligase (泛素連接酶, `antibody`); the proteasome became a separate weapon (see section 8) |
+| Cytokine storm (細胞激素風暴, strong weapon) | Oxidative burst | Reactive oxygen species kill pathogens but also damage the cell itself, corresponding to the side effect | Inflammasome (發炎體, `cytokine`), because "oxidative burst" would have clashed with the enemy reactive oxygen species |
+| Cortisol (皮質醇, strong weapon) | Integrated stress response | Under stress the cell greatly reduces protein synthesis, corresponding to "the other weapons slow down" | Integrated stress response (整合壓力反應, `cortisol`) |
+| Duty: cytokine summons (細胞激素召援) | Autophagosome squad or lysosome reinforcement | Undecided | Vesicle reinforcement (囊泡增援, `summon`) |
+| Duty: platelet plug (血小板栓) | Barrier of the actin cortex (the fiber network beneath the cell membrane) | To be verified | Actin meshwork (肌動蛋白網, `plug`) |
+| Duty: antigen presentation (抗原呈現) | Area ubiquitin tag | Undecided | Antigen presentation (抗原呈現, `present`), the name retained |
+| Duty: fever (發燒) | Heat shock response or interferon | Undecided | Interferon (干擾素, `fever`) |
+| Duty: cough reflex (咳嗽反射) | Exocytosis (expelling material from the cell) | Undecided | Exocytosis (胞吐, `cough`) |
+| Duty: adrenaline (腎上腺素) | Calcium signaling and mitochondrial acceleration | Undecided | Mitochondrial sprint (粒線體衝刺, `adrenaline`) |
 
-## 6. 工程分期
+## 6. Engineering Stages
 
-每一階段結束時遊戲都是可玩的，可以隨時停下來試玩。
+At the end of each stage the game is playable, so work could stop at any time for a play test.
 
-第一階段只換主角：做出驅動蛋白與動力蛋白兩個程序化外型（兩隻腳交替的走路動畫、頭上的貨物囊泡）、開局的角色選擇畫面、體力改稱 ATP、標題與倒下報告的文字。世界仍是腸道。這一階段改動集中在渲染與文字，風險低。第二階段換世界：細胞圓盤背景、微管放射狀地面、粒線體地標、休息點改為粒線體，選配的微管加速在這一階段試做。第三階段換敵人與 Boss 的外型與名稱。第四階段換武器與勤務的名稱與說明，同時完成查證。第五階段換環境事件。最後一個階段把設計文件、查證表、平衡紀錄與 README 合併改寫。
+The first stage changed only the protagonist: two procedural models of kinesin and dynein (a walking animation of two alternating feet and a cargo vesicle above the head), a character selection screen at the start of a run, the renaming of health to ATP, and the text of the title screen and the defeat report. The world remained the gut. The changes were concentrated in rendering and text, so the risk was low. The second stage changed the world: a cell disc background, radial microtubule ground, mitochondrion landmarks, the rest stop becoming a mitochondrion, and a trial of the optional microtubule speed bonus. The third stage changed the appearance and names of enemies and the boss. The fourth stage changed the names and descriptions of weapons and duties, and completed the fact-checking at the same time. The fifth stage changed the environmental events. The last stage was to merge the design document, the fact-check table, the balance record and the README into the cell edition; for the design document and the fact-check table this has been done, and this file is what remains of the staged plan.
 
-查證是最大的工作量：武器與勤務的十幾項說法、敵人的名稱、環境事件，都需要依現有流程逐項開啟來源，這部分的時間不會比改程式短。決策卡沿用原有的知識句，所以不增加新的查證。
+Fact-checking was the largest workload: the statements for a dozen or so weapons and duties, the enemy names and the environmental events each had to be checked by opening sources under the existing process, and this took no less time than the programming. The proposal assumed the decision cards would reuse their existing fact lines, which would have added no further checking; the team later chose to rewrite the cards (section 8), so every card's fact line was checked again.
 
-## 7. 風險
+## 7. Risks
 
-最大的風險是細胞尺度的說法比整個人尺度更容易出錯，而且更難被一般玩家發現錯誤，所以每個名稱都需要有來源，查證做不完的名稱寧可保守地用「遊戲簡化」標示。其次是主題一致性：決策卡是整個人的行為，細胞是接收者，這個說法要在敘事上讓玩家讀得通。第三是兩個角色的平衡：差異放在數值上，需要用機器人量測確認兩者的強度接近，且沒有明顯的陷阱選項。第四是辨識度：馬達蛋白在畫面上要靠剪影讓人認出，走路動畫與貨物囊泡是關鍵，需要在第一階段就試看。
+The greatest risk is that statements at cell scale are more likely to be wrong than statements at human scale, and are harder for an ordinary player to notice, so every name needs a source, and a name whose check cannot be completed should be marked conservatively as a game simplification. The second risk is thematic consistency: the decision cards describe the behavior of a whole person while the cell is the receiver, and the narrative has to make that readable to the player. The third is the balance of the two characters: differences placed in numerical values need to be measured with the bot players to confirm that the two are of similar strength and that there is no obviously trapping option; the bot measurements are recorded in [balance.md](balance.md). The fourth is recognizability: a motor protein must be recognizable by its silhouette on screen, and the walking animation and the cargo vesicle are the key, which needed to be tried in the first stage.
 
-## 8. 已確認與尚待確認
+## 8. Confirmed Decisions and Implementation Record
 
-組員已確認下列各點：兩個角色開局二選一；整個世界搬進細胞內；決策卡改寫成細胞尺度的決策，而不是沿用整個人尺度的「小晨傳來的訊號」；沿微管走會加速的機制要做，讓兩個角色在地圖上有不同的偏好路線。決策卡改寫的代價是每張卡的知識句都要重新查證，這部分排在第四階段與武器一起處理。
+### Decisions confirmed by the team
 
-第一階段已實作：兩個角色的數值與選擇（驅動蛋白移動 +8%、ATP 上限 -10%、擊退 +35%；動力蛋白移動 -6%、ATP 上限 +20%、拾取範圍 +40%）、兩個程序化外型與走路動畫、標題畫面的角色卡、倒下報告列出所用角色、體力改稱 ATP。場景仍是腸道，所以標題與說明文字暫時寫「馬達蛋白」而世界觀仍是小晨的腸道，直到第二階段換場景為止。專屬被動沿用提案中的數值差異，沒有另設獨立效果，原提案的「外送」與「回拉」被動以擊退與拾取範圍的倍率實作。
+The team confirmed the following points: the two characters are a choice at the start of a run; the whole world moves inside the cell; the decision cards are rewritten as decisions at cell scale, instead of being kept as the human-scale "signals from Xiaochen"; and the mechanic of speeding up along microtubules is to be built, so that the two characters have different preferred routes on the map. The cost of rewriting the decision cards is that every card's fact line must be checked again, and this work was scheduled for the fourth stage together with the weapons.
 
-第二階段已實作（地圖後來放大，見第五階段之後的說明）：地圖由正方形改為半徑 58 單位的圓盤，玩家、敵人、環境事件的落點與休息點都被限制在細胞膜內；細胞核畫在中央，十二條微管軌道從細胞核外緣向外放射，軌道寬度為 1.6 單位（軌道中線兩側各 1.6，共約 3.2 單位寬）；休息點改為粒線體，外型是帶折疊內膜的程序化模型，站在旁邊 4 秒仍使透支 -1；另有十二個固定位置的裝飾粒線體。沿微管加速的規則是：身在軌道內，且移動方向與軌道方向夾角約在 45 度以內，驅動蛋白朝外、動力蛋白朝內時，移動速度 +18%。軌道上的亮點會朝角色的方向流動（驅動蛋白青色往外，動力蛋白金色往內），玩家站在軌道上加速時，腳下的軌道與角色會更亮。局開始時畫面下方會出現一句提示。細胞核內沒有加速，軌道從半徑 10 單位才開始。
+### First stage
 
-第三階段已實作：敵人與 Boss 改名，當時畫面上的外型仍是原本的抽象霓虹形狀，後來依使用者的要求「所有敵人都要是真實的東西」改畫成各自真實的樣子（見 design.md 的敵人一節）。對應為：前作最基本的近戰敵人改稱活性氧，快速的小型敵人改稱病毒顆粒，會重組的敵人改稱入侵細菌，免疫型敵人改稱潛伏病毒，遠程射擊敵人改稱出芽病毒，它射出的飛沫改稱出芽顆粒，群落敵人改稱病毒工廠，前作的 Boss 改為巨型病毒。病毒工廠釋出的小細胞在程式裡屬於快速小型敵人那一型，所以那一型被安排成病毒顆粒，而最基本的敵人成為活性氧，這與原提案把兩者都當成「病毒顆粒與活性氧」一併處理略有不同。後遺症敵人在第四階段與透支、反撲的用語一起處理，改稱蛋白質聚集體。Boss 的角色與台詞已移除，三句話只剩偵測提示、玩法提示與擊敗後的一句。原提案的武器「氧化爆發」與敵人活性氧同名衝突，第四階段已避開，改用發炎體。每個新名稱都已查證，見 factcheck.md 的「敵人與 Boss 的名稱」。
+The first stage implemented the values and the selection of the two characters. In the current code (`CHARACTER_DEFS` in `src/sim/data.ts`), kinesin has movement +8%, maximum ATP -10% and weapon knockback +35%, and dynein has movement -6%, maximum ATP +20% and experience crystal pickup range +40%. Two procedural models with walking animations were built (kinesin has two small heads stepping alternately, a long stalk and a vesicle of cargo overhead; dynein has a heavier body on two ring-shaped motor domains and carries its cargo lower and slower), together with character cards on the title screen, a defeat report that lists the character used, and the renaming of health to ATP. The signature passives were not given separate effects: the proposed "delivery" and "pull-back" passives were implemented as the multipliers on knockback and on pickup range. While the scene was still the gut, the title and the help text said "motor protein" while the setting remained Xiaochen's intestine, until the second stage changed the scene. Character selection is now a two-step choice of family and then model, because a second family was added (see "Later development" below).
 
-第四階段已實作，與原提案的對應有以下差異，原因都是遊戲效果與真實機制的契合度。強力武器細胞激素風暴改為發炎體（不用提案中的氧化爆發），皮質醇改為整合壓力反應。五把基礎武器為：巨噬細胞改為溶酶體，補體改為泛素標記，發炎反應改為鈣離子波（提案是干擾素波，改因鈣離子波本來就是細胞內向外擴散的波），嗜中性球網改為自噬體，抗體改為泛素連接酶（提案是蛋白酶體，改因這把武器的效果是追蹤並留下標記，與連接酶「讓泛素接上特定目標」相符，蛋白酶體降解而不標記）。六項勤務為：細胞激素召援改為囊泡增援，血小板栓改為肌動蛋白網，抗原呈現保留名稱（MHC 第一類分子本來就是細胞內的機制），發燒改為干擾素（提案是熱休克反應或干擾素，取後者因為它能抑制病毒複製，對應減速），咳嗽反射改為胞吐，腎上腺素改為粒線體衝刺。被動福利九項也改為細胞用語，提案沒有涵蓋。決策卡原本是整個人的行為，使用者選擇改寫成細胞尺度，因此提案中「保留原有的知識句」的做法不採用，十二句知識句全部重新查證，原卡片的對應為：口服電解質液改為分解葡萄糖，起身走走改為檢查點暫停，請假在家休息改為自噬回收，看醫生改為補充泛素，找朋友聊聊改為伴護蛋白協助，午後咖啡改為鎖住鐵離子，硬撐不休息改為加速蛋白質合成，吃室友剩的抗生素改為強制自噬清除，熬夜再衝一波改為略過檢查點，細胞激素風暴與皮質醇兩張卡改為啟動發炎體與啟動整合壓力反應，通宵三倍火力改為全面超載，借新還舊改為暫緩降解。後遺症敵人改稱蛋白質聚集體，透支與反撲維持原名。標題畫面的「開始值班」改為「開始運輸」，「體質養成」改為「能力養成」。內部的程式識別字（例如 macrophage、antibody）保持不變，data.ts 有對照註解。「鎖住鐵離子」與「強制自噬清除」在第一版推上線後，依使用者的選擇調整為只減慢入侵細菌、只清除約一半入侵細菌，使效果範圍與知識句一致。每個名稱的來源與限制見 factcheck.md。
+### Second stage
 
-第五階段已實作：四個環境事件改為細胞版。與原提案的差異有兩點。第一，提案中的「粒線體加速」改為「細胞質流動」，因為粒線體衝刺已是一項勤務，再用同名會混淆，而細胞質流動是真實存在、且與馬達蛋白有關的現象。第二，「膜外一波入侵」改為「病毒附著」，位置寫細胞膜表面，不寫膜外，因為病毒要先與細胞膜上的受體結合。效果的數值與判定都沒有改動，只改名稱、橫幅、狀態列、倒下報告裡的名稱與提示；程式內部的識別字不變。橫幅的用字依查證結果限縮，例如細胞質流動只寫大型細胞，病毒附著只寫多個而不寫大量，細節見 factcheck.md。
+The second stage replaced the square map with a disc. The player, enemies, environmental-event positions and the rest stop were all confined to the membrane. The nucleus was drawn at the center, and microtubule tracks radiated from the edge of the nucleus. In that first version the disc had a radius of 58 units, there were twelve tracks, each track was 1.6 units to each side of its center line (about 3.2 units wide), and the tracks began at a radius of 10 units. The rest stop became a mitochondrion, a procedural model with a folded inner membrane, and twelve decorative mitochondria were placed at fixed positions. The rule of speeding up along a microtubule was and remains as follows: the character must be within a track and moving within about 45 degrees of the track direction, toward the outside for kinesin and toward the inside for dynein; the movement speed is then multiplied by 1.18 (`MT_BOOST` in `src/sim/config.ts`; the test in `onTrack` in `src/sim/lanes.ts` requires a heading cosine of at least 0.7 against the track tangent). Dots of light on a track flow in the character's direction (cyan and outward for kinesin, gold and inward for dynein), and when the player is on a track and boosted, the track under the feet and the character brighten. A one-line hint appears at the bottom of the screen at the start of a run. The nucleus gives no boost; the nucleus has no collision, and the tracks start away from it.
 
-地圖改版（2026-12-07，使用者回報地圖太小也太單調）：細胞半徑由 58 放大到 120 單位，微管由十二條改為二十條、起點由半徑 10 移到 14，使近核處的軌道覆蓋率與舊版相近，遠處的軌道間距也不超過舊版的兩倍。地板新增粗糙內質網、肌動蛋白皮層、高爾基體、溶酶體群與更多粒線體，位置由固定的雜湊值決定，只是圖樣，不影響玩法。玩法邏輯都以玩家為中心計算（敵人生成環帶、環境事件與休息點的落點），所以放大地圖不需要改這些數值。
+At that stage, standing beside the mitochondrion for 4 seconds reduced the overdraft by 1. After the overdraft was replaced by the loan system, the rest stop (`updateRest` in `src/sim/loan.ts`) changed: the first one can appear at 120 seconds and then one every 180 seconds, but only if the player holds a loan at that moment (otherwise that slot is skipped); it lasts 30 seconds, and standing within 2.4 units of it for 4 seconds (`REST_STAND`) repays the loan early in full, while leaving it makes the progress decay at half the rate it grew. The corresponding constants are `REST_FIRST_AT`, `REST_EVERY`, `REST_LIFE`, `REST_RADIUS` and `REST_STAND`.
 
-同日依使用者的選擇加入兩項地圖玩法：區域效果（核周區經驗 +15%、皮層區受傷 -15%）與地標（高爾基體包裝站、溶酶體回收站、內質網伴護站），規則見 design.md。勤務也補上 18 項改造。
+### Third stage
 
-2026-12-08 起微管由二十條等距的直線改為 24 條長短、寬度與彎度各異的曲線，規則見 design.md。
+The third stage renamed the enemies and the boss. At that time the on-screen appearance was still the original abstract neon shapes, and was later redrawn as the real appearance of each organism or particle at the user's request that "all enemies must be real things" (「所有敵人都要是真實的東西」); see the section on enemies in [design.md](design.md). The correspondence is as follows. The predecessor's most basic melee enemy became reactive oxygen species (活性氧, `salesman`), the fast small enemy became the virion (病毒顆粒, `flyer`), the reforming enemy became the invading bacterium (入侵細菌, `opportunist`), the immune-type enemy became the latent virus (潛伏病毒, `virus`), the ranged shooting enemy became the budding virus (出芽病毒, `sneezer`) whose projectile became the budding particle (出芽顆粒), the colony enemy became the viral factory (病毒工廠, `colony`), and the predecessor's boss became the giant virus (巨型病毒, `boss`). The small cells released by the viral factory belong, in the code, to the fast small enemy type, so that type was assigned to the virion and the most basic enemy became reactive oxygen species; this differs slightly from the original proposal, which treated both together as "virions and reactive oxygen species". The aftermath enemy was handled in the fourth stage together with the overdraft and the backlash terminology, and became the protein aggregate (蛋白質聚集體, `collector`). The boss's character and dialogue were removed, leaving three lines: a detection hint, a gameplay tip and one line after defeat (`BOSS_LINES` in `src/ui/text.ts`). The proposal's weapon "oxidative burst" clashed in name with the enemy reactive oxygen species, and the fourth stage avoided it by using the inflammasome instead. Each new name was fact-checked, and the checks are recorded in [factcheck.md](factcheck.md).
 
-尚待確認的有：場景是腸道上皮細胞還是不指定的細胞。原本待確認的「飛沫帶原者」改名已在第三階段完成。
+### Fourth stage
 
-## 來源
+The fourth stage differs from the proposal in the following points, in every case because of how well the game effect fits the real mechanism. The strong weapon cytokine storm became the inflammasome (發炎體, `cytokine`) rather than the proposed oxidative burst, and cortisol became the integrated stress response (整合壓力反應, `cortisol`). The five base weapons are as follows. The macrophage became the lysosome (溶酶體, `macrophage`) and complement became the ubiquitin tag (泛素標記, `complement`). The inflammatory response became the calcium wave (鈣離子波, `inflammation`); the proposal was an interferon wave, but calcium waves are a signal that really spreads outward inside a cell. The neutrophil net became the autophagosome (自噬體, `nets`). The antibody became the ubiquitin ligase (泛素連接酶, `antibody`); the proposal was the proteasome, but the weapon tracks a target and leaves a mark, which matches a ligase that attaches ubiquitin to a specific target, whereas the proteasome degrades and does not mark.
 
-- 驅動蛋白-1 的雙腳步進與 ATP：https://pmc.ncbi.nlm.nih.gov/articles/PMC4702989
-- 微管的方向與順向、逆向運輸：https://pmc.ncbi.nlm.nih.gov/articles/PMC5411697
-- 動力蛋白與病毒運輸（腺病毒、單純皰疹病毒、HIV-1 的綜述）：https://pmc.ncbi.nlm.nih.gov/articles/PMC3181490
-- 動力蛋白與病毒運輸（另一篇綜述）：https://pmc.ncbi.nlm.nih.gov/articles/PMC2810746
-- 單純皰疹病毒外殼的運輸：https://pmc.ncbi.nlm.nih.gov/articles/PMC117943/
-- HIV-1 外殼結合動力蛋白（預印本）：https://pmc.ncbi.nlm.nih.gov/articles/PMC10491134.1
-- 聚集體與動力蛋白：https://pmc.ncbi.nlm.nih.gov/articles/PMC4403008
-- 錯誤摺疊蛋白質經動力蛋白進入聚集體：https://pubmed.ncbi.nlm.nih.gov/12211113/
-- 動力蛋白與自噬體、溶酶體融合：https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3876108/
+The six duties are as follows. Cytokine summons became vesicle reinforcement (囊泡增援, `summon`), platelet plug became the actin meshwork (肌動蛋白網, `plug`), antigen presentation kept its name (抗原呈現, `present`) because MHC class I molecules are an intracellular mechanism, fever became interferon (干擾素, `fever`) (the proposal was the heat shock response or interferon, and the latter was chosen because it inhibits viral replication, corresponding to slowing), cough reflex became exocytosis (胞吐, `cough`), and adrenaline became the mitochondrial sprint (粒線體衝刺, `adrenaline`). The nine passive perks were also renamed with cell terminology, which the proposal had not covered.
+
+The decision cards were originally behavior of a whole person. The user chose to rewrite them at cell scale, so the proposal's plan of keeping the existing fact lines was not adopted, and all twelve fact lines were checked again. The correspondence between the original cards and the new cards is as follows. Oral electrolyte solution became glucose breakdown (分解葡萄糖, `electrolyte`), taking a walk became the checkpoint pause (檢查點暫停, `walk`), taking sick leave to rest at home became autophagic recycling (自噬回收, `sickleave`), seeing a doctor became ubiquitin supplement (補充泛素, `doctor`), talking with a friend became chaperone assistance (伴護蛋白協助, `friend`), afternoon coffee became iron lock (鎖住鐵離子, `coffee`), pushing through without rest became accelerated protein synthesis (加速蛋白質合成, `pushthrough`), eating a roommate's leftover antibiotics became forced autophagic clearance (強制自噬清除, `leftover`), staying up late for another push became checkpoint bypass (略過檢查點, `allnighter`), the two cards cytokine storm and cortisol became activate inflammasome (啟動發炎體) and activate integrated stress response (啟動整合壓力反應), the all-nighter triple firepower became total overload (全面超載, `triple`), and rolling over one debt to pay another became deferred degradation (暫緩降解, `rollover`). The aftermath enemy was renamed protein aggregate; the overdraft and backlash terminology of that stage was later replaced by loans (借貸), early repayment and the arrival of aggregates, described in [design.md](design.md). On the title screen, "start duty" (開始值班) became "start transport" (開始運輸), and "constitution growth" (體質養成) became "permanent upgrades" (能力養成). Internal code identifiers such as `macrophage` and `antibody` were left unchanged, and `src/sim/data.ts` carries comments that give the correspondence.
+
+Two cards were adjusted after the first version went live, at the user's choice, so that the extent of each effect matched its fact line. In the current code, iron lock halts invading bacteria for 6 seconds every 7 seconds of the loan and makes them take double damage during that time, and affects no other enemy. Forced autophagic clearance, every 9 seconds of the loan, removes all invading bacteria within 16 units (`CLEAR_RADIUS`) together with those queued to reform, wherever the queued ones are, and affects no other enemy (an earlier description in this document, that iron lock only slowed and that clearance removed about half, no longer applies). The source and limits of every name are in [factcheck.md](factcheck.md).
+
+### Fifth stage
+
+The fifth stage changed the four environmental events to the cell edition, with two differences from the proposal. First, the proposal's "mitochondrial acceleration" became "cytoplasmic streaming" (細胞質流動, `flow`), because the mitochondrial sprint was already a duty and a second use of the name would be confusing, whereas cytoplasmic streaming is a real phenomenon that involves motor proteins. Second, the proposal's "a wave of invaders from outside the membrane" became "viral attachment" (病毒附著, `gas`), and the position is given as the surface of the cell membrane rather than outside it, because a virus must first bind receptors on the membrane. The other two events are nutrient influx (養分湧入, `meal`) and the oxidative stress zone (氧化壓力區, `bile`). The values and the rules of the effects were not changed; only the names, banners, status bar and defeat-report names and hints changed, and the internal identifiers did not change. The wording of the banners was narrowed according to the fact-check, for example cytoplasmic streaming refers only to large cells and viral attachment says "several" and not "a large number"; details are in [factcheck.md](factcheck.md).
+
+### Map revisions
+
+The map was revised on 2026-12-07 after the user reported that it was too small and too monotonous. The radius of the cell was enlarged from 58 to 120 units (`CELL_RADIUS`), the number of microtubules was changed from twelve to twenty, and the start of the tracks was moved from a radius of 10 to 14 units, so that near the nucleus the track coverage was similar to the old version and the gap between tracks far out was no more than twice the old gap. New ground patterns were added: rough endoplasmic reticulum, actin cortex, Golgi apparatus, lysosome clusters and more mitochondria, placed by a fixed hash of position. They are patterns only and do not affect play. Gameplay logic is computed relative to the player (the spawn ring of enemies, the positions of environmental events and of the rest stop), so enlarging the map did not require changing those values. The twelve fixed decorative mitochondria of the second stage were superseded by this hashed pattern, in which about 32% of the grid cells hold a mitochondrion, about 20% a lysosome cluster, and a share of between about 3% and 38% (greater nearer the nucleus) a Golgi stack (`createCellMaterial` in `src/render/shaders.ts`).
+
+On the same day two map mechanics were added at the user's choice: regional effects and landmarks. Within 45 units of the center (the perinuclear region, `REGION_ER_RADIUS`) experience gained is +15%, and in the 15-unit-wide cortex band beneath the membrane (`REGION_CORTEX_WIDTH`) damage taken is -15% (`ER_XP_BONUS`, `CORTEX_GUARD`). The landmarks are the Golgi packing station (高爾基體包裝站), the lysosome recycling station (溶酶體回收站) and the ER chaperone station (內質網伴護站). From 40 seconds, one landmark can appear every 45 seconds, 30 to 70 units from the player, at most two at a time and not within 14 units of the center, each lasting 100 seconds and collected on touching to within 3 units (`LANDMARK_*` in `src/sim/config.ts`, `src/sim/landmarks.ts`). The rules are given in [design.md](design.md). The duties were also given 18 mods that day; with the later addition of a seventh duty the code now defines 21 duty mods, three per duty, and a duty can carry at most two of them (`DUTY_MODS`, `MAX_MODS_PER_DUTY` in `src/sim/data.ts`). Weapons likewise carry mods, up to three each, and one pair of lysosome mods is mutually exclusive (`MOD_CLASH`: ring release and two-way release), as described in [design.md](design.md).
+
+From 2026-12-08 the microtubules changed from twenty equally spaced straight lines to 24 curves that differ in start, length, width and bend, generated from a fixed seed (`MT_LANES`, `MT_SEED`, `MT_INNER`). Each track starts at a radius between 16 and 26 units. The same formula places the curve on the ground in the shader and tests whether the walker is on it, so the drawn track and the boosting track are the same thing (`src/sim/lanes.ts`, `createCellMaterial`), and the forward test compares the heading with the tangent of the curve at that point. The rules are in [design.md](design.md).
+
+### Later development
+
+Several additions went beyond the proposal and are listed here so that the proposal is not mistaken for the full picture of the cell edition; each is described in [design.md](design.md). A second character family of nucleic acid polymerases was added, with RNA polymerase (RNA 聚合酶, `rnap`) and DNA polymerase (DNA 聚合酶, `dnap`) beside kinesin and dynein, so there are four characters in two families (`CHARACTER_IDS`, `FAMILY_IDS`). The polymerases ignore the microtubules and build speed by walking without stopping, leaving a trail of beads that slows enemies. Advancement branches (轉職) were added at the player's level 8 and 20, with four branches per character. The weapon set grew from five base weapons to eleven (adding the proteasome 蛋白酶體, the proton pump 質子幫浦, the peroxisome 過氧化物酶體, the clathrin cage 網格蛋白籠, Tetherin and GBP), with two strong weapons; the duties grew from six to seven with the molecular chaperone (分子伴侶, `chaperone`).
+
+The enemy set grew with Listeria (李斯特菌, `listeria`), the helper virus (輔助病毒, `helper`), Mycobacterium tuberculosis (結核分枝桿菌, `mycobacterium`) and Salmonella (沙門氏菌, `salmonella`), and a run has an infection type that favors bacterial or viral enemies. The first boss comes at 600 seconds and then one every 300 seconds, with the giant virus first and from the second boss onward any of three: the giant virus, the prion (普利昂蛋白, `prion`) and the giant rod bacterium (巨型桿菌, `fission`) (`src/sim/boss-kinds.ts`). The giant virus's three phases, at 66% and 33% of its hit points, are vesicle bombardment (囊泡轟炸, warning circles and a laser), latent virus escort (潛伏病毒護衛, latent viruses are summoned as guards) and bacterial horde (細菌大軍, invading bacteria with extra hit points are summoned).
+
+The environmental events grew from four to seven. The first event occurs at 75 seconds and the gap between events shortens from 70 to 100 seconds down to 13 seconds at 20 minutes; viral attachment only appears after 150 seconds; and three major events join the same draw after 200 seconds, with at most one running at a time: cytotoxic killing (細胞毒殺, `pore`), mitosis (有絲分裂, `spindle`) and tissue pressure (組織受壓, `press`) (`src/sim/terrain.ts`, `src/sim/spectacle.ts`). The overdraft and the aftermath were replaced by the loan system, and the title screen gained further functions, including cloud save (雲端存檔), described in [design.md](design.md) and [leaderboard.md](leaderboard.md).
+
+### Open items
+
+One item from the proposal remains formally undecided: whether the scene is an intestinal epithelial cell or an unspecified cell. The game text never names a cell type, so in practice the scene is an unspecified animal cell. The item that was open at the proposal, the renaming of the "droplet carrier" (飛沫帶原者) enemy, was completed in the third stage.
+
+## Sources
+
+Verification status is given as of 2026-12-12.
+
+- Two-headed stepping and ATP use of kinesin-1: https://pmc.ncbi.nlm.nih.gov/articles/PMC4702989 (search summary only, not used in the game)
+- Microtubule polarity and anterograde and retrograde transport: https://pmc.ncbi.nlm.nih.gov/articles/PMC5411697 (full text opened and checked on 2026-12-07; recorded in [factcheck.md](factcheck.md))
+- Dynein and viral transport (review of adenovirus, herpes simplex virus and HIV-1): https://pmc.ncbi.nlm.nih.gov/articles/PMC3181490 (not used in the game)
+- Dynein and viral transport (another review): https://pmc.ncbi.nlm.nih.gov/articles/PMC2810746 (not used in the game)
+- Transport of herpes simplex virus capsids: https://pmc.ncbi.nlm.nih.gov/articles/PMC117943/ (not used in the game)
+- HIV-1 capsid binding to dynein (preprint): https://pmc.ncbi.nlm.nih.gov/articles/PMC10491134.1 (not peer reviewed; not used in the game)
+- Aggregates and dynein: https://pmc.ncbi.nlm.nih.gov/articles/PMC4403008 (used for the fact line of the total overload card; see [factcheck.md](factcheck.md))
+- Misfolded proteins entering aggregates through dynein: https://pubmed.ncbi.nlm.nih.gov/12211113/ (not used in the game)
+- Dynein and the fusion of autophagosomes with lysosomes: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3876108/ (not used in the game)

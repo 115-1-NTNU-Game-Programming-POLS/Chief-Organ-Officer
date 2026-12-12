@@ -1,6 +1,6 @@
 /**
  * Measures the two strong weapons against the baseline builds, with the healing bot: kills, crowd at the end and the
- * hit points lost. The strong weapon is granted at the start with its overdraft cleared (set KEEP_DEBT to keep it),
+ * hit points lost. The strong weapon is granted at the start with its overdraft cleared (set KEEP_LOAN to keep it),
  * so the numbers show the weapon's own cost, not the decision card's.
  *
  *   node tools/sim/builds.ts [seconds=420]

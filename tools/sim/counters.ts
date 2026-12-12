@@ -4,7 +4,7 @@
  * build, so this reads the crowd left on the field (immortal bot) and the damage taken (healing bot). A build made for the
  * infection should gain, and a build made for the other one should gain much less or lose.
  *
- *   node tools/sim/counters.ts [seeds=24] [maxSeconds=600]
+ *   node tools/sim/counters.ts [seeds=16] [maxSeconds=480]
  */
 import { COUNTER, INFECTION_IDS, type InfectionId, type WeaponId, type World } from '../../src/sim/index.ts';
 import { runBot } from './bot.ts';

@@ -1,5 +1,5 @@
 /**
- * How far one hit really pushes an enemy: the same enemy is run for one second with and without the hit, and the
+ * How far one hit really pushes an enemy: the same enemy is run for half a second (30 ticks) with and without the hit, and the
  * difference in distance from the walker is the push. Shows which weapons move enemies by an amount a player can see.
  *
  *   node tools/sim/knockback.ts

@@ -17,7 +17,7 @@ type Levelled = Pick<WeaponState, 'level' | 'steps' | 'mods'>;
 
 interface OrbitDef {
   stats: (st: Steps) => ProteasomeStats;
-  /** Sense of the turn; the shields and the cage turn the other way from the barrels, so a build with several does not stack them on one track. */
+  /** Sense of the turn; the shields turn the other way from the barrels and the cage, so those two never share a track. */
   dir: 1 | -1;
   heavy: { mod: ModId; mul: number };
   wide: ModId;

@@ -18,8 +18,8 @@ export interface EnemyDef {
 
 /**
  * The keys come from the predecessor's names; the cell version calls them: salesman = reactive oxygen,
- * flyer = virion, opportunist = invading bacterium, virus = latent virus, collector = backlash (renamed in a later
- * phase), boss = giant virus, sneezer = budding virus, colony = virus factory. The two added in the cell phase are named for
+ * flyer = virion, opportunist = invading bacterium, virus = latent virus, collector = protein aggregate (once the
+ * overdraft backlash), boss = giant virus, sneezer = budding virus, colony = virus factory. The two added in the cell phase are named for
  * what they are: listeria rides an actin tail and lunges, helper is a helper virus that speeds up the enemies around it,
  * mycobacterium is the tuberculosis bacillus and salmonella splits in two while the field has room. The two later bosses are a prion
  * that charges and a giant rod bacterium that divides in two, then in two again (see src/sim/boss-kinds.ts).
@@ -42,7 +42,7 @@ export const ENEMY_DEFS: readonly EnemyDef[] = [
   { key: 'fission', group: 'bacterial', hp: 780, speed: 1.7, radius: 1.4, contact: 16, xp: 25, immune: false, reforms: false },
 ];
 
-/** The bosses there are: the giant virus first, then from the second boss on any of the three. */
+/** The bosses there are: the giant virus first, then from the second boss on any of the three except the one just before. */
 export const BOSS_KINDS = ['virus', 'prion', 'fission'] as const;
 export type BossKind = (typeof BOSS_KINDS)[number];
 export const BOSS_TYPE: Record<BossKind, EnemyTypeId> = { virus: EnemyType.Boss, prion: EnemyType.Prion, fission: EnemyType.Fission };
@@ -63,7 +63,7 @@ export const isInfection = (x: unknown): x is InfectionId => (INFECTION_IDS as r
  */
 export const INFECTION_MIX = { own: 2.6, other: 0.25, shift: 60, rateMin: 0.6, rateMax: 1.3, bacterialHp: 1.5 } as const;
 
-/** What can hurt the captain: an enemy type touching them (0 to 6), a droplet, or a boss bomb. */
+/** What can hurt the captain: an enemy type touching them (its EnemyType id), a droplet, or a boss bomb. */
 export const CAUSE = { Droplet: ENEMY_DEFS.length, Bomb: ENEMY_DEFS.length + 1, Bile: ENEMY_DEFS.length + 2, Spectacle: ENEMY_DEFS.length + 3 } as const;
 export const CAUSE_COUNT = ENEMY_DEFS.length + 4;
 
