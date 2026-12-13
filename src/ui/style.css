@@ -564,6 +564,7 @@ button.textbtn { font: inherit; font-size: 13px; padding: 6px 4px; color: var(--
 .keys { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; font-size: 14px; }
 .keys dt { color: var(--dim); }
 .keys dd { margin: 0; color: var(--ink); }
+.credits { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; color: var(--ink); }
 .keys kbd { margin-inline: 1px; padding: 1px 6px; font: 12px ui-monospace, Consolas, monospace; color: #accccd; border: 1px solid #41696b; border-radius: 4px; }
 
 @media (max-width: 850px) {

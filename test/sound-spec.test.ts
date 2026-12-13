@@ -7,7 +7,7 @@ import type { SimEvent } from '../src/sim/index.ts';
 function fakeAudio(): { ctx: AudioLike; starts: number[] } {
   const starts: number[] = [];
   const node = (): any => {
-    const n: any = { connect: (to: any) => to ?? n, onended: null, type: '', frequency: param(), gain: param(), detune: param(), buffer: null };
+    const n: any = { connect: (to: any) => to ?? n, onended: null, type: '', frequency: param(), gain: param(), detune: param(), buffer: null, threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() };
     n.start = (t: number) => { starts.push(t); };
     n.stop = () => {};
     return n;
@@ -16,7 +16,7 @@ function fakeAudio(): { ctx: AudioLike; starts: number[] } {
   const ctx: AudioLike = {
     currentTime: 0, sampleRate: 100, state: 'running', destination: {},
     resume: async () => {}, suspend: async () => {},
-    createGain: node, createOscillator: node, createBiquadFilter: node, createBufferSource: node,
+    createGain: node, createOscillator: node, createBiquadFilter: node, createBufferSource: node, createDynamicsCompressor: node,
     createBuffer: () => ({ getChannelData: () => new Float32Array(100) }),
   };
   return { ctx, starts };

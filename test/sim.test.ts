@@ -974,6 +974,7 @@ describe('sound', () => {
       createOscillator: () => { made.nodes++; return new FakeNode(); },
       createBiquadFilter: () => { made.nodes++; return new FakeNode(); },
       createBufferSource: () => { made.nodes++; return new FakeNode(); },
+      createDynamicsCompressor: () => Object.assign(new FakeNode(), { threshold: { value: 0 }, knee: { value: 0 }, ratio: { value: 0 }, attack: { value: 0 }, release: { value: 0 } }),
       createBuffer: () => ({ getChannelData: () => new Float32Array(100) }),
     };
     return { ctx, made };

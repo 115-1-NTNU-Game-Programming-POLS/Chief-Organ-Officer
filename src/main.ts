@@ -4,6 +4,7 @@ import { CharacterPreview } from './render/character-preview.ts';
 import { CHARACTER_DEFS, CHARACTER_IDS, chooseCard, createGame, crystalsFor, DT, forgeReady, LEVEL_CAP, infectionFor, isCharacter, isInfection, rerollChoices, startSpectacle, stepWorld, FAMILY_IDS, type CharacterId, type FamilyId, type World } from './sim/index.ts';
 import { spawnEnemy } from './sim/enemies.ts';
 import { Sound, type AudioLike } from './audio/sound.ts';
+import { CALM, EPIC, LULLABY, Music, moodFor, type Deck } from './audio/music.ts';
 import { Hud } from './ui/hud.ts';
 import { ForgeView } from './ui/forge.ts';
 import { TreeView } from './ui/tree.ts';
@@ -96,14 +97,26 @@ const sound = new Sound(() => {
   const Context = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   return Context ? (new Context() as unknown as AudioLike) : undefined;
 }, muteBox.checked);
+const music = new Music(() => {
+  const a = new Audio();
+  a.preload = 'auto';
+  return a as Deck;
+}, './music/', muteBox.checked);
+music.setMood('calm');
+for (const t of [...CALM, ...EPIC, LULLABY]) {
+  const li = document.createElement('li');
+  li.textContent = `${t.title}　${t.performer}`;
+  $('musicCredits').append(li);
+}
 function setMuted(muted: boolean): void {
   muteBox.checked = muted;
   store.set('coo.mute', muted ? '1' : '0');
   sound.setMuted(muted);
+  music.setMuted(muted);
 }
 muteBox.addEventListener('change', () => setMuted(muteBox.checked));
 // Browsers only start audio after a gesture; Chrome counts a touch on its release.
-for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => sound.unlock(), true);
+for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { sound.unlock(); music.unlock(); }, true);
 
 function newSeed(): number {
   const fixed = params.get('seed');
@@ -207,7 +220,6 @@ function begin(): void {
   hud.say(world, trackLine(character), 10);
   hud.show(true);
   sound.unlock();
-  sound.startAmbient();
   sound.cue('start');
   if (debug) exposeDebug();
 }
@@ -231,6 +243,7 @@ function pause(): void {
   $('pauseForge').hidden = !forgeReady(world);
   show('pause', true);
   sound.setPaused(true);
+  music.setPaused(true);
 }
 
 function resume(): void {
@@ -238,6 +251,7 @@ function resume(): void {
   phase = 'playing';
   show('pause', false);
   sound.setPaused(false);
+  music.setPaused(false);
 }
 
 let myName = cleanName(store.get('coo.name') ?? '');
@@ -723,6 +737,8 @@ function frame(now: number): void {
     alpha = 1;
   }
 
+  music.setMood(moodFor(phase, world.time));
+  music.update(realDt);
   renderer.render(world, alpha, phase === 'paused' || world.status === 'choosing' ? 0 : realDt, now / 1000);
   if (phase === 'title' && !title.hidden && !referenceOpen) preview?.draw(character, now / 1000, reduceBox.checked);
 

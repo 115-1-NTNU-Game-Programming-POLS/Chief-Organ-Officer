@@ -13,6 +13,8 @@ export const BUDGET: Readonly<Record<string, number>> = {
   '.js': 285 * 1024,
   '.css': 20 * 1024,
   '.html': 20 * 1024,
+  /** Eight music files at 96 kbps, about 20.1 MB on 2026-12-13; they stream on demand, so they never block the first frame. */
+  '.mp3': 20 * 1024 * 1024,
 };
 
 export interface Measure { file: string; kind: string; gzip: number }

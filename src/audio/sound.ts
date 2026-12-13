@@ -13,13 +13,20 @@ export interface AudioLike {
   createBiquadFilter(): any;
   createBuffer(channels: number, length: number, rate: number): any;
   createBufferSource(): any;
+  createDynamicsCompressor(): any;
 }
 
 const MAX_VOICES = 28;
+/**
+ * Master gain for every effect. Measured on 2026-12-13 in a fight at 5:00: 0.7 gave -30 LUFS, under the music and far
+ * under ordinary web audio; 1.4 with the limiter brings them to about -20 LUFS, 2 to 3 LU over the music (see docs/music.md).
+ */
+const SFX_LEVEL = 1.4;
 
 /**
- * Procedural sound: every cue is a few oscillators or a burst of noise shaped with an envelope, and the music is a slow
- * pad. Nothing is loaded from a file. Browsers only allow audio after a gesture, so the context is created on `unlock`.
+ * Procedural sound effects: every cue is a few oscillators or a burst of noise shaped with an envelope, and none is
+ * loaded from a file (the background music is in music.ts). Browsers only allow audio after a gesture, so the context
+ * is created on `unlock`.
  */
 export class Sound {
   private ctx: AudioLike | undefined;
@@ -27,7 +34,6 @@ export class Sound {
   private noise: any;
   private voices = 0;
   private lastAt: Record<string, number> = {};
-  private ambientOn = false;
   /** A pause must stay silent even when a key press or click calls `unlock`. */
   private paused = false;
   private readonly makeContext: () => AudioLike | undefined;
@@ -49,8 +55,15 @@ export class Sound {
       this.ctx = this.makeContext();
       if (!this.ctx) return;
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.7;
-      this.master.connect(this.ctx.destination);
+      this.master.gain.value = this.muted ? 0 : SFX_LEVEL;
+      // A limiter, so a burst of effects at the raised level cannot clip.
+      const limit = this.ctx.createDynamicsCompressor();
+      limit.threshold.value = -9;
+      limit.knee.value = 0;
+      limit.ratio.value = 20;
+      limit.attack.value = 0.003;
+      limit.release.value = 0.2;
+      this.master.connect(limit).connect(this.ctx.destination);
       const len = this.ctx.sampleRate;
       this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const data = this.noise.getChannelData(0) as Float32Array;
@@ -65,7 +78,7 @@ export class Sound {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(muted ? 0 : 0.7, this.ctx.currentTime, 0.05);
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(muted ? 0 : SFX_LEVEL, this.ctx.currentTime, 0.05);
   }
 
   setPaused(paused: boolean): void {
@@ -118,30 +131,6 @@ export class Sound {
     src.start(t0, Math.random() * 0.5);
     src.stop(t0 + dur + 0.02);
     this.done(src);
-  }
-
-  /** A slow pad that stays under everything else. */
-  startAmbient(): void {
-    if (!this.ctx || this.ambientOn) return;
-    this.ambientOn = true;
-    const c = this.ctx;
-    const g = c.createGain(), f = c.createBiquadFilter(), lfo = c.createOscillator(), lfoGain = c.createGain();
-    g.gain.value = 0.05;
-    f.type = 'lowpass';
-    f.frequency.value = 520;
-    lfo.frequency.value = 0.07;
-    lfoGain.gain.value = 220;
-    lfo.connect(lfoGain).connect(f.frequency);
-    lfo.start();
-    for (const [freq, detune] of [[55, 0], [82.4, 6], [110, -5], [164.8, 4]] as const) {
-      const o = c.createOscillator();
-      o.type = 'triangle';
-      o.frequency.value = freq;
-      o.detune.value = detune;
-      o.connect(f);
-      o.start();
-    }
-    f.connect(g).connect(this.master);
   }
 
   cue(id: 'card' | 'start' | 'over'): void {
