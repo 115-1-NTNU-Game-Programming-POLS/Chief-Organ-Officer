@@ -39,6 +39,8 @@ export class Sound {
   private readonly makeContext: () => AudioLike | undefined;
   private readonly now: () => number;
   muted: boolean;
+  /** The player's effects volume, 0 to 1, applied on top of SFX_LEVEL. */
+  volume = 1;
 
   constructor(makeContext: () => AudioLike | undefined, muted = false, now: () => number = () => performance.now()) {
     this.makeContext = makeContext;
@@ -55,7 +57,7 @@ export class Sound {
       this.ctx = this.makeContext();
       if (!this.ctx) return;
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : SFX_LEVEL;
+      this.master.gain.value = this.gain();
       // A limiter, so a burst of effects at the raised level cannot clip.
       const limit = this.ctx.createDynamicsCompressor();
       limit.threshold.value = -9;
@@ -78,7 +80,20 @@ export class Sound {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(muted ? 0 : SFX_LEVEL, this.ctx.currentTime, 0.05);
+    this.applyGain();
+  }
+
+  setVolume(volume: number): void {
+    this.volume = Math.min(1, Math.max(0, volume));
+    this.applyGain();
+  }
+
+  private gain(): number {
+    return this.muted ? 0 : SFX_LEVEL * this.volume;
+  }
+
+  private applyGain(): void {
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.gain(), this.ctx.currentTime, 0.05);
   }
 
   setPaused(paused: boolean): void {

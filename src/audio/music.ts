@@ -90,6 +90,8 @@ export class Music {
   private paused = false;
   private readonly base: string;
   muted: boolean;
+  /** The player's music volume, 0 to 1, applied on top of LEVEL. */
+  volume = 1;
 
   constructor(makeDeck: () => Deck, base: string, muted = false, random: () => number = Math.random) {
     this.base = base;
@@ -129,6 +131,11 @@ export class Music {
     for (const d of this.decks) d.muted = muted;
   }
 
+  setVolume(volume: number): void {
+    this.volume = Math.min(1, Math.max(0, volume));
+    this.decks.forEach((d, i) => { d.volume = this.level[i]! * LEVEL * this.volume; });
+  }
+
   setPaused(paused: boolean): void {
     this.paused = paused;
     this.decks.forEach((d, i) => {
@@ -146,7 +153,7 @@ export class Music {
       const step = dt / FADE;
       const v = to > from ? Math.min(to, from + step) : Math.max(to, from - step);
       this.level[i] = v;
-      d.volume = v * LEVEL;
+      d.volume = v * LEVEL * this.volume;
       if (v === 0) d.pause();
     });
   }

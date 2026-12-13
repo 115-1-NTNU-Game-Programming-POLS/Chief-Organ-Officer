@@ -115,6 +115,21 @@ function setMuted(muted: boolean): void {
   music.setMuted(muted);
 }
 muteBox.addEventListener('change', () => setMuted(muteBox.checked));
+// Music and effects volumes, 0 to 100 percent of the calibrated level (docs/music.md); the settings dialog and the pause
+// screen each have a pair of sliders, kept in step. The square makes equal slider steps sound roughly equal.
+const volumeSliders = [...document.querySelectorAll<HTMLInputElement>('input[data-vol]')];
+function setVolume(kind: 'music' | 'sfx', percent: number): void {
+  const p = Math.min(100, Math.max(0, Math.round(percent)));
+  store.set(`coo.vol.${kind}`, String(p));
+  (kind === 'music' ? music : sound).setVolume((p / 100) ** 2);
+  for (const s of volumeSliders) {
+    if (s.dataset.vol !== kind) continue;
+    s.value = String(p);
+    s.nextElementSibling!.textContent = `${p}%`;
+  }
+}
+for (const kind of ['music', 'sfx'] as const) setVolume(kind, Number(store.get(`coo.vol.${kind}`) ?? 100));
+for (const s of volumeSliders) s.addEventListener('input', () => setVolume(s.dataset.vol as 'music' | 'sfx', Number(s.value)));
 // Browsers only start audio after a gesture; Chrome counts a touch on its release.
 for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { sound.unlock(); music.unlock(); }, true);
 
@@ -617,7 +632,9 @@ const typing = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && target.matches('input:not([type="checkbox"], [type="radio"]), textarea, select');
 
 addEventListener('keydown', (ev) => {
-  if (ev.ctrlKey || ev.metaKey || ev.altKey || typing(ev.target)) return;
+  // A focused volume slider keeps its arrow keys, but Esc still closes the pause screen.
+  const slider = ev.target instanceof HTMLInputElement && ev.target.type === 'range' && ev.key === 'Escape';
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || (typing(ev.target) && !slider)) return;
   // An open dialog handles its own keys, Esc included.
   if (document.querySelector('dialog[open]')) return;
   const k = ev.key.toLowerCase();

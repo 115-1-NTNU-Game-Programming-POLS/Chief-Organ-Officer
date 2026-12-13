@@ -129,4 +129,19 @@ describe('music: decks', () => {
     music.setMood('calm');
     expect(playingFiles(decks)).toEqual([`m/${CALM[0]!.file}`]);
   });
+
+  it('scales both decks by the player volume, live and during fades', () => {
+    const { music, decks } = rig();
+    music.setMood('calm');
+    music.unlock();
+    music.update(5);
+    const d = decks.find((x) => x.playing)!;
+    music.setVolume(0.25);
+    expect(d.volume).toBeCloseTo(LEVEL * 0.25);
+    music.setMood('epic');
+    music.update(5);
+    expect(decks.find((x) => x.playing)!.volume).toBeCloseTo(LEVEL * 0.25);
+    music.setVolume(2);
+    expect(music.volume).toBe(1);
+  });
 });

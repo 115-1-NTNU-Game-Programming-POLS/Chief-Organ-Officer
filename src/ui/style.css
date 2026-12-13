@@ -561,6 +561,11 @@ button.textbtn { font: inherit; font-size: 13px; padding: 6px 4px; color: var(--
 .opts { display: grid; gap: 10px; }
 .opt { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; cursor: pointer; }
 .opt input { width: 16px; height: 16px; accent-color: var(--teal); }
+.vols { display: grid; gap: 8px; margin: 12px 0; }
+.vol { display: grid; grid-template-columns: 5em 1fr 3.5em; align-items: center; gap: 10px; color: var(--ink); font-size: 14px; }
+.vol input { width: 100%; accent-color: var(--teal); }
+.vol output { text-align: right; font-variant-numeric: tabular-nums; color: var(--dim); }
+#pause .vols { width: min(360px, 100%); margin: 12px auto; }
 .keys { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; font-size: 14px; }
 .keys dt { color: var(--dim); }
 .keys dd { margin: 0; color: var(--ink); }
