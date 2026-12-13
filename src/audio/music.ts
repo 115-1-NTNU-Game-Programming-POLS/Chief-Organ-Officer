@@ -44,8 +44,10 @@ export interface Deck {
 }
 
 const FADE = 3;
-/** Element volume: the files are normalized to -18 LUFS, so 0.48 plays them at about -24 LUFS, 3 LU under the effects. */
-export const LEVEL = 0.48;
+/** The files are normalized to -14 LUFS; through the bus limiter 0.85 plays them at about -14 LUFS, the level of streamed video, on the title and report screens. */
+export const LEVEL = 0.85;
+/** During a run the music drops by 6 dB, to about -20 LUFS, so the effects stay on top (see docs/music.md). */
+export const RUN_DUCK = 0.5;
 
 /** Cycles a playlist: calm in order, epic shuffled with no track repeated until all have played. */
 export class Playlist {
@@ -92,6 +94,8 @@ export class Music {
   muted: boolean;
   /** The player's music volume, 0 to 1, applied on top of LEVEL. */
   volume = 1;
+  private duck = 1;
+  private duckTarget = 1;
 
   constructor(makeDeck: () => Deck, base: string, muted = false, random: () => number = Math.random) {
     this.base = base;
@@ -133,7 +137,16 @@ export class Music {
 
   setVolume(volume: number): void {
     this.volume = Math.min(1, Math.max(0, volume));
-    this.decks.forEach((d, i) => { d.volume = this.level[i]! * LEVEL * this.volume; });
+    this.applyVolumes();
+  }
+
+  /** Lowers the music while a run is on screen; the change fades like a crossfade. */
+  setDucked(ducked: boolean): void {
+    this.duckTarget = ducked ? RUN_DUCK : 1;
+  }
+
+  private applyVolumes(): void {
+    this.decks.forEach((d, i) => { d.volume = this.level[i]! * LEVEL * this.duck * this.volume; });
   }
 
   setPaused(paused: boolean): void {
@@ -147,15 +160,16 @@ export class Music {
   /** Moves every fade toward its target; a deck that has faded out is stopped. */
   update(dt: number): void {
     if (this.paused) return;
+    const step = dt / FADE;
+    const towards = (from: number, to: number): number => (to > from ? Math.min(to, from + step) : Math.max(to, from - step));
+    this.duck = towards(this.duck, this.duckTarget);
     this.decks.forEach((d, i) => {
-      const from = this.level[i]!, to = this.target[i]!;
-      if (from === to) return;
-      const step = dt / FADE;
-      const v = to > from ? Math.min(to, from + step) : Math.max(to, from - step);
+      const v = towards(this.level[i]!, this.target[i]!);
+      const stopped = v === 0 && this.level[i]! > 0;
       this.level[i] = v;
-      d.volume = v * LEVEL * this.volume;
-      if (v === 0) d.pause();
+      if (stopped) d.pause();
     });
+    this.applyVolumes();
   }
 
   private start(mood: Exclude<Mood, 'silent'>): void {

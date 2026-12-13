@@ -14,14 +14,15 @@ export interface AudioLike {
   createBuffer(channels: number, length: number, rate: number): any;
   createBufferSource(): any;
   createDynamicsCompressor(): any;
+  createMediaElementSource?(element: unknown): any;
 }
 
 const MAX_VOICES = 28;
 /**
- * Master gain for every effect. Measured on 2026-12-13 in a fight at 5:00: 0.7 gave -30 LUFS, under the music and far
- * under ordinary web audio; 1.4 with the limiter brings them to about -20 LUFS, 2 to 3 LU over the music (see docs/music.md).
+ * Master gain for every effect. Measured on 2026-12-13 in a fight at 5:00: 0.7 gave -30 LUFS, far under ordinary web audio;
+ * 2.2 behind the effects limiter gives about -17.5 LUFS, about 2 LU over the ducked music and a mix near -16 LUFS (see docs/music.md).
  */
-const SFX_LEVEL = 1.4;
+const SFX_LEVEL = 2.2;
 
 /**
  * Procedural sound effects: every cue is a few oscillators or a burst of noise shaped with an envelope, and none is
@@ -31,6 +32,8 @@ const SFX_LEVEL = 1.4;
 export class Sound {
   private ctx: AudioLike | undefined;
   private master: any;
+  /** The last stage before the speakers: effects and, once routed, the music meet here so their sum cannot clip. */
+  private bus: any;
   private noise: any;
   private voices = 0;
   private lastAt: Record<string, number> = {};
@@ -58,14 +61,20 @@ export class Sound {
       if (!this.ctx) return;
       this.master = this.ctx.createGain();
       this.master.gain.value = this.gain();
-      // A limiter, so a burst of effects at the raised level cannot clip.
-      const limit = this.ctx.createDynamicsCompressor();
-      limit.threshold.value = -9;
-      limit.knee.value = 0;
-      limit.ratio.value = 20;
-      limit.attack.value = 0.003;
-      limit.release.value = 0.2;
-      this.master.connect(limit).connect(this.ctx.destination);
+      // The effects limiter keeps a burst of effects at the raised level in check; the bus limiter catches what the
+      // effects and the music add up to.
+      const limiter = (threshold: number): any => {
+        const l = this.ctx!.createDynamicsCompressor();
+        l.threshold.value = threshold;
+        l.knee.value = 0;
+        l.ratio.value = 20;
+        l.attack.value = 0.003;
+        l.release.value = 0.2;
+        return l;
+      };
+      this.bus = limiter(-2);
+      this.bus.connect(this.ctx.destination);
+      this.master.connect(limiter(-7.5)).connect(this.bus);
       const len = this.ctx.sampleRate;
       this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const data = this.noise.getChannelData(0) as Float32Array;
@@ -76,6 +85,13 @@ export class Sound {
       }
     }
     if (!this.paused) void this.ctx.resume();
+  }
+
+  /** Sends a media element (a music deck) through the bus limiter; returns false when there is no context to route into. */
+  route(element: unknown): boolean {
+    if (!this.ctx?.createMediaElementSource || !this.bus) return false;
+    this.ctx.createMediaElementSource(element).connect(this.bus);
+    return true;
   }
 
   setMuted(muted: boolean): void {

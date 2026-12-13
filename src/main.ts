@@ -97,11 +97,15 @@ const sound = new Sound(() => {
   const Context = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   return Context ? (new Context() as unknown as AudioLike) : undefined;
 }, muteBox.checked);
+const musicDecks: HTMLAudioElement[] = [];
 const music = new Music(() => {
   const a = new Audio();
   a.preload = 'auto';
+  musicDecks.push(a);
   return a as Deck;
 }, './music/', muteBox.checked);
+// The decks join the effects at the bus limiter once the audio context exists, so the two together cannot clip.
+let musicRouted = false;
 music.setMood('calm');
 for (const t of [...CALM, ...EPIC, LULLABY]) {
   const li = document.createElement('li');
@@ -131,7 +135,11 @@ function setVolume(kind: 'music' | 'sfx', percent: number): void {
 for (const kind of ['music', 'sfx'] as const) setVolume(kind, Number(store.get(`coo.vol.${kind}`) ?? 100));
 for (const s of volumeSliders) s.addEventListener('input', () => setVolume(s.dataset.vol as 'music' | 'sfx', Number(s.value)));
 // Browsers only start audio after a gesture; Chrome counts a touch on its release.
-for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { sound.unlock(); music.unlock(); }, true);
+for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => {
+  sound.unlock();
+  if (!musicRouted && sound.ready) musicRouted = musicDecks.every((a) => sound.route(a));
+  music.unlock();
+}, true);
 
 function newSeed(): number {
   const fixed = params.get('seed');
@@ -755,6 +763,7 @@ function frame(now: number): void {
   }
 
   music.setMood(moodFor(phase, world.time));
+  music.setDucked(phase === 'playing' || phase === 'paused');
   music.update(realDt);
   renderer.render(world, alpha, phase === 'paused' || world.status === 'choosing' ? 0 : realDt, now / 1000);
   if (phase === 'title' && !title.hidden && !referenceOpen) preview?.draw(character, now / 1000, reduceBox.checked);

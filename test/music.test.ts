@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CALM, EPIC, EPIC_AT, LEVEL, LULLABY, Music, Playlist, moodFor, type Deck } from '../src/audio/music.ts';
+import { CALM, EPIC, EPIC_AT, LEVEL, LULLABY, Music, RUN_DUCK, Playlist, moodFor, type Deck } from '../src/audio/music.ts';
 
 function fakeDeck(): Deck & { playing: boolean; plays: string[] } {
   const d = {
@@ -143,5 +143,22 @@ describe('music: decks', () => {
     expect(decks.find((x) => x.playing)!.volume).toBeCloseTo(LEVEL * 0.25);
     music.setVolume(2);
     expect(music.volume).toBe(1);
+  });
+
+  it('ducks the music during a run and brings it back up afterwards, gradually', () => {
+    const { music, decks } = rig();
+    music.setMood('calm');
+    music.unlock();
+    music.update(5);
+    const d = decks.find((x) => x.playing)!;
+    music.setDucked(true);
+    music.update(1);
+    expect(d.volume).toBeLessThan(LEVEL);
+    expect(d.volume).toBeGreaterThan(LEVEL * RUN_DUCK);
+    music.update(5);
+    expect(d.volume).toBeCloseTo(LEVEL * RUN_DUCK);
+    music.setDucked(false);
+    music.update(5);
+    expect(d.volume).toBeCloseTo(LEVEL);
   });
 });
