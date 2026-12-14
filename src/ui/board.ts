@@ -39,7 +39,7 @@ export class BoardView {
 
   private draw(rows: readonly BoardRow[], mine: string): void {
     this.body.replaceChildren();
-    this.note.textContent = rows.length === 0 ? '還沒有人上榜，成為第一個吧。' : `共 ${rows.length} 位玩家。嘗試次數是完成的場次，12 月 14 日以前的場次由雲端紀錄推算，可能少算。`;
+    this.note.textContent = rows.length === 0 ? '還沒有人上榜，成為第一個吧。' : `共 ${rows.length} 位玩家`;
     const own = mine === '' ? -1 : rows.findIndex((r) => nameKey(r.name) === nameKey(mine));
     const line = (r: BoardRow, at: number): HTMLTableRowElement => {
       const tr = document.createElement('tr');
