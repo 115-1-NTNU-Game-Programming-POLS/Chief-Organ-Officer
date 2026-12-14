@@ -242,6 +242,18 @@ describe('leaderboard', () => {
       expect(init?.cache).toBe('no-store');
     });
 
+    it('shows how many runs each player has played, from their newest save signed by the owner of the name', async () => {
+      const ada = await player('Ada'), bo = await player('Bo', 'bo pass'), cy = await player('Cy', 'cy pass'), fake = await player('Ada', 'not ada');
+      const text = sheet(
+        await runRow(ada, run({ value: 100 })), await runRow(bo, run({ value: 300 })), await runRow(cy, run({ value: 50 })),
+        await saveRow(ada, 1, save(10, { runs: 3 })), await saveRow(ada, 3, save(10, { runs: 12 })), await saveRow(ada, 2, save(10, { runs: 8 })),
+        await saveRow(fake, 9, save(10, { runs: 999 })),
+        await saveRow(bo, 1, save(10, { runs: 0 })),
+      );
+      const board = await loadBoard(CFG, answer(text));
+      expect(board.map((r) => [r.name, r.tries])).toEqual([['Bo', null], ['Ada', 12], ['Cy', null]]);
+    });
+
     it('names the tab when one is set, and fails loudly when the sheet will not answer', async () => {
       expect(sheetUrl({ ...CFG, sheetTab: '表單回應 1' })).toContain('&sheet=%E8%A1%A8%E5%96%AE%E5%9B%9E%E6%87%89%201');
       expect(sheetUrl(CFG)).not.toContain('&sheet=');

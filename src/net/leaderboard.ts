@@ -191,9 +191,9 @@ export async function trustedRows(rows: readonly SheetRow[]): Promise<SheetRow[]
 /** Orders two runs: the greater value first, and between equal values the shorter time. */
 export const byRank = (a: Run, b: Run): number => b.value - a.value || a.time - b.time;
 
-export function rankRuns(rows: readonly Run[]): Run[] {
+export function rankRuns<T extends Run>(rows: readonly T[]): T[] {
   const seen = new Set<string>();
-  const out: Run[] = [];
+  const out: T[] = [];
   for (const r of [...rows].sort(byRank)) {
     const key = nameKey(r.name);
     if (seen.has(key)) continue;
@@ -210,9 +210,33 @@ async function readSheet(cfg: BoardConfig, doFetch: Fetch): Promise<SheetRow[]> 
   return trustedRows(parseRows(await res.text()));
 }
 
+/** A player's best run on the board, with how many runs they have played. */
+export interface BoardRow extends Run {
+  /** Runs finished, from the player's newest save; null when they have no save that counts runs. */
+  tries: number | null;
+}
+
+/**
+ * Every player's best run, best first, from rows whose signatures were already checked. The number of tries comes from the
+ * player's newest save rather than from the runs on the sheet, because a run reaches the sheet only when the player uploads it.
+ */
+export function boardRows(rows: readonly SheetRow[]): BoardRow[] {
+  const newest = new Map<string, { rev: number; runs: number }>();
+  for (const r of rows) {
+    const data = r.save ? decodeSave(r.save.text) : null;
+    const key = nameKey(r.name);
+    if (r.save && data && r.save.rev > (newest.get(key)?.rev ?? 0)) newest.set(key, { rev: r.save.rev, runs: data.runs });
+  }
+  return rankRuns(rows.flatMap((r) => {
+    if (!r.run) return [];
+    const runs = newest.get(nameKey(r.name))?.runs ?? 0;
+    return [{ ...r.run, tries: runs > 0 ? runs : null }];
+  }));
+}
+
 /** Every player's best run, best first. */
-export async function loadBoard(cfg: BoardConfig = BOARD_CONFIG, doFetch: Fetch = (u, i) => fetch(u, i)): Promise<Run[]> {
-  return rankRuns((await readSheet(cfg, doFetch)).flatMap((r) => (r.run ? [r.run] : [])));
+export async function loadBoard(cfg: BoardConfig = BOARD_CONFIG, doFetch: Fetch = (u, i) => fetch(u, i)): Promise<BoardRow[]> {
+  return boardRows(await readSheet(cfg, doFetch));
 }
 
 /** Who holds a nickname on the sheet: nobody yet, this key, or another key. A run or save posted under a nickname that is not 'free' or 'mine' is never counted. */

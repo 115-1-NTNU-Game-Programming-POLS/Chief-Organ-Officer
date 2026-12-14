@@ -231,6 +231,29 @@ describe('cloud save', () => {
     expect(c.meta.best).toBe(5000);
   });
 
+  it('carries the run count to another browser, keeping the larger count and adding new runs on top of it', async () => {
+    const web = sheetOnTheWeb();
+    const a = device(web);
+    const ada = await ID('Ada', 'secret');
+    for (let k = 0; k < 7; k++) a.meta.noteRun();
+    expect((await a.sync.save(ada)).kind).toBe('ok');
+
+    const b = device(web);
+    b.use();
+    b.meta.noteRun();
+    expect((await b.sync.load(ada)).kind).toBe('ok');
+    expect(b.meta.runs).toBe(7);
+    b.meta.noteRun();
+    expect(b.sync.isSynced('Ada')).toBe(false);
+    expect((await b.sync.save(ada, true)).kind).toBe('ok');
+
+    const c = device(web);
+    c.use();
+    for (let k = 0; k < 20; k++) c.meta.noteRun();
+    expect((await c.sync.load(ada, true)).kind).toBe('ok');
+    expect(c.meta.runs).toBe(20);
+  });
+
   it('does not post the same save twice while the sheet has not shown the first one yet', async () => {
     const web = sheetOnTheWeb();
     const a = device(web);

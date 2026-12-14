@@ -45,9 +45,11 @@ interface Stored {
   mastery: MasteryLevels;
   /** Seconds of the longest run survived. A record only ever goes up, so it is merged by taking the larger, never replaced. */
   best: number;
+  /** Runs finished. Like the record it only goes up, so a save from another device is merged by taking the larger. */
+  runs: number;
 }
 
-type Raw = { crystals?: unknown; levels?: unknown; mastery?: unknown; best?: unknown };
+type Raw = { crystals?: unknown; levels?: unknown; mastery?: unknown; best?: unknown; runs?: unknown };
 
 const count = (v: unknown): number => {
   const n = Number(v);
@@ -56,14 +58,16 @@ const count = (v: unknown): number => {
 
 /** Whatever was stored, or came from the cloud, as valid state. */
 export function normalise(raw: Raw | null | undefined): Stored {
-  return { crystals: Math.floor(count(raw?.crystals)), levels: sanitizeMeta(raw?.levels), mastery: sanitizeMastery(raw?.mastery), best: count(raw?.best) };
+  return {
+    crystals: Math.floor(count(raw?.crystals)), levels: sanitizeMeta(raw?.levels), mastery: sanitizeMastery(raw?.mastery), best: count(raw?.best), runs: Math.floor(count(raw?.runs)),
+  };
 }
 
 function read(): Stored {
   try {
     return normalise(JSON.parse(localStorage.getItem(KEY) ?? 'null') as Raw | null);
   } catch {
-    return { crystals: 0, levels: emptyMeta(), mastery: emptyMastery(), best: 0 };
+    return { crystals: 0, levels: emptyMeta(), mastery: emptyMastery(), best: 0, runs: 0 };
   }
 }
 
@@ -96,14 +100,30 @@ export class MetaStore {
 
   /** What is stored, as the cloud keeps it. */
   snapshot(): Stored {
-    return { crystals: this.state.crystals, levels: { ...this.state.levels }, mastery: { ...this.state.mastery }, best: this.state.best };
+    return { crystals: this.state.crystals, levels: { ...this.state.levels }, mastery: { ...this.state.mastery }, best: this.state.best, runs: this.state.runs };
   }
 
-  /** Replaces what is stored with a save from the cloud, except the record: the longest run survives on either side. */
+  /** Runs finished, from this browser or any save it has loaded. */
+  get runs(): number {
+    return this.state.runs;
+  }
+
+  /**
+   * Replaces what is stored with a save from the cloud, except the record and the run count, which keep the larger side.
+   * Runs played on two devices between syncs are therefore undercounted, never counted twice.
+   */
   restore(saved: Stored): void {
-    const mine = this.state.best;
+    const { best, runs } = this.state;
     this.state = normalise(saved);
-    this.state.best = Math.max(this.state.best, mine);
+    this.state.best = Math.max(this.state.best, best);
+    this.state.runs = Math.max(this.state.runs, runs);
+    this.save();
+  }
+
+  /** Counts one finished run. */
+  noteRun(): void {
+    this.state = read();
+    this.state.runs++;
     this.save();
   }
 

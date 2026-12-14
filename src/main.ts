@@ -465,6 +465,7 @@ function finish(): void {
   $('oNew').hidden = !(isNew && hadBest);
   const earned = crystalsFor(world);
   meta.award(earned);
+  meta.noteRun();
   const reportAt = reportSerial + 1;
   void autoSave(reportCloudNote(reportAt));
   $('oCrystals').textContent = `獲得 ${earned} 養成點數（累計 ${meta.crystals}）`;
