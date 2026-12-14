@@ -330,6 +330,8 @@ button.ghost:hover, button.ghost:focus-visible { background: rgba(51, 255, 224, 
 .tmap-label { min-width: 0; line-height: 1.26; overflow-wrap: anywhere; }
 .tmap-label b { display: block; font-size: 14px; font-weight: 650; }
 .tmap-label small { display: block; margin-top: 3px; color: #afd0d0; font-size: 11px; }
+.tmap-label small.tmap-mastery { color: #9fe6bb; font-weight: 600; }
+.tmap-label small.tmap-mastery.none { color: #8fa8a6; font-weight: 400; }
 .tlegend {
   display: flex; flex-wrap: wrap; justify-content: center; gap: 5px 15px;
   padding: 8px 10px; background: #10232e; border-top: 1px solid #28434a;

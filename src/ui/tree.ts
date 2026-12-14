@@ -1,4 +1,4 @@
-import type { MasteryId, World } from '../sim/index.ts';
+import { masteryMax, type MasteryId, type World } from '../sim/index.ts';
 import { masteryBlock } from './mastery.ts';
 import type { MetaStore } from './meta.ts';
 import { ICONS } from './text.ts';
@@ -16,6 +16,8 @@ type Skill = {
   tab?: TabId;
   focusRoot?: string;
   mastery?: MasteryId;
+  /** The permanent mastery level, as `精通 n/max`, shown on the node so it can be read without opening it. */
+  mastered?: string;
 };
 type Point = { skill: Skill; x: number; y: number };
 type Link = { parent: string; child: string; path: string };
@@ -196,8 +198,9 @@ function drawMap(diagram: Diagram, map: HTMLElement, initial: Skill, onSelect: (
     const label = element('span', 'tmap-label');
     label.append(element('b', '', skill.title));
     if (skill.tag) label.append(element('small', '', skill.tag));
+    if (skill.mastered) label.append(element('small', 'tmap-mastery' + (skill.mastered.startsWith('精通 0/') ? ' none' : ''), skill.mastered));
     button.append(glyph, label);
-    if (skill.state) button.setAttribute('aria-label', [skill.detail.title, skill.tag, STATE[skill.state]].filter(Boolean).join('，'));
+    if (skill.state || skill.mastered) button.setAttribute('aria-label', [skill.detail.title, skill.tag, skill.state && STATE[skill.state], skill.mastered].filter(Boolean).join('，'));
     button.addEventListener('click', () => activate(skill));
     buttons.set(skill.key, button);
     map.append(button);
@@ -209,6 +212,8 @@ export class TreeView {
   private tab: TabId = 'overview';
   private tabs: TreeTab[] = [];
   private readonly picked = new Map<TabId, string>();
+  /** The node last opened on each view, so redrawing after a purchase keeps it open instead of going back to the root. */
+  private readonly opened = new Map<string, string>();
   private readonly tabBar: HTMLElement;
   private readonly body: HTMLElement;
 
@@ -335,19 +340,34 @@ export class TreeView {
       for (const state of ['taken', 'open', 'locked'] as const) legend.append(element('span', state, STATE[state]));
       stage.append(legend);
     }
+    const mastering = this.mastering();
+    const points = [diagram.root, ...diagram.leaves];
+    for (const { skill } of points) {
+      if (skill.mastery) skill.mastered = `精通 ${mastering.store.mastery[skill.mastery]}/${masteryMax(skill.mastery)}`;
+    }
+
     const map = element('div', 'tmap' + (advance ? ' tmap-advance' : ''));
     viewport.append(map);
-    drawMap(diagram, map, diagram.root.skill, (skill) => {
+    const view = tab.id + '/' + (selected?.key ?? '');
+    const initial = points.find((p) => p.skill.key === this.opened.get(view))?.skill ?? diagram.root.skill;
+    drawMap(diagram, map, initial, (skill) => {
       if (skill.tab) this.switchTo(skill.tab, true);
       else if (skill.focusRoot) {
         this.picked.set(tab.id, skill.focusRoot);
         this.renderPanel(tab);
         this.body.querySelector<HTMLElement>('.tmap-origin')?.focus({ preventScroll: true });
-      } else inspector(panel, skill, tab, this.mastering(), () => {
-        this.refresh();
-        this.switchTo(this.tab);
-        this.body.querySelector<HTMLElement>('.tmasteryBuy')?.focus({ preventScroll: true });
-      });
+      } else {
+        this.opened.set(view, skill.key);
+        inspector(panel, skill, tab, mastering, () => {
+          const scroll = { map: viewport.scrollTop, panel: panel.scrollTop };
+          this.refresh();
+          this.switchTo(this.tab);
+          const now = { map: this.body.querySelector<HTMLElement>('.tviewport'), panel: this.body.querySelector<HTMLElement>('.tinspector') };
+          if (now.map) now.map.scrollTop = scroll.map;
+          if (now.panel) now.panel.scrollTop = scroll.panel;
+          this.body.querySelector<HTMLElement>('.tmasteryBuy')?.focus({ preventScroll: true });
+        });
+      }
     });
     this.body.replaceChildren(stage, panel);
   }
