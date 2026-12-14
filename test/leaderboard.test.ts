@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BOARD_CONFIG } from '../src/net/config.ts';
 import { deriveIdentity, type Identity } from '../src/net/identity.ts';
 import {
-  boardEnabled, byRank, cleanName, loadBoard, loadSave, nameStatus, NAME_MAX, parseCsv, parseRows, rankRuns, runBody, runMessage, saveBody, saveMessage, sheetUrl, submitRun, submitSave, trustedRows,
+  boardEnabled, byRank, cleanName, loadBoard, loadSave, nameKey, nameStatus, NAME_MAX, parseCsv, parseRows, rankRuns, runBody, runMessage, saveBody, saveMessage, sheetUrl, submitRun, submitSave, triesByName, trustedRows,
   type BoardConfig, type Fetch, type Run,
 } from '../src/net/leaderboard.ts';
 import { emptySave, encodeSave, type SaveData } from '../src/net/save.ts';
@@ -242,16 +242,39 @@ describe('leaderboard', () => {
       expect(init?.cache).toBe('no-store');
     });
 
-    it('shows how many runs each player has played, from their newest save signed by the owner of the name', async () => {
+    it('adds the run count of the newest save signed by the owner to the uploads that came before any save kept a count', async () => {
       const ada = await player('Ada'), bo = await player('Bo', 'bo pass'), cy = await player('Cy', 'cy pass'), fake = await player('Ada', 'not ada');
       const text = sheet(
         await runRow(ada, run({ value: 100 })), await runRow(bo, run({ value: 300 })), await runRow(cy, run({ value: 50 })),
         await saveRow(ada, 1, save(10, { runs: 3 })), await saveRow(ada, 3, save(10, { runs: 12 })), await saveRow(ada, 2, save(10, { runs: 8 })),
         await saveRow(fake, 9, save(10, { runs: 999 })),
         await saveRow(bo, 1, save(10, { runs: 0 })),
+        // After Ada's first counting save, an upload is already inside the count.
+        await runRow(ada, run({ value: 50 })),
       );
       const board = await loadBoard(CFG, answer(text));
-      expect(board.map((r) => [r.name, r.tries])).toEqual([['Bo', null], ['Ada', 12], ['Cy', null]]);
+      expect(board.map((r) => [r.name, r.tries])).toEqual([['Bo', 1], ['Ada', 13], ['Cy', 1]]);
+    });
+
+    it('estimates the runs before the count was kept from rises in worth and from uploads, taking the larger', async () => {
+      const ada = await player('Ada'), bo = await player('Bo', 'bo pass');
+      const old = (crystals: number, levels = ''): SaveData => ({ ...save(crystals), levels: { ...emptySave().levels, ...(levels ? { damage: Number(levels) } : {}) } });
+      const v2 = async (id: Identity, rev: number, data: SaveData): Promise<string> => saveRow(id, rev, data, (cells) => {
+        // The same save written by the version before the run count: drop the last part and sign it again.
+        cells[9] = cells[9]!.replace(/^v3\.(.*)\.\d+$/, 'v2.$1');
+      });
+      // Ada: four rises in worth (a purchase keeps the worth, so it does not count), two uploads, then 5 counted runs.
+      const adaRows = [
+        await v2(ada, 1, old(10)), await v2(ada, 2, old(30)), await v2(ada, 3, old(5, '1')), await v2(ada, 4, old(40, '1')), await v2(ada, 5, old(90, '1')),
+        await runRow(ada, run({ value: 70 })), await runRow(ada, run({ value: 90 })),
+        await saveRow(ada, 6, { ...old(120, '1'), runs: 5 }),
+      ];
+      // Bo: three uploads and a single save.
+      const boRows = [await runRow(bo, run({ value: 1 })), await runRow(bo, run({ value: 2 })), await runRow(bo, run({ value: 3 })), await v2(bo, 1, old(60))];
+      const rows = parseRows(sheet(...adaRows, ...boRows));
+      const tries = triesByName(rows);
+      expect(tries.get(nameKey('Ada'))).toBe(4 + 5);
+      expect(tries.get(nameKey('Bo'))).toBe(3);
     });
 
     it('names the tab when one is set, and fails loudly when the sheet will not answer', async () => {

@@ -8,7 +8,7 @@
 import { BOARD_CONFIG } from './config.ts';
 import { verify, type Identity } from './identity.ts';
 import { cleanName, nameKey, NAME_MAX } from './names.ts';
-import { decodeSave, encodeSave, type SaveData } from './save.ts';
+import { decodeSave, encodeSave, worthOf, type SaveData } from './save.ts';
 
 export { cleanName, nameKey, NAME_MAX };
 
@@ -212,25 +212,57 @@ async function readSheet(cfg: BoardConfig, doFetch: Fetch): Promise<SheetRow[]> 
 
 /** A player's best run on the board, with how many runs they have played. */
 export interface BoardRow extends Run {
-  /** Runs finished, from the player's newest save; null when they have no save that counts runs. */
+  /** Runs finished as far as the sheet can tell; null when it holds nothing to count from. */
   tries: number | null;
 }
 
+/** What the sheet says about one player's runs. */
+interface Tally {
+  /** Counted before the player's first save that keeps a run count: saves whose worth rose, and uploaded runs. */
+  rises: number;
+  uploads: number;
+  worth: number;
+  /** The run count in the player's newest save that keeps one, which starts from zero at the version that added it. */
+  counted: { rev: number; runs: number } | null;
+}
+
 /**
- * Every player's best run, best first, from rows whose signatures were already checked. The number of tries comes from the
- * player's newest save rather than from the runs on the sheet, because a run reaches the sheet only when the player uploads it.
+ * The number of runs each player has finished, from rows whose signatures were already checked, in sheet order. Saves keep a run
+ * count only from the `v3` format on, so the runs before a player's first such save are estimated from the history: growth
+ * points are only ever earned by finishing a run, so each save whose worth rose over the one before stands for at least one run,
+ * and so does each uploaded run. The larger of the two is a lower bound for those runs, and the count in the newest `v3` save is
+ * added to it. Details in docs/leaderboard.md.
  */
-export function boardRows(rows: readonly SheetRow[]): BoardRow[] {
-  const newest = new Map<string, { rev: number; runs: number }>();
+export function triesByName(rows: readonly SheetRow[]): Map<string, number> {
+  const tally = new Map<string, Tally>();
   for (const r of rows) {
-    const data = r.save ? decodeSave(r.save.text) : null;
     const key = nameKey(r.name);
-    if (r.save && data && r.save.rev > (newest.get(key)?.rev ?? 0)) newest.set(key, { rev: r.save.rev, runs: data.runs });
+    let t = tally.get(key);
+    if (!t) tally.set(key, t = { rises: 0, uploads: 0, worth: 0, counted: null });
+    if (r.run) {
+      if (!t.counted) t.uploads++;
+      continue;
+    }
+    const data = decodeSave(r.save!.text);
+    if (!data) continue;
+    if (r.save!.text.startsWith('v3.')) {
+      if (r.save!.rev > (t.counted?.rev ?? 0)) t.counted = { rev: r.save!.rev, runs: data.runs };
+    } else if (!t.counted) {
+      const worth = worthOf(data);
+      if (worth > t.worth) t.rises++;
+      t.worth = worth;
+    }
   }
+  return new Map([...tally].map(([key, t]) => [key, Math.max(t.rises, t.uploads) + (t.counted?.runs ?? 0)]));
+}
+
+/** Every player's best run, best first, from rows whose signatures were already checked, with the runs they have finished. */
+export function boardRows(rows: readonly SheetRow[]): BoardRow[] {
+  const tries = triesByName(rows);
   return rankRuns(rows.flatMap((r) => {
     if (!r.run) return [];
-    const runs = newest.get(nameKey(r.name))?.runs ?? 0;
-    return [{ ...r.run, tries: runs > 0 ? runs : null }];
+    const n = tries.get(nameKey(r.name)) ?? 0;
+    return [{ ...r.run, tries: n > 0 ? n : null }];
   }));
 }
 
