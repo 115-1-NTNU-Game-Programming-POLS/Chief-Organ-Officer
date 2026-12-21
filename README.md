@@ -74,6 +74,14 @@ The simulation in `src/sim/` is deterministic, runs at a fixed 60 ticks per seco
 
 [docs/music.md](docs/music.md) records the background music: the source and license of each recording, how the files were edited, the loudness calibration against the sound effects, and how the game chooses what to play.
 
+## License
+
+Copyright (C) 2026 Chief Organ Officer contributors (Group 7, Game Programming 115-1, National Taiwan Normal University).
+
+This program is free software: it can be redistributed and modified under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License or (at the user's option) any later version. It is distributed in the hope that it will be useful, but without any warranty, without even the implied warranty of merchantability or fitness for a particular purpose. The full text is in [LICENSE](LICENSE). The license covers the code, the documents and the in-game text.
+
+The music recordings in `public/music/` are not covered by this license. They are public-domain recordings by other performers, listed with their sources in [docs/music.md](docs/music.md) and credited in the game's settings dialog; Musopen asks that derived works credit it for the recordings it released. The game bundles Three.js, which is under the MIT License; the build writes its notice to `third-party-licenses.md` beside the game.
+
 ## Predecessor
 
 The code, design document and health-education fact-check table of the predecessor, Body Inc., are in [body-inc](https://github.com/115-1-NTNU-Game-Programming-POLS/body-inc), and the game can be played online at https://115-1-ntnu-game-programming-pols.github.io/body-inc/ .

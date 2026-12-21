@@ -15,6 +15,8 @@ export const BUDGET: Readonly<Record<string, number>> = {
   '.html': 20 * 1024,
   /** Eight music files at 96 kbps, about 20.1 MB on 2026-12-13; they stream on demand, so they never block the first frame. */
   '.mp3': 20 * 1024 * 1024,
+  /** The third-party license notices that Vite emits for the bundled dependencies (Three.js); under 1 kB on 2026-12-21. */
+  '.md': 8 * 1024,
 };
 
 export interface Measure { file: string; kind: string; gzip: number }
