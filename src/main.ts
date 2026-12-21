@@ -292,7 +292,7 @@ function refreshBoardButton(): void {
 }
 refreshBoardButton();
 
-for (const [opener, dialog] of [['saveOpen', 'saveDialog'], ['settingsOpen', 'settingsDialog']] as const) {
+for (const [opener, dialog] of [['saveOpen', 'saveDialog'], ['settingsOpen', 'settingsDialog'], ['creditsOpen', 'creditsDialog']] as const) {
   const box = $<HTMLDialogElement>(dialog);
   $(opener).addEventListener('click', () => box.showModal());
   box.querySelector('[data-close]')!.addEventListener('click', () => box.close());

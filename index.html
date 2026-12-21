@@ -90,6 +90,8 @@
           <button id="settingsOpen" type="button" class="barbtn" aria-haspopup="dialog">設定與操作</button>
         </div>
       </div>
+
+      <p class="home-credits"><button id="creditsOpen" type="button" class="textbtn" aria-haspopup="dialog">NTNU 115-1 遊戲程設 Group7 製作：黃晨瑋・王晨嬡・黃苡晴・楊成宇・王欣媛・劉哲瑋・江兆耘</button></p>
     </div>
 
     <dialog id="saveDialog" class="sheet" aria-labelledby="saveTitle">
@@ -139,6 +141,23 @@
       <h3>背景音樂</h3>
       <p class="hint">皆為公有領域錄音，取自 Wikimedia Commons；Musopen 錄音依其要求標註來源。</p>
       <ul id="musicCredits" class="credits"></ul>
+    </dialog>
+
+    <dialog id="creditsDialog" class="sheet" aria-labelledby="creditsTitle">
+      <header class="sheet-head">
+        <h2 id="creditsTitle">製作團隊</h2>
+        <button type="button" class="ghost" data-close>關閉</button>
+      </header>
+      <p class="hint">國立臺灣師範大學 遊戲程式設計 115-1 第七組</p>
+      <dl class="keys team">
+        <dt>黃晨瑋（組長）</dt><dd>專案統籌與技術負責人；主導遊戲設計、系統架構與程式開發</dd>
+        <dt>王晨嬡</dt><dd>共同開發核心架構、遊戲章節；衛教內容總負責</dd>
+        <dt>黃苡晴</dt><dd>提案簡報與組別標誌設計；企劃文件與章節設計</dd>
+        <dt>楊成宇</dt><dd>戰鬥手感與音效調校；規則測試與試玩回報</dd>
+        <dt>王欣媛</dt><dd>效能基準量測與預算；字型與載入最佳化</dd>
+        <dt>劉哲瑋</dt><dd>音樂與音效測試；遊戲流程測試與回報</dd>
+        <dt>江兆耘</dt><dd>角色與 Boss 像素美術；插圖繪製</dd>
+      </dl>
     </dialog>
   </section>
 

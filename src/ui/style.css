@@ -572,6 +572,11 @@ button.textbtn { font: inherit; font-size: 13px; padding: 6px 4px; color: var(--
 .keys dt { color: var(--dim); }
 .keys dd { margin: 0; color: var(--ink); }
 .credits { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; color: var(--ink); }
+/* Pulled up into the grid gap so the line does not push the home screen into scrolling on short windows. */
+.home-credits { margin: -6px 0 0; text-align: center; }
+.home-credits .textbtn { padding: 0 4px; font-size: 12px; line-height: 1.5; letter-spacing: 0.04em; text-decoration: none; }
+.home-credits .textbtn:hover, .home-credits .textbtn:focus-visible { color: var(--ink); text-decoration: underline; }
+.keys.team { gap: 10px 16px; line-height: 1.5; }
 .keys kbd { margin-inline: 1px; padding: 1px 6px; font: 12px ui-monospace, Consolas, monospace; color: #accccd; border: 1px solid #41696b; border-radius: 4px; }
 
 @media (max-width: 850px) {

@@ -34,7 +34,7 @@ Install Node.js 22.18 or later (the tool scripts run TypeScript files directly),
 | Build size budget | `npm run budget` | `node tools/check-budget.ts` |
 | Everything above in sequence | `npm run verify` | the commands above in this order |
 
-On 2026-12-21 the type check passed, 35 test files with 564 tests passed, the boundary check reported 0 violations and the size budget was met (JavaScript 274.1 kB of 285 kB, CSS 9.3 kB of 20 kB, HTML 4.3 kB of 20 kB, all gzipped, and eight MP3 music files of about 20.1 MB within their 20 MiB budget). Two URL parameters help during testing: `?seed=<number>` fixes the random seed of a run and `?infection=bacterial|viral|mixed` forces the infection type; in the development server only, `?debug` also shows a statistics overlay and exposes debug hooks.
+On 2026-12-21 the type check passed, 35 test files with 564 tests passed, the boundary check reported 0 violations and the size budget was met (JavaScript 274.1 kB of 285 kB, CSS 9.4 kB of 20 kB, HTML 4.8 kB of 20 kB, all gzipped, and eight MP3 music files of about 20.1 MB within their 20 MiB budget). Two URL parameters help during testing: `?seed=<number>` fixes the random seed of a run and `?infection=bacterial|viral|mixed` forces the infection type; in the development server only, `?debug` also shows a statistics overlay and exposes debug hooks.
 
 The simulation can also be run without rendering, which is how balance is tuned. `node tools/sim/headless.ts [seeds] [maxSeconds]` runs a steering bot over several seeds, and the other scripts in `tools/sim/` (for example `starters.ts`, `characters.ts`, `boss.ts`, `endgame.ts`) measure specific questions; they are listed in [docs/balance.md](docs/balance.md).
 
